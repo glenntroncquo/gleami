@@ -81,6 +81,27 @@ export function locationPickerRows<
   return rows;
 }
 
+/**
+ * A newly chosen company must not keep a location from another company.
+ * When that company's locations are not loaded yet, drop a location that
+ * is already known to belong somewhere else and wait for the right one.
+ */
+export function alignSelectionToCompany(input: {
+  companyId: string | null;
+  locationId: string | null;
+  locations: readonly { id: string; company_id: string; is_primary?: boolean }[];
+}): string | null {
+  if (!input.companyId) return input.locationId;
+  const current = input.locations.find((row) => row.id === input.locationId);
+  if (current?.company_id === input.companyId) return current.id;
+  const inCompany = input.locations.filter((row) => row.company_id === input.companyId);
+  if (inCompany.length > 0) {
+    return inCompany.find((row) => row.is_primary)?.id ?? inCompany[0].id;
+  }
+  if (current && current.company_id !== input.companyId) return null;
+  return input.locationId;
+}
+
 export function companyIdForLocation(
   locations: Pick<LocationRecord, "id" | "company_id">[],
   locationId: string | null,

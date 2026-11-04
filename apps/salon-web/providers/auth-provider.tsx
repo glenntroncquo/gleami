@@ -20,6 +20,7 @@ import {
 import { rememberSelectedCompany } from "@/lib/auth/select-company";
 import {
   asLocationClient,
+  alignSelectionToCompany,
   companyIdForLocation,
   fetchAccessibleLocations,
   fetchCompanyLocations,
@@ -27,6 +28,7 @@ import {
   locationPickerRows,
   mergeAccessibleLocationIds,
   primaryOrSoleLocationId,
+  readPersistedLocationId,
   resolvePersistedLocationId,
   settleLocationSelection,
   shouldShowLocationSwitcher,
@@ -72,6 +74,12 @@ export function useAuth() {
 
 function asMembershipClient() {
   return createClient() as unknown as MembershipSupabase;
+}
+
+function rowsForChosenCompany(rows: LocationRecord[], companyId: string | null): LocationRecord[] {
+  if (!companyId) return rows;
+  const matched = rows.filter((row) => row.company_id === companyId);
+  return matched.length > 0 ? matched : rows;
 }
 
 async function loadSwitcherCatalog(
@@ -143,10 +151,38 @@ export function AuthProvider({
   const router = useRouter();
   const selectedCompanyRef = useRef(initialCompanyId);
   const fullSnapshotRef = useRef(EMPTY_MEMBERSHIP_SNAPSHOT);
+  const appliedCompanyRef = useRef(initialCompanyId);
+
+  if (appliedCompanyRef.current !== initialCompanyId) {
+    appliedCompanyRef.current = initialCompanyId;
+    selectedCompanyRef.current = initialCompanyId;
+    const alignedLocationId = alignSelectionToCompany({
+      companyId: initialCompanyId,
+      locationId: selectedLocationId,
+      locations,
+    });
+    if (alignedLocationId !== selectedLocationId) {
+      setSelectedLocationId(alignedLocationId);
+    }
+    if (
+      initialCompanyId &&
+      fullSnapshotRef.current.companyIds.includes(initialCompanyId)
+    ) {
+      setMembership(scopeSnapshotToCompany(fullSnapshotRef.current, initialCompanyId));
+    }
+  }
 
   useEffect(() => {
-    selectedCompanyRef.current = initialCompanyId;
-  }, [initialCompanyId]);
+    if (!user || !initialCompanyId) return;
+    const persisted = readPersistedLocationId(user.id);
+    if (!persisted) return;
+    const row = locations.find((location) => location.id === persisted);
+    if (!row || row.company_id === initialCompanyId) return;
+    const replacement = locations.find(
+      (location) => location.id === selectedLocationId && location.company_id === initialCompanyId,
+    );
+    writePersistedLocationId(user.id, replacement?.id ?? null);
+  }, [initialCompanyId, locations, selectedLocationId, user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -250,19 +286,20 @@ export function AuthProvider({
           byId.set(row.id, row);
         }
         const locationRows = [...byId.values()];
-        const accessibleIds = mergeAccessibleLocationIds(
-          snapshot.locationIds,
-          locationRows,
-        );
         const catalog = await loadSwitcherCatalog(snapshot, locationRows);
         if (cancelled) return;
         const merged = new Map(locationRows.map((row) => [row.id, row]));
         for (const row of catalog.locations) merged.set(row.id, row);
-        setLocations([...merged.values()]);
+        const allRows = [...merged.values()];
+        const chosenRows = rowsForChosenCompany(allRows, selectedCompanyRef.current);
+        const accessibleIds = mergeAccessibleLocationIds(snapshot.locationIds, chosenRows).filter(
+          (id) => chosenRows === allRows || chosenRows.some((row) => row.id === id),
+        );
+        setLocations(allRows);
         setSwitcherLocations(catalog.locations);
         setCompanyNames(catalog.companyNames);
         applySnapshot(snapshot, userId, {
-          primaryId: primaryOrSoleLocationId(locationRows),
+          primaryId: primaryOrSoleLocationId(chosenRows),
           accessibleIds,
         });
       } catch (error) {
@@ -410,9 +447,9 @@ export function AuthProvider({
       byId.set(row.id, row);
     }
     const locationRows = [...byId.values()];
-    const accessibleIds = mergeAccessibleLocationIds(
-      snapshot.locationIds,
-      locationRows,
+    const chosenRows = rowsForChosenCompany(locationRows, selectedCompanyRef.current);
+    const accessibleIds = mergeAccessibleLocationIds(snapshot.locationIds, chosenRows).filter(
+      (id) => chosenRows === locationRows || chosenRows.some((row) => row.id === id),
     );
     const nextLocationId = settleLocationSelection({
       userId: user.id,
@@ -422,7 +459,7 @@ export function AuthProvider({
           ? selectedLocationId
           : resolvePersistedLocationId(user.id, accessibleIds),
       fallbackId: snapshot.locationId,
-      primaryId: primaryOrSoleLocationId(locationRows),
+      primaryId: primaryOrSoleLocationId(chosenRows),
     });
     setMembership({
       ...snapshot,
@@ -484,11 +521,18 @@ export function AuthProvider({
     () => locations.find((row) => row.id === locationId) ?? null,
     [locationId, locations],
   );
-  const companyId = companyIdForLocation(
+  const locatedCompanyId = companyIdForLocation(
     locations,
     locationId,
     membership.companyId,
   );
+  const chosenCompanyId = selectedCompanyRef.current;
+  const companyId =
+    chosenCompanyId &&
+    locatedCompanyId !== chosenCompanyId &&
+    (membership.companyIds.length === 0 || membership.companyIds.includes(chosenCompanyId))
+      ? chosenCompanyId
+      : locatedCompanyId;
   const showLocationSwitcher = shouldShowLocationSwitcher({
     accessibleCount: switcherLocations.length,
   });

@@ -45,14 +45,31 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (
+    request.nextUrl.pathname.includes("/reset-password") ||
+    request.nextUrl.pathname.includes("/update-password")
+  ) {
+    const pathSegments = request.nextUrl.pathname.split("/");
+    const validLocales = ["en", "nl", "fr", "pt"];
+    const locale =
+      pathSegments[1] && validLocales.includes(pathSegments[1])
+        ? pathSegments[1]
+        : "en";
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}/login`;
+    const redirectResponse = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    return redirectResponse;
+  }
+
+  if (
     !user &&
     // These retired paths have been removed; allow Next.js to return 404.
     !/^\/[a-z]{2}\/(?:start|signup)(?:\/|$)/.test(request.nextUrl.pathname) &&
     !request.nextUrl.pathname.includes("/login") &&
     !request.nextUrl.pathname.startsWith("/oauth") &&
     !request.nextUrl.pathname.includes("/auth") &&
-    !request.nextUrl.pathname.includes("/reset-password") &&
-    !request.nextUrl.pathname.includes("/update-password") &&
     !request.nextUrl.pathname.includes("/invite") &&
     !request.nextUrl.pathname.includes("/cancel-appointment")
   ) {
@@ -67,7 +84,9 @@ export async function updateSession(request: NextRequest) {
 
     const url = request.nextUrl.clone();
     url.pathname = `/${locale}/login`;
+    const code = request.nextUrl.searchParams.get("code");
     url.search = "";
+    if (code) url.searchParams.set("code", code);
     return NextResponse.redirect(url);
   }
 

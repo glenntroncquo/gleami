@@ -1519,6 +1519,9 @@
     "resendEmail": "Resend code",
     "resendIn": "Resend in {seconds}s",
     "codeLabel": "Verification code",
-    "verifyCode": "Verify and continue"
+    "verifyCode": "Verify and continue",
+    "resetPasswordTitle": "Choose a new password",
+    "resetPasswordBody": "Choose a new password for {email}.",
+    "savePassword": "Save password"
   }
 }

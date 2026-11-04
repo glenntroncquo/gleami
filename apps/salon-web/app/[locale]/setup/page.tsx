@@ -123,10 +123,7 @@ export default function SalonSetupPage() {
   }, [draftId, freshStart, locale, router, startNew, user]);
 
   const openSalon = useCallback(async (companyId: string) => {
-    const formData = new FormData();
-    formData.set("companyId", companyId);
-    formData.set("locale", locale);
-    await selectEstablishedCompany(formData);
+    await selectEstablishedCompany(companyId, locale);
   }, [locale]);
 
   const save = useCallback(async (targetStep: number) => {

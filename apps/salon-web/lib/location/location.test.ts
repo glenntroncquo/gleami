@@ -1,5 +1,6 @@
 import { isMissingSchemaError } from "./errors";
 import {
+  alignSelectionToCompany,
   companyIdForLocation,
   mergeAccessibleLocationIds,
   pickSelectedLocationId,
@@ -43,6 +44,40 @@ const COMPANY_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const COMPANY_B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
 function run() {
+  assertEqual(
+    alignSelectionToCompany({
+      companyId: COMPANY_B,
+      locationId: LOCATION_A,
+      locations: [
+        { id: LOCATION_A, company_id: COMPANY_A, is_primary: true },
+        { id: LOCATION_B, company_id: COMPANY_B, is_primary: true },
+      ],
+    }),
+    LOCATION_B,
+    "choosing a company drops the other company's open location",
+  );
+  assertEqual(
+    alignSelectionToCompany({
+      companyId: COMPANY_B,
+      locationId: LOCATION_A,
+      locations: [{ id: LOCATION_A, company_id: COMPANY_A }],
+    }),
+    null,
+    "a foreign location is cleared until the chosen company's locations load",
+  );
+  assertEqual(
+    alignSelectionToCompany({
+      companyId: COMPANY_A,
+      locationId: LOCATION_A,
+      locations: [
+        { id: LOCATION_A, company_id: COMPANY_A },
+        { id: LOCATION_B, company_id: COMPANY_A, is_primary: true },
+      ],
+    }),
+    LOCATION_A,
+    "the current location stays when it already belongs to the chosen company",
+  );
+
   assertEqual(
     pickSelectedLocationId({
       accessibleIds: [LOCATION_B, LOCATION_A],

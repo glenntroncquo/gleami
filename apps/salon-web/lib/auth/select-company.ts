@@ -22,9 +22,7 @@ export async function rememberSelectedCompany(companyId: string) {
   });
 }
 
-export async function selectEstablishedCompany(formData: FormData) {
-  const companyId = String(formData.get("companyId") ?? "");
-  const locale = String(formData.get("locale") ?? "");
+export async function selectEstablishedCompany(companyId: string, locale: string) {
   if (!locales.includes(locale as (typeof locales)[number])) {
     throw new Error("Unknown locale");
   }

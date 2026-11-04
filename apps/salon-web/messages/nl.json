@@ -1519,6 +1519,9 @@
     "resendEmail": "Code opnieuw versturen",
     "resendIn": "Opnieuw versturen over {seconds}s",
     "codeLabel": "Verificatiecode",
-    "verifyCode": "Verifiëren en doorgaan"
+    "verifyCode": "Verifiëren en doorgaan",
+    "resetPasswordTitle": "Kies een nieuw wachtwoord",
+    "resetPasswordBody": "Kies een nieuw wachtwoord voor {email}.",
+    "savePassword": "Wachtwoord opslaan"
   }
 }

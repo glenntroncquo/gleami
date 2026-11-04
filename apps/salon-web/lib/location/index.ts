@@ -2,6 +2,7 @@ export { isMissingSchemaError } from "./errors";
 export { asLocationClient, locationClient } from "./client";
 export type { LocationQueryError, LocationSupabase } from "./client";
 export {
+  alignSelectionToCompany,
   companyIdForLocation,
   locationPickerRows,
   mergeAccessibleLocationIds,

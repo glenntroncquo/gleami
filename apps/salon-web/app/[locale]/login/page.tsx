@@ -171,6 +171,7 @@ export default function StartPage() {
       if (!data.user) throw new Error(t("error"));
       if (verificationKind === "recovery") {
         setPassword("");
+        setOtp("");
         setStep("new-password");
         return;
       }
@@ -219,6 +220,7 @@ export default function StartPage() {
       if (error) throw error;
       setVerificationKind("recovery");
       setOtp("");
+      setPassword("");
       beginResendCooldown();
       setStep("verify");
     } catch (error) {

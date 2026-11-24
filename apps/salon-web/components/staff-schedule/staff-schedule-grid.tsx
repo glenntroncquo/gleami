@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, format, isSameDay, startOfWeek } from "date-fns";
 import {
   CalendarCheck,
@@ -49,6 +49,8 @@ interface StaffScheduleGridProps {
    */
   orientation?: "staff-rows" | "staff-columns";
   onToggleOrientation?: () => void;
+  /** Extra actions rendered in the toolbar, next to the orientation toggle. */
+  toolbarActions?: ReactNode;
   /** Expected number of staff rows, used to size the loading skeleton. */
   skeletonRows?: number;
   onPreviousWeek: () => void;
@@ -89,6 +91,7 @@ export function StaffScheduleGrid({
   isLoading,
   orientation = "staff-rows",
   onToggleOrientation,
+  toolbarActions,
   skeletonRows,
   onPreviousWeek,
   onNextWeek,
@@ -493,6 +496,7 @@ export function StaffScheduleGrid({
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm font-medium">{weekLabel}</span>
+          {toolbarActions}
           {onToggleOrientation && (
             <Button
               variant="outline"

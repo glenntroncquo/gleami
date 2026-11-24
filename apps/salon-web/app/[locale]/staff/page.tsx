@@ -954,10 +954,11 @@ export default function StaffPage() {
 
           {view === "schedule" ? (
             <div className="flex min-h-0 flex-1 flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-end gap-3">
+              <StaffScheduleGrid
+                toolbarActions={
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button>
+                    <Button size="sm">
                       <PlusIcon
                         className="-ms-1 opacity-90"
                         size={16}
@@ -1026,10 +1027,8 @@ export default function StaffPage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
-
-              <StaffScheduleGrid
-                weekStart={weekStart}
+              }
+              weekStart={weekStart}
                 staff={scheduleStaff}
                 availabilities={scheduleData.availabilities}
                 unavailabilities={scheduleData.unavailabilities}

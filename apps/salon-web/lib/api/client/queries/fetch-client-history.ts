@@ -166,7 +166,7 @@ function mapOrderItemRow(row: RawOrderItemRow): ClientHistoryOrderItem {
   };
 }
 
-function buildTimeline(
+export function buildTimeline(
   appointments: ClientHistoryAppointment[],
   standaloneOrders: ClientHistoryStandaloneOrder[],
 ): ClientHistoryTimelineEntry[] {
@@ -224,8 +224,15 @@ export async function fetchClientHistory(
   clientId: string,
   companyId?: string,
   locationId?: string | null,
-): Promise<{ data: ClientHistory | null; error: PostgrestError | null }> {
+  pagination?: { limit?: number; offset?: number },
+): Promise<{
+  data: ClientHistory | null;
+  error: PostgrestError | null;
+  hasMore: boolean;
+}> {
   const supabase = createClient();
+  const limit = pagination?.limit ?? 50;
+  const offset = pagination?.offset ?? 0;
 
   const { data: clientData, error: clientError } = await supabase
     .from("client")
@@ -234,7 +241,7 @@ export async function fetchClientHistory(
     .single();
 
   if (clientError || !clientData) {
-    return { data: null, error: clientError };
+    return { data: null, error: clientError, hasMore: false };
   }
 
   let query = supabase
@@ -275,7 +282,7 @@ export async function fetchClientHistory(
     )
     .eq("client_id", clientId)
     .order("start", { ascending: false })
-    .limit(50);
+    .range(offset, offset + limit - 1);
 
   if (companyId) {
     query = query.eq("company_id", companyId);
@@ -285,7 +292,7 @@ export async function fetchClientHistory(
   const { data: appointmentsData, error: appointmentsError } = await query;
 
   if (appointmentsError) {
-    return { data: null, error: appointmentsError };
+    return { data: null, error: appointmentsError, hasMore: false };
   }
 
   const appointmentRows = (appointmentsData || []) as Array<Record<string, unknown>>;
@@ -468,7 +475,7 @@ export async function fetchClientHistory(
     )
     .eq("client_id", clientId)
     .order("date", { ascending: false })
-    .limit(50);
+    .range(offset, offset + limit - 1);
 
   if (companyId) {
     standaloneOrdersQuery = standaloneOrdersQuery.eq("company_id", companyId);
@@ -479,7 +486,7 @@ export async function fetchClientHistory(
     await standaloneOrdersQuery;
 
   if (clientOrdersError) {
-    return { data: null, error: clientOrdersError };
+    return { data: null, error: clientOrdersError, hasMore: false };
   }
 
   const standaloneOrderCandidates = (clientOrdersData || []).filter(
@@ -540,6 +547,10 @@ export async function fetchClientHistory(
 
   const timeline = buildTimeline(transformedAppointments, standaloneOrders);
 
+  const hasMore =
+    (appointmentsData?.length ?? 0) === limit ||
+    (clientOrdersData?.length ?? 0) === limit;
+
   return {
     data: {
       client: clientData as ClientHistoryClient,
@@ -548,5 +559,6 @@ export async function fetchClientHistory(
       timeline,
     },
     error: null,
+    hasMore,
   };
 }

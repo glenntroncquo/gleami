@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { CalendarIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { buildBillingPagePath } from "@/lib/api/billing";
 import { useConnectCharges } from "@/lib/api/billing/use-connect-charges";
 import { useCompanyId } from "@/lib/company-util";
 import { cn } from "@/lib/utils";
@@ -110,10 +108,8 @@ export function PaymentSection({
   terminalAvailable = false,
 }: PaymentSectionProps) {
   const t = useTranslations();
-  const locale = useLocale();
   const companyId = useCompanyId();
-  const { chargesEnabled, statusKnown } = useConnectCharges(companyId);
-  const billingHref = buildBillingPagePath(locale);
+  const { chargesEnabled } = useConnectCharges(companyId);
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
   const [dateValue, setDateValue] = useState<string>(() =>
     toDatePart(orderDateTime || getDefaultOrderDateTime()),
@@ -339,17 +335,6 @@ export function PaymentSection({
               {t("pos.addPayment")}
             </Button>
           </div>
-        </div>
-      )}
-
-      {statusKnown && cardBlocked && (
-        <div className="space-y-2 rounded-md border p-3">
-          <p className="text-sm text-muted-foreground">
-            {t("pos.connect.cardUnavailable")}
-          </p>
-          <Button asChild variant="outline" size="sm" className="h-8">
-            <Link href={billingHref}>{t("pos.connect.goToBilling")}</Link>
-          </Button>
         </div>
       )}
 

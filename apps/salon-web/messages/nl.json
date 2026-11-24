@@ -580,7 +580,7 @@
     },
     "schedule": {
       "add": "Toevoegen",
-      "addUnavailability": "Onbeschikbaarheid toevoegen",
+      "addUnavailability": "Afwezigheid toevoegen",
       "addAvailability": "Beschikbaarheid toevoegen",
       "addAppointment": "Afspraak toevoegen",
       "today": "Vandaag",
@@ -597,7 +597,7 @@
       "unnamed": "Naamloos",
       "unavailable": "Onbeschikbaar",
       "allDay": "Hele dag",
-      "addForCell": "Onbeschikbaarheid toevoegen",
+      "addForCell": "Afwezigheid toevoegen",
       "clickToDelete": "Klik om te verwijderen",
       "editOrDelete": "Bewerken of verwijderen",
       "edit": "Bewerken",
@@ -612,7 +612,7 @@
       "deleteError": "Verwijderen mislukt"
     },
     "unavailability": {
-      "title": "Onbeschikbaarheid toevoegen",
+      "title": "Afwezigheid toevoegen",
       "description": "Blokkeer tijd waarop dit personeelslid niet beschikbaar is voor afspraken.",
       "editTitle": "Onbeschikbaarheid bewerken",
       "editDescription": "Werk deze geblokkeerde tijd bij.",
@@ -1232,6 +1232,7 @@
       "clientHistory": "Klanthistorie",
       "noAppointmentHistory": "Geen afspraakgeschiedenis gevonden",
       "noClientHistory": "Geen klanthistorie gevonden",
+      "loadMoreHistory": "Meer laden",
       "standaloneSale": "Verkoop",
       "noClientData": "Geen klantgegevens beschikbaar",
       "unnamedProduct": "Onbenoemd product",
@@ -1239,7 +1240,7 @@
         "viewCart": "Winkelwagen bekijken",
         "close": "Sluiten",
         "addItems": "Items toevoegen",
-        "addTreatment": "Nog een behandeling toevoegen",
+        "addTreatment": "Behandeling toevoegen",
         "clickToCopy": "Klik om te kopiëren"
       },
       "addItemsDialog": {
@@ -1284,8 +1285,12 @@
     },
     "form": {
       "treatment": "Behandeling",
+      "treatments": "Behandelingen",
+      "treatmentSummary": "{count, plural, one {# behandeling} other {# behandelingen}} · {minutes} min · €{price}",
+      "doneEditingTreatment": "Klaar",
+      "removeTreatment": "Behandeling verwijderen",
       "all": "Alle",
-      "service": "Service",
+      "service": "Variant",
       "clientEmail": "Klant E-mail",
       "clientFirstName": "Voornaam",
       "clientLastName": "Achternaam",
@@ -1295,7 +1300,7 @@
       "endTime": "Eindtijd",
       "notes": "Notities (Optioneel)",
       "selectTreatment": "Selecteer behandeling",
-      "selectService": "Selecteer service",
+      "selectService": "Selecteer variant",
       "selectStaff": "Selecteer personeel",
       "selectDate": "Selecteer datum",
       "selectTime": "Selecteer tijd",

@@ -7,15 +7,16 @@ import {
   RiCloseLargeLine,
   RiLoader4Line,
   RiAddLine,
+  RiCheckLine,
   RiEditLine,
+  RiUserLine,
   RiPhoneLine,
   RiMailLine,
-  RiUserLine,
   RiCashLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
 } from "@remixicon/react";
-import { isBefore } from "date-fns";
+import { format, isBefore } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
 import { loadResolvedOrderItems } from "@/lib/api/orders/load-resolved-order-items";
 import { toast } from "sonner";
@@ -38,6 +39,12 @@ import type { CalendarEvent } from "@/components/event-calendar";
 import { DefaultStartHour } from "@/components/event-calendar/constants";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useDateFnsLocale } from "@/lib/date-utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -113,9 +120,12 @@ import {
 } from "@/components/embedded-pos";
 import type { EmbeddedPosServiceInput } from "@/components/embedded-pos";
 import {
+  buildTimeline,
   fetchClientHistory as fetchClientHistoryById,
   type ClientHistory,
 } from "@/lib/api/client/queries/fetch-client-history";
+
+const HISTORY_PAGE_SIZE = 10;
 import {
   formatHistoryAppointmentTitle,
   formatHistoryOrderItemName,
@@ -245,6 +255,7 @@ export function AppointmentSheet({
   const [endTime, setEndTime] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [startDateOpen, setStartDateOpen] = useState(false);
+  const dateFnsLocale = useDateFnsLocale();
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [staffServiceLinks, setStaffServiceLinks] = useState<StaffServiceLink[]>(
     [],
@@ -258,6 +269,9 @@ export function AppointmentSheet({
     SelectedService[]
   >([]);
   const [editingIndex, setEditingIndex] = useState<number>(0);
+  // A completed treatment row collapses into a summary card unless the user
+  // explicitly reopens it; incomplete rows always show the pickers.
+  const [isTreatmentEditorOpen, setIsTreatmentEditorOpen] = useState(false);
   const [clientEmail, setClientEmail] = useState<string>("");
   const [clientFirstName, setClientFirstName] = useState<string>("");
   const [clientLastName, setClientLastName] = useState<string>("");
@@ -303,6 +317,10 @@ export function AppointmentSheet({
   // History panel states
   const [clientHistory, setClientHistory] = useState<ClientHistory | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [isLoadingMoreHistory, setIsLoadingMoreHistory] = useState(false);
+  const historyClientIdRef = useRef<string | null>(null);
 
   type PosSessionState =
     | { mode: "checkout"; services: EmbeddedPosServiceInput[] }
@@ -392,6 +410,30 @@ export function AppointmentSheet({
   const selectedServiceId = currentService?.serviceId || "";
   const selectedServiceVariantId = currentService?.serviceVariantId || "";
 
+  const completedServices = appointmentServices.filter(
+    (s) => s.serviceId && s.serviceVariantId && s.serviceVariant,
+  );
+  const canAddTreatment =
+    appointmentServices.length > 0 &&
+    completedServices.length === appointmentServices.length;
+  const treatmentSummary =
+    completedServices.length > 0
+      ? (() => {
+          const price = completedServices.reduce(
+            (sum, s) => sum + Number(s.serviceVariant.price || 0),
+            0,
+          );
+          return {
+            count: completedServices.length,
+            minutes: completedServices.reduce(
+              (sum, s) => sum + (s.serviceVariant.duration_in_minutes || 0),
+              0,
+            ),
+            price: Number.isInteger(price) ? String(price) : price.toFixed(2),
+          };
+        })()
+      : null;
+
   const visitStaffOptions = staffOptionsForSelect(
     eligibleStaffFor(
       staffList,
@@ -439,22 +481,6 @@ export function AppointmentSheet({
     }
   }, [event]);
 
-  // Close date picker when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Element;
-      if (
-        startDateOpen &&
-        !target.closest("#date-picker") &&
-        !target.closest(".calendar-container")
-      ) {
-        setStartDateOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [startDateOpen]);
 
   useEffect(() => {
     console.log("here", event);
@@ -493,6 +519,9 @@ export function AppointmentSheet({
     }
 
     setIsLoadingHistory(true);
+    historyClientIdRef.current = null;
+    setHistoryPage(0);
+    setHistoryHasMore(false);
     try {
       const supabase = createClient();
       const { data: clientData, error: clientError } = await supabase
@@ -506,10 +535,12 @@ export function AppointmentSheet({
         return;
       }
 
-      const { data, error } = await fetchClientHistoryById(
+      historyClientIdRef.current = clientData.id;
+      const { data, error, hasMore } = await fetchClientHistoryById(
         clientData.id,
         companyId ?? undefined,
         locationId,
+        { limit: HISTORY_PAGE_SIZE, offset: 0 },
       );
 
       if (error || !data) {
@@ -518,6 +549,7 @@ export function AppointmentSheet({
       }
 
       setClientHistory(data);
+      setHistoryHasMore(hasMore);
     } catch (error) {
       console.error("Error fetching client history:", error);
       setClientHistory(null);
@@ -525,6 +557,60 @@ export function AppointmentSheet({
       setIsLoadingHistory(false);
     }
   }, [companyId, locationId]);
+
+  const loadMoreHistory = useCallback(async () => {
+    const clientId = historyClientIdRef.current;
+    if (!clientId || isLoadingMoreHistory) return;
+
+    setIsLoadingMoreHistory(true);
+    try {
+      const nextPage = historyPage + 1;
+      const { data, error, hasMore } = await fetchClientHistoryById(
+        clientId,
+        companyId ?? undefined,
+        locationId,
+        { limit: HISTORY_PAGE_SIZE, offset: nextPage * HISTORY_PAGE_SIZE },
+      );
+
+      if (error || !data) return;
+
+      setClientHistory((prev) => {
+        const dedupeById = <T extends { id: string }>(items: T[]): T[] => {
+          const seen = new Set<string>();
+          return items.filter((item) =>
+            seen.has(item.id) ? false : (seen.add(item.id), true),
+          );
+        };
+        const appointments = dedupeById([
+          ...(prev?.appointments ?? []),
+          ...data.appointments,
+        ]);
+        // Orders linked to any known appointment must not appear standalone,
+        // even when their appointment only arrives on a later page.
+        const linkedOrderIds = new Set(
+          appointments
+            .map((apt) => apt.order?.id)
+            .filter((id): id is string => Boolean(id)),
+        );
+        const standaloneOrders = dedupeById([
+          ...(prev?.standaloneOrders ?? []),
+          ...data.standaloneOrders,
+        ]).filter((order) => !linkedOrderIds.has(order.id));
+        return {
+          client: data.client,
+          appointments,
+          standaloneOrders,
+          timeline: buildTimeline(appointments, standaloneOrders),
+        };
+      });
+      setHistoryPage(nextPage);
+      setHistoryHasMore(hasMore);
+    } catch (error) {
+      console.error("Error loading more client history:", error);
+    } finally {
+      setIsLoadingMoreHistory(false);
+    }
+  }, [companyId, locationId, historyPage, isLoadingMoreHistory]);
 
   // Fetch history when clientEmail is available
   useEffect(() => {
@@ -1653,6 +1739,7 @@ export function AppointmentSheet({
       },
     ]);
     setEditingIndex(0);
+    setIsTreatmentEditorOpen(false);
     setClientEmail("");
     setClientFirstName("");
     setClientLastName("");
@@ -1675,6 +1762,9 @@ export function AppointmentSheet({
     // Reset history states
     setClientHistory(null);
     setIsLoadingHistory(false);
+    setHistoryPage(0);
+    setHistoryHasMore(false);
+    historyClientIdRef.current = null;
 
     // Reset cart states
     setCart([]);
@@ -1818,9 +1908,26 @@ export function AppointmentSheet({
     setEditingIndex(newIndex);
   };
 
-  // Remove a treatment
+  // Remove a treatment; the last remaining one is cleared instead so the
+  // form always keeps a row to pick into.
   const removeTreatment = (index: number) => {
-    if (appointmentServices.length <= 1) return; // Keep at least one
+    if (appointmentServices.length <= 1) {
+      const updated = [
+        {
+          id: `new-${Date.now()}-0`,
+          serviceId: "",
+          serviceVariantId: "",
+          staffId: selectedStaffId,
+          service: null as unknown as Service,
+          serviceVariant: null as unknown as ServiceVariant,
+        },
+      ];
+      setAppointmentServices(updated);
+      calculateEndTime(updated);
+      setEditingIndex(0);
+      setIsTreatmentEditorOpen(true);
+      return;
+    }
 
     setAppointmentServices((prev) => {
       const updated = prev.filter((_, i) => i !== index);
@@ -1829,15 +1936,18 @@ export function AppointmentSheet({
       return updated;
     });
 
-    // Adjust editing index if needed
-    if (editingIndex >= appointmentServices.length - 1) {
-      setEditingIndex(Math.max(0, appointmentServices.length - 2));
+    const remaining = appointmentServices.length - 1;
+    if (index < editingIndex) {
+      setEditingIndex(editingIndex - 1);
+    } else if (editingIndex >= remaining) {
+      setEditingIndex(remaining - 1);
     }
   };
 
   // Set which treatment is being edited
   const setEditingTreatment = (index: number) => {
     setEditingIndex(index);
+    setIsTreatmentEditorOpen(true);
   };
 
   // Handle client selection
@@ -2338,6 +2448,24 @@ export function AppointmentSheet({
     }
   }, [isOpen, locationId]);
 
+  // The form always needs a row to pick into; events without (resolvable)
+  // services would otherwise leave only the "add treatment" button.
+  useEffect(() => {
+    if (appointmentRecordId && !isEditMode) return;
+    if (appointmentServices.length > 0) return;
+    setAppointmentServices([
+      {
+        id: `new-${Date.now()}-0`,
+        serviceId: "",
+        serviceVariantId: "",
+        staffId: selectedStaffId,
+        service: null as unknown as Service,
+        serviceVariant: null as unknown as ServiceVariant,
+      },
+    ]);
+    setEditingIndex(0);
+  }, [appointmentServices.length, appointmentRecordId, isEditMode, selectedStaffId]);
+
   // Recalculate end time when start time or services change in the editor.
   // View mode keeps the stored visit window (do not add catalog minutes onto
   // the clicked segment's start — that produced 10:45–13:45 on multi-segment).
@@ -2381,6 +2509,7 @@ export function AppointmentSheet({
 
         setAppointmentServices(loadedTreatments);
         setEditingIndex(0); // Edit the first treatment by default
+        setIsTreatmentEditorOpen(false);
       } else if (event.serviceId) {
         // Fallback to single treatment for backward compatibility
         const treatment = services.find((t) => t.id === event.serviceId);
@@ -2881,11 +3010,17 @@ export function AppointmentSheet({
                         {t("sheet.clientHistory")}
                       </h3>
                       {isLoadingHistory ? (
-                        <div className="flex items-center justify-center py-8">
-                          <RiLoader4Line
-                            size={24}
-                            className="animate-spin text-gray-400"
-                          />
+                        <div className="space-y-5" aria-busy="true">
+                          {[0, 1, 2].map((i) => (
+                            <div key={i} className="flex gap-3">
+                              <Skeleton className="w-5 h-5 rounded-full mt-1 shrink-0" />
+                              <div className="flex-1 space-y-2">
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-3 w-1/3" />
+                                <Skeleton className="h-14 w-full rounded-md" />
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       ) : clientHistory ? (
                         <div className="space-y-4 max-h-96 overflow-y-auto overflow-x-hidden overscroll-x-none pr-1">
@@ -3344,6 +3479,26 @@ export function AppointmentSheet({
                               {t("sheet.noClientHistory")}
                             </div>
                           )}
+                          {historyHasMore && (
+                            <div className="pt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={loadMoreHistory}
+                                disabled={isLoadingMoreHistory}
+                              >
+                                {isLoadingMoreHistory ? (
+                                  <RiLoader4Line
+                                    size={14}
+                                    className="animate-spin"
+                                  />
+                                ) : null}
+                                {t("sheet.loadMoreHistory")}
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="flex items-center justify-center py-8">
@@ -3361,95 +3516,128 @@ export function AppointmentSheet({
                 // Edit Mode (Form)
                 <div className={cn("space-y-6", isMobile ? "py-4" : "py-6")}>
                   {/* Treatments Section */}
-                  <div className="space-y-3 min-w-0">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Label>{t("form.treatments")}</Label>
+                      {treatmentSummary && (
+                        <span className="text-xs text-gray-500 truncate">
+                          {t("form.treatmentSummary", treatmentSummary)}
+                        </span>
+                      )}
+                    </div>
                     <div className="space-y-2 min-w-0">
-                      {appointmentServices.map((treatment, index) => (
-                        <div
-                          key={treatment.id}
-                          className={`p- rounded-lg overflow-hidden ${
-                            index === editingIndex ? "bg-" : "bg-gray-50"
-                          }`}
-                        >
-                          {index === editingIndex ? (
-                            // Editable treatment
-                            <div className="space-y-3 min-w-0">
-                              <div className="space-y-2 min-w-0">
-                                <Label>{t("form.treatment")}</Label>
-                                <Select
-                                  value={selectedServiceId}
-                                  onValueChange={(value) => {
-                                    updateCurrentTreatment(value, ""); // Clear price option when treatment changes
-                                  }}
-                                >
-                                  <SelectTrigger className="w-full max-w-full min-w-0">
-                                    <SelectValue
-                                      placeholder={t("form.selectTreatment")}
-                                      className="truncate text-ellipsis overflow-hidden whitespace-nowrap"
-                                    />
-                                  </SelectTrigger>
-                                  <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
-                                    {services.map((treatment) => (
-                                      <SelectItem
-                                        key={treatment.id}
-                                        value={treatment.id}
-                                        className="truncate max-w-full"
-                                      >
-                                        <span
-                                          className="truncate block max-w-full"
-                                          title={treatment.name}
-                                        >
-                                          {treatment.name}
-                                        </span>
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-
-                              {selectedServiceId && (
-                                <div className="space-y-2">
-                                  <Label>{t("form.service")}</Label>
-                                  <Select
-                                    value={selectedServiceVariantId}
-                                    onValueChange={(value) => {
-                                      updateCurrentTreatment(undefined, value);
-                                    }}
-                                  >
-                                    <SelectTrigger>
-                                      <SelectValue
-                                        placeholder={t("form.selectService")}
-                                      />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {(() => {
-                                        const treatmentData = services.find(
-                                          (t) => t.id === selectedServiceId,
-                                        );
-                                        const priceOptions =
-                                          treatmentData?.service_variant || [];
-
-                                        return priceOptions.map((option) => (
-                                          <SelectItem
-                                            key={option.id}
-                                            value={option.id}
-                                          >
-                                            {option.name} - €{option.price} (
-                                            {option.duration_in_minutes} min)
-                                          </SelectItem>
-                                        ));
-                                      })()}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            // Non-editable treatment card
-                            <div className="flex items-center justify-between">
-                              <div
-                                className="flex-1 cursor-pointer min-w-0"
-                                onClick={() => setEditingTreatment(index)}
+                      {appointmentServices.map((treatment, index) =>
+                        index === editingIndex &&
+                        (isTreatmentEditorOpen ||
+                          !(
+                            treatment.serviceId &&
+                            treatment.serviceVariantId &&
+                            treatment.serviceVariant
+                          )) ? (
+                          <div
+                            key={treatment.id}
+                            className="flex items-start gap-2 min-w-0"
+                          >
+                            <div className="flex-1 space-y-2 min-w-0">
+                              <Select
+                                value={selectedServiceId}
+                                onValueChange={(value) => {
+                                  updateCurrentTreatment(value, ""); // Clear price option when treatment changes
+                                }}
                               >
+                                <SelectTrigger
+                                  className="w-full max-w-full min-w-0"
+                                  aria-label={t("form.treatment")}
+                                >
+                                  <SelectValue
+                                    placeholder={t("form.selectTreatment")}
+                                    className="truncate text-ellipsis overflow-hidden whitespace-nowrap"
+                                  />
+                                </SelectTrigger>
+                                <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
+                                  {services.map((service) => (
+                                    <SelectItem
+                                      key={service.id}
+                                      value={service.id}
+                                      className="truncate max-w-full"
+                                    >
+                                      <span
+                                        className="truncate block max-w-full"
+                                        title={service.name}
+                                      >
+                                        {service.name}
+                                      </span>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+
+                              <Select
+                                value={selectedServiceVariantId}
+                                disabled={!selectedServiceId}
+                                onValueChange={(value) => {
+                                  updateCurrentTreatment(undefined, value);
+                                  setIsTreatmentEditorOpen(false);
+                                }}
+                              >
+                                <SelectTrigger aria-label={t("form.service")}>
+                                  <SelectValue
+                                    placeholder={t("form.selectService")}
+                                  />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {(
+                                    services.find(
+                                      (s) => s.id === selectedServiceId,
+                                    )?.service_variant || []
+                                  ).map((option) => (
+                                    <SelectItem
+                                      key={option.id}
+                                      value={option.id}
+                                    >
+                                      {option.name} - €{option.price} (
+                                      {option.duration_in_minutes} min)
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            {selectedServiceVariantId && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setIsTreatmentEditorOpen(false)}
+                                className="h-9 w-9 shrink-0 p-0 text-gray-400 hover:text-gray-900"
+                                aria-label={t("form.doneEditingTreatment")}
+                              >
+                                <RiCheckLine size={16} />
+                              </Button>
+                            )}
+                            {appointmentServices.length > 1 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeTreatment(index)}
+                                className="h-9 w-9 shrink-0 p-0 text-gray-400 hover:text-red-600"
+                                aria-label={t("form.removeTreatment")}
+                              >
+                                <RiCloseLargeLine size={14} />
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          <div
+                            key={treatment.id}
+                            className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 pl-3 pr-1 py-1.5 min-w-0"
+                          >
+                            <button
+                              type="button"
+                              className="flex flex-1 items-center justify-between gap-3 min-w-0 cursor-pointer text-left"
+                              onClick={() => setEditingTreatment(index)}
+                            >
+                              <div className="min-w-0">
                                 <div
                                   className="font-medium text-sm truncate"
                                   title={treatment.service?.name}
@@ -3458,57 +3646,43 @@ export function AppointmentSheet({
                                     t("form.selectTreatment")}
                                 </div>
                                 {treatment.serviceVariant && (
-                                  <div className="text-xs text-gray-600">
-                                    {treatment.serviceVariant.name} - €
-                                    {treatment.serviceVariant.price} (
+                                  <div className="text-xs text-gray-500 truncate">
+                                    {treatment.serviceVariant.name} ·{" "}
                                     {treatment.serviceVariant.duration_in_minutes}{" "}
-                                    min)
-                                    {treatment.staffId
-                                      ? ` · ${staffList.find((s) => s.id === treatment.staffId)?.first_name || ""} ${staffList.find((s) => s.id === treatment.staffId)?.last_name || ""}`.trim()
-                                      : ""}
+                                    min
                                   </div>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setEditingTreatment(index)}
-                                  className="h-8 w-8 p-0"
-                                >
-                                  <RiEditLine size={14} />
-                                </Button>
-                                {appointmentServices.length > 1 && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => removeTreatment(index)}
-                                    className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
-                                  >
-                                    <RiDeleteBinLine size={14} />
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      {/* Add Treatment Button */}
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={addNewTreatment}
-                          className="flex items-center cursor-pointer !text-sm gap-2 bg-blue-50 hover:bg-blue-100 hover:text-blue-600 text-blue-600 border-blue-200 border-0"
-                        >
-                          <RiAddLine size={16} />
-                          {t("sheet.actions.addTreatment")}
-                        </Button>
-                      </div>
+                              {treatment.serviceVariant && (
+                                <span className="shrink-0 text-sm text-gray-700">
+                                  €{treatment.serviceVariant.price}
+                                </span>
+                              )}
+                            </button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => removeTreatment(index)}
+                              className="h-8 w-8 shrink-0 p-0 text-gray-400 hover:text-red-600"
+                              aria-label={t("form.removeTreatment")}
+                            >
+                              <RiCloseLargeLine size={14} />
+                            </Button>
+                          </div>
+                        ),
+                      )}
                     </div>
+                    {canAddTreatment && (
+                      <button
+                        type="button"
+                        onClick={addNewTreatment}
+                        className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2 text-sm text-gray-600 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900"
+                      >
+                        <RiAddLine size={16} />
+                        {t("sheet.actions.addTreatment")}
+                      </button>
+                    )}
                   </div>
 
                   <div className="*:not-first:mt-1.5 relative">
@@ -3569,15 +3743,6 @@ export function AppointmentSheet({
                       </div>
                     )}
 
-                    {/* No results message */}
-                    {clientSearch.showDropdown &&
-                      clientSearch.results.length === 0 &&
-                      clientSearch.searchTerm.length >= 2 &&
-                      !clientSearch.isSearching && (
-                        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg p-4 text-center text-gray-500 text-sm">
-                          No clients found
-                        </div>
-                      )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
@@ -3631,30 +3796,29 @@ export function AppointmentSheet({
                     <Label htmlFor="date-picker" className="px-1">
                       {t("form.startDate")}
                     </Label>
-                    <Button
-                      variant="outline"
-                      id="date-picker"
-                      className="w-full justify-between font-normal"
-                      onClick={() => setStartDateOpen(!startDateOpen)}
-                    >
-                      {startDate
-                        ? startDate.toLocaleDateString()
-                        : t("form.selectDate")}
-                      <RiCalendarLine size={16} />
-                    </Button>
-                    {startDateOpen && (
-                      <div
-                        className="fixed bg-white border rounded-md shadow-lg p-3 calendar-container"
-                        style={{
-                          top: "50%",
-                          left: "50%",
-                          transform: "translate(-50%, -50%)",
-                          zIndex: 9999,
-                        }}
-                      >
+                    <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          id="date-picker"
+                          className="w-full justify-between font-normal"
+                        >
+                          {startDate
+                            ? format(startDate, "EEEE d MMMM yyyy", {
+                                locale: dateFnsLocale,
+                              })
+                            : t("form.selectDate")}
+                          <RiCalendarLine size={16} />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-2" align="start">
                         <Calendar
                           mode="single"
+                          locale={dateFnsLocale}
+                          weekStartsOn={1}
                           selected={startDate}
+                          defaultMonth={startDate}
                           onSelect={(date) => {
                             if (date) {
                               setStartDate(date);
@@ -3666,8 +3830,8 @@ export function AppointmentSheet({
                             }
                           }}
                         />
-                      </div>
-                    )}
+                      </PopoverContent>
+                    </Popover>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">

@@ -138,11 +138,7 @@ export default function Participants() {
   }
 
   if (staff.length === 0) {
-    return (
-      <div className="text-center text-muted-foreground text-sm py-4">
-        No staff members found
-      </div>
-    );
+    return null;
   }
 
   return (

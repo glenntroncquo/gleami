@@ -55,6 +55,9 @@ export function EmbeddedPosSession({
   useLayoutEffect(() => {
     return () => {
       pos.terminate();
+      // terminate() wipes the cart, so a remount (React Strict Mode in dev
+      // simulates one) must be allowed to open the checkout again.
+      openedRef.current = false;
     };
   }, [pos.terminate]);
 

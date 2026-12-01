@@ -208,20 +208,6 @@ export const orderRepository = {
     return toPayment(data);
   },
 
-  async findProductOrderItemIds(orderId: string): Promise<string[]> {
-    const { data, error } = await supabaseAdmin
-      .from("order_item")
-      .select("id")
-      .eq("order_id", orderId)
-      .not("product_id", "is", null);
-
-    if (error) {
-      throw new RepositoryError("Failed to fetch product order items", { cause: error });
-    }
-
-    return (data ?? []).map((row) => row.id);
-  },
-
   /** Best-effort cleanup used only mid-rollback, when the request is already
    * failing - errors here are swallowed by design, matching the original
    * behavior, rather than masking the real failure that triggered rollback. */

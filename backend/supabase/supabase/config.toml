@@ -293,7 +293,7 @@ enabled = false
 enabled = true
 # Configure one of the supported request policies: `oneshot`, `per_worker`.
 # Use `oneshot` for hot reload, or `per_worker` for load testing.
-policy = "per_worker"
+policy = "oneshot"
 # Port to attach the Chrome inspector for debugging edge functions.
 inspector_port = 8083
 # The Deno major version to use.
@@ -386,13 +386,13 @@ verify_jwt = true
 # Internal trigger/cron-called functions. No JWT is embedded in pg_trigger or
 # cron.job; callers authenticate with INTERNAL_WEBHOOK_SECRET in the
 # x-internal-secret header (see 20260928120000_internal_webhook_secret_cutover.sql).
-[functions.appointment-created-worker]
+[functions.appointment-notify-confirmation-email]
 verify_jwt = false
-import_map = "./functions/appointment-created-worker/import_map.json"
+import_map = "./functions/import_map.json"
 
-[functions.appointment-updated-worker]
+[functions.appointment-notify-update-email]
 verify_jwt = false
-import_map = "./functions/appointment-updated-worker/import_map.json"
+import_map = "./functions/import_map.json"
 
 [functions.appointment-notify-reminder-email]
 verify_jwt = false
@@ -406,26 +406,10 @@ verify_jwt = false
 [functions.timetree-sync-delete]
 verify_jwt = false
 
-[functions.order-item-created-worker]
+[functions.sync-order-items-stock]
 verify_jwt = false
 import_map = "./functions/import_map.json"
 
-[functions.order-item-updated-worker]
-verify_jwt = false
-import_map = "./functions/import_map.json"
-
-[functions.order-item-deleted-worker]
-verify_jwt = false
-import_map = "./functions/import_map.json"
-
-[functions.payment-created-worker]
-verify_jwt = false
-import_map = "./functions/import_map.json"
-
-[functions.payment-updated-worker]
-verify_jwt = false
-import_map = "./functions/import_map.json"
-
-[functions.payment-deleted-worker]
+[functions.sync-order-payment-state]
 verify_jwt = false
 import_map = "./functions/import_map.json"

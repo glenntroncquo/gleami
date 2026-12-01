@@ -6,7 +6,7 @@
   "scripts": {
     "test": "npx vitest run",
     "test:integration": "npx vitest run",
-    "test:db": "supabase db reset && npx vitest run tests/cases/marketplace-document.spec.ts tests/cases/marketplace-cursor.spec.ts tests/cases/notification-place.spec.ts tests/cases/reminder-window.spec.ts tests/cases/internal-secret.spec.ts",
+    "test:db": "supabase db reset && npx vitest run tests/cases/marketplace-document.spec.ts tests/cases/marketplace-cursor.spec.ts tests/cases/notification-place.spec.ts tests/cases/reminder-window.spec.ts tests/cases/internal-secret.spec.ts && supabase test db",
     "optios:import-clients": "npx ts-node scripts/optios/import-clients.ts",
     "codegen": "npx supabase gen types typescript --project-id kvhinnhnwgvdpzggdnxs --schema public > types/supabase-types.ts"
   },

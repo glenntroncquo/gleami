@@ -137,7 +137,7 @@ export function ConnectAccountCard() {
     const connect = searchParams.get("connect");
     if (!connect || handledConnectRef.current === connect) return;
     handledConnectRef.current = connect;
-    router.replace(`/${locale}/billing`);
+    router.replace(`/${locale}/settings?section=billing`);
 
     if (connect === "refresh") {
       toast.message(t("connect.refreshNeeded"));

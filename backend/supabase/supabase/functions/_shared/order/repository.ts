@@ -3,6 +3,7 @@ import { RepositoryError } from "../infrastructure/errors.ts";
 import { toOrder, toPayment } from "./mapper.ts";
 import { writeOrderItemCatalogColumns } from "./catalog-ids.ts";
 import type { Order, Payment } from "./entity.ts";
+import { ALLOWED_FROM } from "./commands/handle-payment-webhook/plan-action.ts";
 
 const ORDER_NUMBER_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -60,8 +61,8 @@ export interface CreatePaymentParams {
 }
 
 export interface MarkPaymentSucceededParams {
-  amount: number;
-  amountGross: number;
+  amount?: number;
+  amountGross?: number;
   providerChargeId: string | null;
   lastFourDigits: string | null;
   cardType: string | null;
@@ -74,6 +75,8 @@ export interface PaymentRef {
   orderId: string | null;
   companyId: string | null;
   locationId: string | null;
+  status: string | null;
+  providerPaymentIntentId: string | null;
 }
 
 export const orderRepository = {
@@ -218,75 +221,108 @@ export const orderRepository = {
   },
 
   async findPaymentByProviderIntentId(paymentIntentId: string): Promise<PaymentRef | null> {
-    const { data, error } = await supabaseAdmin
-      .from("payment")
-      .select("id, order_id, company_id, location_id")
-      .eq("provider_payment_intent_id", paymentIntentId)
-      .maybeSingle();
-
-    if (error) {
-      throw new RepositoryError("Failed to fetch payment by provider payment intent id", { cause: error });
-    }
-
-    return data
-      ? {
-        id: data.id,
-        orderId: data.order_id,
-        companyId: data.company_id,
-        locationId: data.location_id,
-      }
-      : null;
+    return findPaymentBy("provider_payment_intent_id", paymentIntentId);
   },
 
-  async markPaymentSucceeded(paymentId: string, params: MarkPaymentSucceededParams): Promise<void> {
+  async findPaymentById(paymentId: string): Promise<PaymentRef | null> {
+    return findPaymentBy("id", paymentId);
+  },
+
+  async findPaymentByCheckoutSessionId(checkoutSessionId: string): Promise<PaymentRef | null> {
+    return findPaymentBy("processor_ref", checkoutSessionId);
+  },
+
+  /** Checkout payments only learn their PaymentIntent id from the webhook. */
+  async linkPaymentIntent(paymentId: string, paymentIntentId: string): Promise<void> {
     const { error } = await supabaseAdmin
       .from("payment")
       .update({
-        status: "succeeded",
-        payment_status: "paid",
-        amount: params.amount,
-        amount_gross: params.amountGross,
-        provider_charge_id: params.providerChargeId,
-        last_four_digits: params.lastFourDigits,
-        card_type: params.cardType,
-        card_brand: params.cardBrand,
-        paid_at: params.paidAt,
+        provider_payment_intent_id: paymentIntentId,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", paymentId);
+      .eq("id", paymentId)
+      .is("provider_payment_intent_id", null);
 
     if (error) {
-      throw new RepositoryError("Failed to update payment as succeeded", { cause: error });
+      throw new RepositoryError("Failed to link payment intent to payment", { cause: error });
     }
   },
 
-  async markPaymentFailed(paymentId: string): Promise<void> {
-    const { error } = await supabaseAdmin
-      .from("payment")
-      .update({
-        status: "failed",
-        payment_status: "unpaid",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", paymentId);
-
-    if (error) {
-      throw new RepositoryError("Failed to update payment as failed", { cause: error });
-    }
+  /** Returns false when the payment's current status does not allow this change. */
+  async markPaymentSucceeded(paymentId: string, params: MarkPaymentSucceededParams): Promise<boolean> {
+    return updatePaymentStatus(paymentId, ALLOWED_FROM.succeeded, {
+      status: "succeeded",
+      payment_status: "paid",
+      ...(params.amount != null && { amount: params.amount }),
+      ...(params.amountGross != null && { amount_gross: params.amountGross }),
+      // Keep card details from an earlier event when this one carries none.
+      ...(params.providerChargeId && { provider_charge_id: params.providerChargeId }),
+      ...(params.lastFourDigits && { last_four_digits: params.lastFourDigits }),
+      ...(params.cardType && { card_type: params.cardType }),
+      ...(params.cardBrand && { card_brand: params.cardBrand }),
+      paid_at: params.paidAt,
+    }, "succeeded");
   },
 
-  async markPaymentCanceled(paymentId: string): Promise<void> {
-    const { error } = await supabaseAdmin
-      .from("payment")
-      .update({
-        status: "canceled",
-        payment_status: "unpaid",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", paymentId);
+  async markPaymentFailed(paymentId: string): Promise<boolean> {
+    return updatePaymentStatus(paymentId, ALLOWED_FROM.failed, {
+      status: "failed",
+      payment_status: "unpaid",
+    }, "failed");
+  },
 
-    if (error) {
-      throw new RepositoryError("Failed to update payment as canceled", { cause: error });
-    }
+  async markPaymentCanceled(paymentId: string): Promise<boolean> {
+    return updatePaymentStatus(paymentId, ALLOWED_FROM.canceled, {
+      status: "canceled",
+      payment_status: "unpaid",
+    }, "canceled");
   },
 };
+
+async function findPaymentBy(
+  column: "id" | "provider_payment_intent_id" | "processor_ref",
+  value: string,
+): Promise<PaymentRef | null> {
+  const { data, error } = await supabaseAdmin
+    .from("payment")
+    .select("id, order_id, company_id, location_id, status, provider_payment_intent_id")
+    .eq(column, value)
+    .maybeSingle();
+
+  if (error) {
+    throw new RepositoryError(`Failed to fetch payment by ${column}`, { cause: error });
+  }
+
+  return data
+    ? {
+      id: data.id,
+      orderId: data.order_id,
+      companyId: data.company_id,
+      locationId: data.location_id,
+      status: data.status,
+      providerPaymentIntentId: data.provider_payment_intent_id,
+    }
+    : null;
+}
+
+// The status check sits in the UPDATE itself so two concurrent events
+// cannot both pass a separate read-then-write check.
+async function updatePaymentStatus(
+  paymentId: string,
+  allowedFrom: string[],
+  changes: Record<string, unknown>,
+  label: string,
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("payment")
+    .update({ ...changes, updated_at: new Date().toISOString() })
+    .eq("id", paymentId)
+    .in("status", allowedFrom)
+    .select("id");
+
+  if (error) {
+    throw new RepositoryError(`Failed to update payment as ${label}`, { cause: error });
+  }
+
+  return (data ?? []).length > 0;
+}

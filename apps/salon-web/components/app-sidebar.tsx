@@ -15,7 +15,6 @@ import {
   RiMegaphoneLine,
   RiDashboardLine,
   RiReceiptLine,
-  RiBankCardLine,
 } from "@remixicon/react";
 import { useLocaleNavigation } from "@/hooks/use-locale-navigation";
 import { localizedServiceCatalogPath } from "@/lib/api/catalog/service-catalog-path";
@@ -283,33 +282,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       >
                         <RiReceiptLine size={20} />
                         {t("navigation.orders")}
-                      </Link>
-                    </SidebarMenuButton>
-                  </motion.div>
-                </SidebarMenuItem>
-                )}
-                {canSee(NAV_PERMISSION.billing) && (
-                <SidebarMenuItem>
-                  <motion.div
-                    whileHover={{ scale: 1.02, x: 4 }}
-                    whileTap={{ scale: 0.98 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                  >
-                    <SidebarMenuButton
-                      asChild
-                      className={
-                        pathname === `/${currentLocale}/billing`
-                          ? "bg-accent text-accent-foreground"
-                          : ""
-                      }
-                      tooltip={t("navigation.billing")}
-                    >
-                      <Link
-                        href={`/${currentLocale}/billing`}
-                        onClick={handleNavClick}
-                      >
-                        <RiBankCardLine size={20} />
-                        {t("navigation.billing")}
                       </Link>
                     </SidebarMenuButton>
                   </motion.div>

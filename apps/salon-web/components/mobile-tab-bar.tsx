@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   RiApps2Line,
-  RiBankCardLine,
   RiBox1Line,
   RiCalendarLine,
   RiDashboardLine,
@@ -101,12 +100,6 @@ export function MobileTabBar() {
       label: t("navigation.orders"),
       icon: RiReceiptLine,
       permission: NAV_PERMISSION.orders,
-    },
-    {
-      href: `/${currentLocale}/billing`,
-      label: t("navigation.billing"),
-      icon: RiBankCardLine,
-      permission: NAV_PERMISSION.billing,
     },
     {
       href: `/${currentLocale}/products`,

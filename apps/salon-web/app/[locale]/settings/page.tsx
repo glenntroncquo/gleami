@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import {
   RiPaletteLine,
   RiLayoutLine,
   RiPlugLine,
+  RiBankCardLine,
   RiStore2Line,
   RiSunLine,
   RiMoonClearLine,
@@ -45,6 +47,7 @@ import { BookingWidgetSettings } from "@/components/booking-widget/booking-widge
 import { IntegrationsSettings } from "@/components/integrations/integrations-settings";
 import { LocationsSettings } from "@/components/locations/locations-settings";
 import { MarketplaceSettings } from "@/components/marketplace/marketplace-settings";
+import { ConnectAccountCard } from "@/components/billing/connect-account-card";
 import { useAuth } from "@/providers/auth-provider";
 import {
   PAGE_FETCH_TIMEOUT_MS,
@@ -57,6 +60,7 @@ type SectionId =
   | "company"
   | "locations"
   | "marketplace"
+  | "billing"
   | "appearance"
   | "booking"
   | "integrations";
@@ -95,16 +99,36 @@ const languageNames: Record<Locale, string> = {
 };
 
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsScreen />
+    </Suspense>
+  );
+}
+
+function SettingsScreen() {
   const t = useTranslations("settings");
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const companyId = useCompanyId();
   const { hasCompanyPermission, membershipReady } = useAuth();
   const canManageLocations =
     !membershipReady || hasCompanyPermission("settings:manage");
+  const canManageBilling =
+    !membershipReady || hasCompanyPermission("billing:manage");
   const supabase = useMemo(() => createClient(), []);
   const { theme, setTheme } = useTheme();
   const { currentLocale, switchLocale } = useLocaleNavigation();
 
-  const [active, setActive] = useState<SectionId>("general");
+  const [active, setActive] = useState<SectionId>(
+    searchParams.get("section") === "billing" ? "billing" : "general",
+  );
+
+  useEffect(() => {
+    if (searchParams.get("section") === "billing") {
+      setActive("billing");
+    }
+  }, [searchParams]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -236,6 +260,17 @@ export default function SettingsPage() {
     toast.success(t("saved"));
   };
 
+  const selectSection = (id: SectionId) => {
+    setActive(id);
+    if (id === "billing") {
+      router.replace(`/${currentLocale}/settings?section=billing`, { scroll: false });
+      return;
+    }
+    if (searchParams.get("section") || searchParams.get("connect")) {
+      router.replace(`/${currentLocale}/settings`, { scroll: false });
+    }
+  };
+
   const handleLanguageChange = (next: Locale) => {
     setCookie("locale", next, { maxAge: 60 * 60 * 24 * 365, path: "/" });
     switchLocale(next);
@@ -255,6 +290,15 @@ export default function SettingsPage() {
             id: "marketplace" as const,
             label: t("nav.marketplace"),
             icon: <RiStore2Line size={18} />,
+          },
+        ]
+      : []),
+    ...(canManageBilling
+      ? [
+          {
+            id: "billing" as const,
+            label: t("nav.billing"),
+            icon: <RiBankCardLine size={18} />,
           },
         ]
       : []),
@@ -307,7 +351,7 @@ export default function SettingsPage() {
                 <button
                   key={section.id}
                   type="button"
-                  onClick={() => setActive(section.id)}
+                  onClick={() => selectSection(section.id)}
                   className={cn(
                     "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                     active === section.id
@@ -323,7 +367,11 @@ export default function SettingsPage() {
 
             {/* Content */}
             <div className="flex-1">
-              {loading ? (
+              {active === "billing" ? (
+                <Suspense fallback={<SettingsSkeleton />}>
+                  <ConnectAccountCard />
+                </Suspense>
+              ) : loading ? (
                 <SettingsSkeleton />
               ) : (
                 <div className="space-y-8">

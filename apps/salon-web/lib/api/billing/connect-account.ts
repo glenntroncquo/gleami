@@ -116,7 +116,7 @@ export function canTakeCardCharges(status: ConnectStatus): boolean {
 }
 
 export function buildBillingPagePath(locale: string): string {
-  return `/${locale}/billing`;
+  return `/${locale}/settings?section=billing`;
 }
 
 export function buildConnectReturnUrls(
@@ -125,8 +125,8 @@ export function buildConnectReturnUrls(
 ): { return_url: string; refresh_url: string } {
   const base = `${origin.replace(/\/$/, "")}${buildBillingPagePath(locale)}`;
   return {
-    return_url: `${base}?connect=return`,
-    refresh_url: `${base}?connect=refresh`,
+    return_url: `${base}&connect=return`,
+    refresh_url: `${base}&connect=refresh`,
   };
 }
 

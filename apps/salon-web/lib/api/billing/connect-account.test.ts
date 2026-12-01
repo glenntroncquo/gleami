@@ -163,27 +163,27 @@ function run() {
 
   assertEqual(
     buildBillingPagePath("nl"),
-    "/nl/billing",
-    "billing path keeps the locale prefix",
+    "/nl/settings?section=billing",
+    "billing path keeps the locale prefix and opens settings",
   );
   assertEqual(
     buildConnectReturnUrls("https://app.gleami.test/", "nl"),
     {
-      return_url: "https://app.gleami.test/nl/billing?connect=return",
-      refresh_url: "https://app.gleami.test/nl/billing?connect=refresh",
+      return_url: "https://app.gleami.test/nl/settings?section=billing&connect=return",
+      refresh_url: "https://app.gleami.test/nl/settings?section=billing&connect=refresh",
     },
-    "stripe return and refresh land back on billing",
+    "stripe return and refresh land back on billing settings",
   );
   assertEqual(
     buildConnectOnboardBody({
       companyId: "co-1",
-      returnUrl: "https://app.gleami.test/nl/billing?connect=return",
-      refreshUrl: "https://app.gleami.test/nl/billing?connect=refresh",
+      returnUrl: "https://app.gleami.test/nl/settings?section=billing&connect=return",
+      refreshUrl: "https://app.gleami.test/nl/settings?section=billing&connect=refresh",
     }),
     {
       company_id: "co-1",
-      return_url: "https://app.gleami.test/nl/billing?connect=return",
-      refresh_url: "https://app.gleami.test/nl/billing?connect=refresh",
+      return_url: "https://app.gleami.test/nl/settings?section=billing&connect=return",
+      refresh_url: "https://app.gleami.test/nl/settings?section=billing&connect=refresh",
     },
     "onboard body matches the live edge contract",
   );

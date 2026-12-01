@@ -1,7 +1,6 @@
 import React from "react";
 import {
   CalendarDaysIcon,
-  CreditCardIcon,
   LayoutDashboardIcon,
   MapPinIcon,
   MegaphoneIcon,
@@ -23,7 +22,6 @@ const icons = {
   treatments: ScissorsIcon,
   pos: ShoppingCartIcon,
   orders: ReceiptIcon,
-  billing: CreditCardIcon,
   products: PackageIcon,
   marketing: MegaphoneIcon,
 } as const;

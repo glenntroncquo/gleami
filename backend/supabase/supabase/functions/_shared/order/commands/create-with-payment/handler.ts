@@ -2,10 +2,8 @@ import Stripe from "stripe";
 import { orderRepository } from "../../repository.ts";
 import { appointmentRepository } from "../../../appointment/repository.ts";
 import { clientRepository } from "../../../client/repository.ts";
-import { supabaseAdmin } from "../../../infrastructure/supabase/client.ts";
 import { stripe } from "../../../infrastructure/stripe/client.ts";
 import { resolveBookingLocation } from "../../../location/resolve.ts";
-import { syncOrderItemsStockInFunction } from "../../sync-stock.ts";
 import { calculateTotals } from "./calculate-totals.ts";
 import { loadCatalogPrices } from "./pricing.ts";
 import { resolveCreateOrderLocationId } from "./location.ts";
@@ -58,29 +56,9 @@ function mapPaymentState(paid: boolean): {
 
 async function rollbackCreatedOrder(
   orderId: string,
-  companyId: string,
   createdPaymentIntentIds: string[],
 ): Promise<void> {
-  const productOrderItemIds = await orderRepository.findProductOrderItemIds(orderId);
-
-  if (productOrderItemIds.length > 0) {
-    const removeOperations = productOrderItemIds.map((id) => ({
-      op: "remove" as const,
-      order_item_id: id,
-    }));
-
-    try {
-      await syncOrderItemsStockInFunction(supabaseAdmin, {
-        company_id: companyId,
-        order_id: orderId,
-        operations: removeOperations,
-        recalculate_order_totals: false,
-      });
-    } catch (syncError) {
-      console.error("Failed to rollback product stock through sync_order_items_stock:", syncError);
-    }
-  }
-
+  // Deleting the order items restores product stock through the order_item trigger.
   await orderRepository.deleteCascade(orderId);
 
   for (const paymentIntentId of createdPaymentIntentIds) {
@@ -249,7 +227,7 @@ export async function createOrderWithPaymentHandler(
       })),
     );
   } catch (error) {
-    await rollbackCreatedOrder(order.id, company_id, []);
+    await rollbackCreatedOrder(order.id, []);
     throw error;
   }
 
@@ -258,7 +236,7 @@ export async function createOrderWithPaymentHandler(
 
   for (const [index, paymentInput] of payments.entries()) {
     if (paymentInput.payment_type === "card" && paymentInput.amount <= 0) {
-      await rollbackCreatedOrder(order.id, company_id, createdPaymentIntentIds);
+      await rollbackCreatedOrder(order.id, createdPaymentIntentIds);
       return { outcome: "invalid_card_amount" };
     }
 
@@ -267,7 +245,7 @@ export async function createOrderWithPaymentHandler(
 
     if (paymentInput.payment_type === "card") {
       if (!destinationAccountId) {
-        await rollbackCreatedOrder(order.id, company_id, createdPaymentIntentIds);
+        await rollbackCreatedOrder(order.id, createdPaymentIntentIds);
         return { outcome: "charges_not_enabled" };
       }
 
@@ -291,12 +269,12 @@ export async function createOrderWithPaymentHandler(
           if (paymentIntentId) {
             createdPaymentIntentIds.push(paymentIntentId);
           }
-          await rollbackCreatedOrder(order.id, company_id, createdPaymentIntentIds);
+          await rollbackCreatedOrder(order.id, createdPaymentIntentIds);
           return { outcome: "missing_client_secret" };
         }
         createdPaymentIntentIds.push(paymentIntentId);
       } catch (stripeError: any) {
-        await rollbackCreatedOrder(order.id, company_id, createdPaymentIntentIds);
+        await rollbackCreatedOrder(order.id, createdPaymentIntentIds);
 
         if (stripeError instanceof Stripe.errors.StripeError) {
           return {
@@ -332,7 +310,7 @@ export async function createOrderWithPaymentHandler(
         providerPaymentIntentId: paymentIntentId,
       });
     } catch (error) {
-      await rollbackCreatedOrder(order.id, company_id, createdPaymentIntentIds);
+      await rollbackCreatedOrder(order.id, createdPaymentIntentIds);
       throw error;
     }
 

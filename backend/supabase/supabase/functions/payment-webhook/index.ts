@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import { corsHeaders } from "@/shared/cors";
 import { stripe } from "@/shared/stripe";
 import { BadResponse, OkResponse } from "@/shared/responses";
@@ -11,6 +11,9 @@ const STRIPE_WEBHOOK_SECRET = Deno.env.get("STRIPE_WEBHOOK_SECRET");
 if (!STRIPE_WEBHOOK_SECRET) {
   throw new Error("STRIPE_WEBHOOK_SECRET environment variable is required");
 }
+
+// Deno only has async WebCrypto; the synchronous constructEvent throws on every call.
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
 // Called directly by Stripe, not by our own frontend or DB triggers - auth
 // here is the signature check below, not a Supabase JWT. verify_jwt must be
@@ -39,7 +42,13 @@ Deno.serve(async (req) => {
 
     let event: Stripe.Event;
     try {
-      event = stripe.webhooks.constructEvent(body, signature, STRIPE_WEBHOOK_SECRET);
+      event = await stripe.webhooks.constructEventAsync(
+        body,
+        signature,
+        STRIPE_WEBHOOK_SECRET,
+        undefined,
+        cryptoProvider,
+      );
       console.log("Webhook signature verified. Event type:", event.type, "Event ID:", event.id);
     } catch (err: any) {
       console.error("Webhook signature verification failed:", err.message);
@@ -86,6 +95,22 @@ Deno.serve(async (req) => {
             order_id: result.orderId,
             status: result.status,
           },
+        });
+      case "linked":
+        return new OkResponse({
+          success: true,
+          message: "Payment intent linked; waiting for the payment to settle",
+          data: { payment_id: result.paymentId, order_id: result.orderId },
+        });
+      case "transition_ignored":
+        // Late or repeated event, e.g. a failure after the payment already succeeded.
+        console.log(
+          `Ignored ${result.attempted} for payment ${result.paymentId} in status ${result.currentStatus}`,
+        );
+        return new OkResponse({
+          success: true,
+          message: "Payment status left unchanged",
+          data: { payment_id: result.paymentId, status: result.currentStatus },
         });
       case "payment_not_found":
         // Acknowledge with 200 so Stripe doesn't keep retrying an event we'll never be able to match.

@@ -15,7 +15,7 @@
     "date-fns/addMonths": "https://esm.sh/date-fns@4.1.0/addMonths",
     "date-fns/differenceInDays": "https://esm.sh/date-fns@4.1.0/differenceInDays",
     "zod": "https://esm.sh/zod@3.22.4",
-    "stripe": "https://esm.sh/stripe@latest",
+    "stripe": "https://esm.sh/stripe@23.2.0",
     "@/shared/cors": "./_shared/infrastructure/http/cors.ts",
     "@/shared/redirect": "./_shared/infrastructure/http/redirect.ts",
     "@/shared/supabase": "./_shared/infrastructure/supabase/client.ts",

@@ -12,6 +12,13 @@ if (!STRIPE_WEBHOOK_SECRET) {
   throw new Error("STRIPE_WEBHOOK_SECRET environment variable is required");
 }
 
+// Stripe signs each webhook endpoint with its own secret. The platform
+// endpoint ("Your account") and the Connect endpoint ("Connected accounts",
+// e.g. account.updated) both point at this function.
+const STRIPE_CONNECT_WEBHOOK_SECRET = Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET")?.trim();
+const webhookSecrets = [STRIPE_WEBHOOK_SECRET, STRIPE_CONNECT_WEBHOOK_SECRET]
+  .filter((secret): secret is string => Boolean(secret));
+
 // Deno only has async WebCrypto; the synchronous constructEvent throws on every call.
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
@@ -40,20 +47,27 @@ Deno.serve(async (req) => {
       return new BadResponse("Missing signature", 400, "No stripe-signature header found");
     }
 
-    let event: Stripe.Event;
-    try {
-      event = await stripe.webhooks.constructEventAsync(
-        body,
-        signature,
-        STRIPE_WEBHOOK_SECRET,
-        undefined,
-        cryptoProvider,
-      );
-      console.log("Webhook signature verified. Event type:", event.type, "Event ID:", event.id);
-    } catch (err: any) {
-      console.error("Webhook signature verification failed:", err.message);
-      return new BadResponse("Invalid signature", 400, err.message);
+    let event: Stripe.Event | null = null;
+    let verificationError = "";
+    for (const secret of webhookSecrets) {
+      try {
+        event = await stripe.webhooks.constructEventAsync(
+          body,
+          signature,
+          secret,
+          undefined,
+          cryptoProvider,
+        );
+        break;
+      } catch (err: any) {
+        verificationError = err.message;
+      }
     }
+    if (!event) {
+      console.error("Webhook signature verification failed:", verificationError);
+      return new BadResponse("Invalid signature", 400, verificationError);
+    }
+    console.log("Webhook signature verified. Event type:", event.type, "Event ID:", event.id);
 
     if (event.type === "account.updated") {
       const accountResult = await handleAccountUpdatedEvent(event);

@@ -1,9 +1,11 @@
 import { createClient } from "@/lib/supabase/client";
+import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 import { asLocationClient, withLocationId } from "@/lib/location";
+import { shiftLocalTimestamp } from "@/lib/api/calendar/mutations/move-staff-appointment-times";
 import {
-  shiftIsoTimestamp,
-  shiftLocalTimestamp,
-} from "@/lib/api/calendar/mutations/move-staff-appointment-times";
+  staffEditErrorCode,
+  staffEditErrorMessage,
+} from "@/lib/api/calendar/mutations/save-staff-appointment-payload";
 
 export { shiftIsoTimestamp, shiftLocalTimestamp } from "./move-staff-appointment-times";
 
@@ -13,12 +15,10 @@ export type MoveStaffAppointmentInput = {
   deltaMs: number;
 };
 
-type TimedRow = {
-  id: string;
-  starts_at: string;
-  ends_at: string;
-};
-
+/**
+ * Shifts a visit with public.staff_reschedule_appointment, which moves the
+ * header, every segment and every phase in one transaction.
+ */
 export async function moveStaffAppointment(
   input: MoveStaffAppointmentInput,
 ): Promise<{ error: string | null }> {
@@ -30,27 +30,10 @@ export async function moveStaffAppointment(
   }
 
   const supabase = createClient();
-  const locationClient = asLocationClient(supabase);
 
-  let lookup = locationClient
+  let lookup = asLocationClient(supabase)
     .from("appointment")
-    .select(
-      `
-      id,
-      start,
-      end,
-      appointment_segment (
-        id,
-        starts_at,
-        ends_at,
-        appointment_segment_phase (
-          id,
-          starts_at,
-          ends_at
-        )
-      )
-    `,
-    )
+    .select("start")
     .eq("id", input.appointmentId);
   lookup = withLocationId(lookup, input.locationId);
 
@@ -63,71 +46,15 @@ export async function moveStaffAppointment(
     return { error: "Appointment not found for this shop" };
   }
 
-  const appointment = row as {
-    id: string;
-    start: string;
-    end: string;
-    appointment_segment:
-      | Array<
-          TimedRow & {
-            appointment_segment_phase: TimedRow[] | null;
-          }
-        >
-      | null;
-  };
+  const { data, error } = await callUntypedRpc(supabase, "staff_reschedule_appointment", {
+    p_appointment_id: input.appointmentId,
+    p_start: shiftLocalTimestamp((row as { start: string }).start, input.deltaMs),
+  });
 
-  const segments = appointment.appointment_segment || [];
-  const phases = segments.flatMap(
-    (segment) => segment.appointment_segment_phase || [],
-  );
-
-  for (const phase of phases) {
-    const { error } = await withLocationId(
-      locationClient
-        .from("appointment_segment_phase")
-        .update({
-          starts_at: shiftIsoTimestamp(phase.starts_at, input.deltaMs),
-          ends_at: shiftIsoTimestamp(phase.ends_at, input.deltaMs),
-        })
-        .eq("id", phase.id),
-      input.locationId,
-    );
-    if (error) {
-      return { error: error.message || "Failed to move appointment phase" };
-    }
+  if (error) {
+    return { error: error.message || "Failed to move appointment" };
   }
 
-  for (const segment of segments) {
-    const { error } = await withLocationId(
-      locationClient
-        .from("appointment_segment")
-        .update({
-          starts_at: shiftIsoTimestamp(segment.starts_at, input.deltaMs),
-          ends_at: shiftIsoTimestamp(segment.ends_at, input.deltaMs),
-        })
-        .eq("id", segment.id),
-      input.locationId,
-    );
-    if (error) {
-      return { error: error.message || "Failed to move appointment segment" };
-    }
-  }
-
-  const { error: appointmentError } = await withLocationId(
-    locationClient
-      .from("appointment")
-      .update({
-        start: shiftLocalTimestamp(appointment.start, input.deltaMs),
-        end: shiftLocalTimestamp(appointment.end, input.deltaMs),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", appointment.id),
-    input.locationId,
-  );
-
-  if (appointmentError) {
-    return { error: appointmentError.message || "Failed to move appointment" };
-  }
-
-  return { error: null };
+  const code = staffEditErrorCode(data);
+  return { error: code ? staffEditErrorMessage(code) : null };
 }

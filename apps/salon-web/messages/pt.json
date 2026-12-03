@@ -1282,7 +1282,14 @@
       "treatmentNotFound": "Tratamento ou opção de preço não encontrado",
       "resultImageUploadFailed": "Falha ao fazer upload da imagem do resultado",
       "resultImageDeleteFailed": "Falha ao excluir imagem do armazenamento",
-      "resultImageDeleteError": "Falha ao excluir imagem"
+      "resultImageDeleteError": "Falha ao excluir imagem",
+      "appointmentNotFound": "Este agendamento não existe mais.",
+      "noPermission": "Você não tem permissão para alterar este agendamento.",
+      "slotTaken": "Este horário não está mais disponível.",
+      "serviceUnavailable": "Este serviço não está mais disponível.",
+      "staffNotQualified": "O membro da equipe selecionado não oferece este serviço neste local.",
+      "serviceNotAtLocation": "Este serviço não é oferecido neste local.",
+      "serviceCheckedOut": "Este serviço já foi pago e não pode ser removido."
     },
     "form": {
       "treatment": "Tratamento",

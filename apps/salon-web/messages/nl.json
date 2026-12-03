@@ -1282,7 +1282,14 @@
       "treatmentNotFound": "Behandeling of prijsoptie niet gevonden",
       "resultImageUploadFailed": "Resultaatafbeelding uploaden mislukt",
       "resultImageDeleteFailed": "Afbeelding verwijderen uit opslag mislukt",
-      "resultImageDeleteError": "Afbeelding verwijderen mislukt"
+      "resultImageDeleteError": "Afbeelding verwijderen mislukt",
+      "appointmentNotFound": "Deze afspraak bestaat niet meer.",
+      "noPermission": "Je hebt geen toestemming om deze afspraak te wijzigen.",
+      "slotTaken": "Dit tijdslot is niet meer beschikbaar.",
+      "serviceUnavailable": "Deze dienst is niet meer beschikbaar.",
+      "staffNotQualified": "Het gekozen teamlid biedt deze dienst niet aan op deze locatie.",
+      "serviceNotAtLocation": "Deze dienst wordt niet aangeboden op deze locatie.",
+      "serviceCheckedOut": "Deze dienst is al afgerekend en kan niet verwijderd worden."
     },
     "form": {
       "treatment": "Behandeling",

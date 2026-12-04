@@ -132,6 +132,7 @@ import {
   getHistoryPaymentVisualState as getHistoryOrderPaymentVisualState,
 } from "@/lib/client-history/history-display-utils";
 import { saveStaffAppointment } from "@/lib/api/calendar/mutations/save-staff-appointment";
+import { staffEditErrorKey } from "@/lib/api/calendar/mutations/save-staff-appointment-payload";
 import { cancelStaffAppointment } from "@/lib/api/calendar/mutations/cancel-staff-appointment";
 import {
   createStaffAppointment,
@@ -2133,7 +2134,7 @@ export function AppointmentSheet({
         staffDurationMinutes: segment.serviceVariant.actual_duration_in_minutes,
       }));
 
-      const { data: saved, error: saveError } = appointmentRecordId
+      const saveResult = appointmentRecordId
         ? await saveStaffAppointment({
             appointmentId: appointmentRecordId,
             companyId,
@@ -2173,9 +2174,13 @@ export function AppointmentSheet({
                 : null,
           });
 
+      const { data: saved, error: saveError } = saveResult;
       if (saveError || !saved) {
         console.error("Error saving appointment:", saveError);
-        toast.error(saveError || t("error.createFailed"));
+        const errorKey = staffEditErrorKey(
+          (saveResult as { errorCode?: string | null }).errorCode,
+        );
+        toast.error(errorKey ? t(errorKey) : saveError || t("error.createFailed"));
         setIsLoading(false);
         return;
       }

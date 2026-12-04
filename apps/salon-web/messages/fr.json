@@ -1277,7 +1277,14 @@
       "treatmentNotFound": "Traitement ou option de prix introuvable",
       "resultImageUploadFailed": "Échec du téléchargement de l'image du résultat",
       "resultImageDeleteFailed": "Échec de la suppression de l'image du stockage",
-      "resultImageDeleteError": "Échec de la suppression de l'image"
+      "resultImageDeleteError": "Échec de la suppression de l'image",
+      "appointmentNotFound": "Ce rendez-vous n'existe plus.",
+      "noPermission": "Vous n'avez pas l'autorisation de modifier ce rendez-vous.",
+      "slotTaken": "Ce créneau n'est plus disponible.",
+      "serviceUnavailable": "Ce service n'est plus disponible.",
+      "staffNotQualified": "Le membre de l'équipe sélectionné ne propose pas ce service dans cet établissement.",
+      "serviceNotAtLocation": "Ce service n'est pas proposé dans cet établissement.",
+      "serviceCheckedOut": "Ce service a déjà été encaissé et ne peut pas être supprimé."
     },
     "form": {
       "treatment": "Traitement",

@@ -1282,7 +1282,14 @@
       "treatmentNotFound": "Treatment or price option not found",
       "resultImageUploadFailed": "Result image upload failed",
       "resultImageDeleteFailed": "Failed to delete image from storage",
-      "resultImageDeleteError": "Failed to delete image"
+      "resultImageDeleteError": "Failed to delete image",
+      "appointmentNotFound": "This appointment no longer exists.",
+      "noPermission": "You don't have permission to change this appointment.",
+      "slotTaken": "This time slot is no longer available.",
+      "serviceUnavailable": "This service is no longer available.",
+      "staffNotQualified": "The selected staff member doesn't offer this service at this location.",
+      "serviceNotAtLocation": "This service isn't offered at this location.",
+      "serviceCheckedOut": "This service has already been checked out and can't be removed."
     },
     "form": {
       "treatment": "Treatment",

@@ -49,9 +49,9 @@ insert into public.location_service (location_id, service_id) values
   ('20000000-0000-4000-c000-000000000001', '20000000-0000-4000-e000-000000000001'),
   ('20000000-0000-4000-c000-000000000001', '20000000-0000-4000-e000-000000000002');
 
-insert into public.client (id, first_name, last_name) values
-  ('20000000-0000-4000-a100-000000000001', 'Ann', 'Client'),
-  ('20000000-0000-4000-a100-000000000002', 'Ben', 'Client');
+insert into public.client (id, company_id, first_name, last_name) values
+  ('20000000-0000-4000-a100-000000000001', '20000000-0000-4000-b000-000000000001', 'Ann', 'Client'),
+  ('20000000-0000-4000-a100-000000000002', '20000000-0000-4000-b000-000000000001', 'Ben', 'Client');
 
 insert into public.appointment (id, company_id, location_id, staff_id, client_id, price, start, "end", notes)
 values ('20000000-0000-4000-a200-000000000001', '20000000-0000-4000-b000-000000000001', '20000000-0000-4000-c000-000000000001',

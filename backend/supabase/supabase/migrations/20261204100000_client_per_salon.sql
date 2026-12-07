@@ -178,6 +178,16 @@ begin
         updated_at = now()
     where id = v_keep.id;
 
+    -- Those visits keep the name they were booked under.
+    update public.appointment
+    set booked_contact = nullif(jsonb_strip_nulls(jsonb_build_object(
+          'first_name', nullif(btrim(v_drop.first_name), ''),
+          'last_name', nullif(btrim(v_drop.last_name), ''),
+          'email', v_drop.email,
+          'phone', nullif(btrim(v_drop.phone), '')
+        )), '{}'::jsonb)
+    where client_id = v_drop.id and booked_contact is null;
+
     update public.appointment set client_id = v_keep.id where client_id = v_drop.id;
     update public."order" set client_id = v_keep.id where client_id = v_drop.id;
     update public.client_notes set client_id = v_keep.id where client_id = v_drop.id;

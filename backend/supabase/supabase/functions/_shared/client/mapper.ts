@@ -3,7 +3,6 @@ import type {
   Client,
   ClientNote,
   ClientSearchResult,
-  ClientNameLookup,
 } from "./entity.ts";
 
 type ClientRow = Database["public"]["Tables"]["client"]["Row"];
@@ -42,19 +41,5 @@ export function toClientSearchResult(row: ClientSearchResultRow): ClientSearchRe
     lastName: row.last_name,
     email: row.email,
     rank: row.rank,
-  };
-}
-
-export interface ClientNameLookupRow {
-  id: string;
-  first_name: string | null;
-  last_name: string | null;
-}
-
-export function toClientNameLookup(row: ClientNameLookupRow): ClientNameLookup {
-  return {
-    id: row.id,
-    firstName: row.first_name,
-    lastName: row.last_name,
   };
 }

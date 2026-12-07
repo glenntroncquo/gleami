@@ -9,6 +9,7 @@ export const createStaffAppointmentSchema = z
     companyId: z.string().uuid("Invalid companyId format"),
     services: z.array(bookingSegmentSchema).min(1, "At least one service is required"),
     price: z.number().optional(),
+    clientId: z.string().uuid("Invalid clientId format").optional(),
     firstName: z.string().optional(),
     lastName: z.string().optional(),
     email: z

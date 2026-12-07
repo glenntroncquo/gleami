@@ -26,12 +26,12 @@ export function registerSearchClients(server: McpServer, db: UserDb) {
       const resolved = await resolveShop(db, args.location_id);
       const shops = isShop(resolved) ? [resolved] : resolved.choices;
       if (shops.length === 0) return "This login cannot open a shop.";
-      const locationIds = shops.map((shop) => shop.id);
+      const companyIds = [...new Set(shops.map((shop) => shop.companyId))];
       const safe = args.query.replace(/[%_,]/g, " ").trim();
       const pattern = `%${safe}%`;
       const rows = await queryRows<ClientRow[]>(
-        db.from("client").select("id, first_name, last_name, email, phone, client_location!inner(location_id)")
-          .in("client_location.location_id", locationIds)
+        db.from("client").select("id, first_name, last_name, email, phone")
+          .in("company_id", companyIds)
           .or(`first_name.ilike.${pattern},last_name.ilike.${pattern},email.ilike.${pattern},phone.ilike.${pattern}`)
           .limit(20),
       );

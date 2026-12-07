@@ -61,6 +61,7 @@ export async function createStaffAppointmentHandler(
   const booking = await appointmentRepository.createForStaff({
     companyId: input.companyId,
     staffId: input.staffId,
+    clientId: input.clientId,
     email: input.email,
     firstName: input.firstName,
     lastName: input.lastName,

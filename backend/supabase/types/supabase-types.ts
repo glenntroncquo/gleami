@@ -10,38 +10,14 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
       appointment: {
         Row: {
           allow_overlap: boolean | null
+          booked_contact: Json | null
           cancel_reason: string | null
           canceled_by: string | null
           client_email: string | null
@@ -70,8 +46,10 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           allow_overlap?: boolean | null
+          booked_contact?: Json | null
           cancel_reason?: string | null
           canceled_by?: string | null
           client_email?: string | null
@@ -102,6 +80,7 @@ export type Database = {
         }
         Update: {
           allow_overlap?: boolean | null
+          booked_contact?: Json | null
           cancel_reason?: string | null
           canceled_by?: string | null
           client_email?: string | null
@@ -169,6 +148,7 @@ export type Database = {
           id: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id: string
           created_at?: string
@@ -211,6 +191,7 @@ export type Database = {
           starts_at: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           allow_overlap?: boolean
           appointment_id: string
@@ -305,6 +286,7 @@ export type Database = {
           starts_at: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           allow_overlap?: boolean
           appointment_segment_id: string
@@ -380,7 +362,7 @@ export type Database = {
           location_id: string | null
           notes: string | null
           price: number
-          segments: Json
+          segments: NonNullable<Json>
           service_id: string
           staff_id: string
           starts_at: string
@@ -388,6 +370,7 @@ export type Database = {
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
         }
+        ComputedFields: never
         Insert: {
           client_email?: string | null
           client_first_name?: string | null
@@ -403,7 +386,7 @@ export type Database = {
           location_id?: string | null
           notes?: string | null
           price: number
-          segments?: Json
+          segments?: NonNullable<Json>
           service_id: string
           staff_id: string
           starts_at: string
@@ -426,7 +409,7 @@ export type Database = {
           location_id?: string | null
           notes?: string | null
           price?: number
-          segments?: Json
+          segments?: NonNullable<Json>
           service_id?: string
           staff_id?: string
           starts_at?: string
@@ -474,6 +457,7 @@ export type Database = {
       }
       client: {
         Row: {
+          company_id: string
           created_at: string
           email: string | null
           first_name: string | null
@@ -484,29 +468,40 @@ export type Database = {
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
+          company_id: string
           created_at?: string
           email?: string | null
           first_name?: string | null
           id?: string
           last_name?: string | null
           phone?: string | null
-          search_vector?: unknown
+          search_vector?: never
           updated_at?: string | null
           user_id?: string | null
         }
         Update: {
+          company_id?: string
           created_at?: string
           email?: string | null
           first_name?: string | null
           id?: string
           last_name?: string | null
           phone?: string | null
-          search_vector?: unknown
+          search_vector?: never
           updated_at?: string | null
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "client_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       client_location: {
         Row: {
@@ -514,6 +509,7 @@ export type Database = {
           created_at: string
           location_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -550,6 +546,7 @@ export type Database = {
           note: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           company_id: string
@@ -592,11 +589,14 @@ export type Database = {
           image_url: string | null
           name: string
           postal_code: string | null
+          setup_status: string
           slug: string | null
           state: string | null
           street: string | null
           updated_at: string | null
+          website: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -612,10 +612,12 @@ export type Database = {
           image_url?: string | null
           name: string
           postal_code?: string | null
+          setup_status?: string
           slug?: string | null
           state?: string | null
           street?: string | null
           updated_at?: string | null
+          website?: string | null
         }
         Update: {
           city?: string | null
@@ -632,10 +634,12 @@ export type Database = {
           image_url?: string | null
           name?: string
           postal_code?: string | null
+          setup_status?: string
           slug?: string | null
           state?: string | null
           street?: string | null
           updated_at?: string | null
+          website?: string | null
         }
         Relationships: []
       }
@@ -652,6 +656,7 @@ export type Database = {
           integration_type: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           api_key?: string | null
@@ -694,6 +699,7 @@ export type Database = {
           role_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -736,6 +742,7 @@ export type Database = {
           provider_account_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           charges_enabled?: boolean
           company_id: string
@@ -766,6 +773,82 @@ export type Database = {
           },
         ]
       }
+      company_setup: {
+        Row: {
+          address: NonNullable<Json>
+          business_name: string | null
+          categories: string[]
+          company_id: string | null
+          completed_at: string | null
+          created_at: string
+          current_software: string | null
+          current_step: number
+          id: string
+          idempotency_key: string | null
+          location_id: string | null
+          opening_hours: NonNullable<Json>
+          status: string
+          team_size: string | null
+          updated_at: string
+          user_id: string
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: NonNullable<Json>
+          business_name?: string | null
+          categories?: string[]
+          company_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          current_software?: string | null
+          current_step?: number
+          id?: string
+          idempotency_key?: string | null
+          location_id?: string | null
+          opening_hours?: NonNullable<Json>
+          status?: string
+          team_size?: string | null
+          updated_at?: string
+          user_id: string
+          website?: string | null
+        }
+        Update: {
+          address?: NonNullable<Json>
+          business_name?: string | null
+          categories?: string[]
+          company_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          current_software?: string | null
+          current_step?: number
+          id?: string
+          idempotency_key?: string | null
+          location_id?: string | null
+          opening_hours?: NonNullable<Json>
+          status?: string
+          team_size?: string | null
+          updated_at?: string
+          user_id?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_setup_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_setup_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "location"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deposit_policy: {
         Row: {
           amount: number
@@ -778,6 +861,7 @@ export type Database = {
           service_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           amount_type: string
@@ -830,12 +914,13 @@ export type Database = {
           invited_by: string | null
           last_name: string | null
           location_id: string | null
-          role_id: string | null
+          role_id: string
           staff_id: string | null
           status: string
           token_hash: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           company_id: string
@@ -848,7 +933,7 @@ export type Database = {
           invited_by?: string | null
           last_name?: string | null
           location_id?: string | null
-          role_id?: string | null
+          role_id: string
           staff_id?: string | null
           status: string
           token_hash?: string | null
@@ -866,7 +951,7 @@ export type Database = {
           invited_by?: string | null
           last_name?: string | null
           location_id?: string | null
-          role_id?: string | null
+          role_id?: string
           staff_id?: string | null
           status?: string
           token_hash?: string | null
@@ -911,7 +996,7 @@ export type Database = {
           is_primary: boolean
           marketplace_description: string | null
           marketplace_instagram: string | null
-          marketplace_opening_hours: unknown
+          marketplace_opening_hours: NonNullable<Json>
           marketplace_phone: string | null
           marketplace_published_at: string | null
           marketplace_website: string | null
@@ -923,6 +1008,7 @@ export type Database = {
           timezone: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           company_id: string
@@ -937,7 +1023,7 @@ export type Database = {
           is_primary?: boolean
           marketplace_description?: string | null
           marketplace_instagram?: string | null
-          marketplace_opening_hours?: unknown
+          marketplace_opening_hours?: NonNullable<Json>
           marketplace_phone?: string | null
           marketplace_published_at?: string | null
           marketplace_website?: string | null
@@ -963,7 +1049,7 @@ export type Database = {
           is_primary?: boolean
           marketplace_description?: string | null
           marketplace_instagram?: string | null
-          marketplace_opening_hours?: unknown
+          marketplace_opening_hours?: NonNullable<Json>
           marketplace_phone?: string | null
           marketplace_published_at?: string | null
           marketplace_website?: string | null
@@ -985,6 +1071,40 @@ export type Database = {
           },
         ]
       }
+      location_marketplace_category: {
+        Row: {
+          created_at: string
+          location_id: string
+          marketplace_category_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          location_id: string
+          marketplace_category_id: string
+        }
+        Update: {
+          created_at?: string
+          location_id?: string
+          marketplace_category_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_marketplace_category_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "location"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "location_marketplace_category_marketplace_category_id_fkey"
+            columns: ["marketplace_category_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_category"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       location_membership: {
         Row: {
           created_at: string
@@ -995,6 +1115,7 @@ export type Database = {
           staff_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1043,6 +1164,7 @@ export type Database = {
           location_id: string
           service_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           location_id: string
@@ -1070,39 +1192,6 @@ export type Database = {
           },
         ]
       }
-      location_marketplace_category: {
-        Row: {
-          created_at: string
-          location_id: string
-          marketplace_category_id: string
-        }
-        Insert: {
-          created_at?: string
-          location_id: string
-          marketplace_category_id: string
-        }
-        Update: {
-          created_at?: string
-          location_id?: string
-          marketplace_category_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "location_marketplace_category_location_id_fkey"
-            columns: ["location_id"]
-            isOneToOne: false
-            referencedRelation: "location"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "location_marketplace_category_marketplace_category_id_fkey"
-            columns: ["marketplace_category_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_category"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       marketplace_category: {
         Row: {
           created_at: string
@@ -1114,6 +1203,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -1150,6 +1240,7 @@ export type Database = {
           marketplace_category_id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           locale: string
           marketplace_category_id: string
@@ -1176,6 +1267,7 @@ export type Database = {
           location_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           location_id: string
@@ -1206,6 +1298,7 @@ export type Database = {
           storage_path: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -1257,9 +1350,10 @@ export type Database = {
           search_text: string
           search_vector: unknown
           slug: string
-          treatments: Json
+          treatments: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           category_ids?: string[]
@@ -1273,9 +1367,9 @@ export type Database = {
           rating?: number | null
           review_count?: number
           search_text?: string
-          search_vector?: unknown
+          search_vector?: never
           slug: string
-          treatments?: Json
+          treatments?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -1291,9 +1385,9 @@ export type Database = {
           rating?: number | null
           review_count?: number
           search_text?: string
-          search_vector?: unknown
+          search_vector?: never
           slug?: string
-          treatments?: Json
+          treatments?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -1333,6 +1427,7 @@ export type Database = {
           total_amount: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number | null
           client_id?: string | null
@@ -1407,6 +1502,7 @@ export type Database = {
           updated_at: string | null
           vat_rate: number | null
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           appointment_segment_id?: string | null
@@ -1523,6 +1619,7 @@ export type Database = {
           total_cash_received: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number | null
           amount_gross?: number | null
@@ -1612,6 +1709,7 @@ export type Database = {
         Row: {
           key: string
         }
+        ComputedFields: never
         Insert: {
           key: string
         }
@@ -1639,6 +1737,7 @@ export type Database = {
           updated_at: string | null
           vat_rate: number | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           barcode?: string | null
@@ -1702,6 +1801,7 @@ export type Database = {
           sort_order: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string
@@ -1731,6 +1831,7 @@ export type Database = {
           name: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string
@@ -1755,6 +1856,7 @@ export type Database = {
           key: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           key: string
@@ -1778,6 +1880,7 @@ export type Database = {
           referrer_client_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           company_id: string
@@ -1819,6 +1922,7 @@ export type Database = {
           referrer_client_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           appointment_id?: string | null
           company_id: string
@@ -1879,6 +1983,7 @@ export type Database = {
           name: string
           scope: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string
@@ -1910,6 +2015,7 @@ export type Database = {
           permission_key: string
           role_id: string
         }
+        ComputedFields: never
         Insert: {
           permission_key: string
           role_id: string
@@ -1951,6 +2057,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           booking_interval_minutes?: number | null
           color?: string | null
@@ -1998,6 +2105,7 @@ export type Database = {
           name: string
           service_id: string
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           locale: string
@@ -2039,6 +2147,7 @@ export type Database = {
           updated_at: string | null
           vat_rate: number | null
         }
+        ComputedFields: never
         Insert: {
           client_duration_minutes: number
           company_id: string
@@ -2104,6 +2213,7 @@ export type Database = {
           service_variant_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -2149,6 +2259,7 @@ export type Database = {
           name: string
           service_variant_id: string
         }
+        ComputedFields: never
         Insert: {
           locale: string
           name: string
@@ -2177,6 +2288,7 @@ export type Database = {
           srid: number
           srtext: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_name?: string | null
           auth_srid?: number | null
@@ -2211,6 +2323,7 @@ export type Database = {
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string
@@ -2267,6 +2380,7 @@ export type Database = {
           starts_at: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -2328,6 +2442,7 @@ export type Database = {
           start_time: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -2390,6 +2505,7 @@ export type Database = {
           staff_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -2449,6 +2565,7 @@ export type Database = {
           staff_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -2505,6 +2622,7 @@ export type Database = {
           processed_at: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           livemode: boolean
@@ -2537,6 +2655,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean | null
           canceled_at?: string | null
@@ -2593,6 +2712,7 @@ export type Database = {
           srid: number | null
           type: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       geometry_columns: {
@@ -2605,6 +2725,7 @@ export type Database = {
           srid: number | null
           type: string | null
         }
+        ComputedFields: never
         Insert: {
           coord_dimension?: number | null
           f_geometry_column?: unknown
@@ -2635,8 +2756,14 @@ export type Database = {
         Args: { col: string; tbl: unknown }
         Returns: unknown
       }
-      _postgis_pgsql_version: { Args: never; Returns: string }
-      _postgis_scripts_pgsql_version: { Args: never; Returns: string }
+      _postgis_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _postgis_scripts_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       _postgis_selectivity: {
         Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown }
         Returns: number
@@ -2716,6 +2843,7 @@ export type Database = {
         Returns: unknown
       }
       _st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      account_workspaces: { Args: Record<PropertyKey, never>; Returns: Json }
       addauth: { Args: { "": string }; Returns: boolean }
       addgeometrycolumn:
         | {
@@ -2766,6 +2894,7 @@ export type Database = {
         Args: {
           p_actual_end: string
           p_actual_start: string
+          p_booked_contact?: Json
           p_client_id: string
           p_company_id: string
           p_duration_in_minutes: number
@@ -2845,7 +2974,11 @@ export type Database = {
         }
         Returns: Json
       }
-      disablelongtransactions: { Args: never; Returns: string }
+      disablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      discard_salon_setup: { Args: { p_setup_id: string }; Returns: Json }
       dropgeometrycolumn:
         | {
             Args: {
@@ -2876,7 +3009,10 @@ export type Database = {
           }
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string }
-      enablelongtransactions: { Args: never; Returns: string }
+      enablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
@@ -2976,7 +3112,8 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
-      gettransactionid: { Args: never; Returns: unknown }
+      get_salon_setup: { Args: { p_setup_id?: string }; Returns: Json }
+      gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
       has_company_permission: {
         Args: { company_id: string; perm: string }
         Returns: boolean
@@ -2989,7 +3126,10 @@ export type Database = {
         Args: { company_id: string; perm: string }
         Returns: boolean
       }
-      longtransactionsenabled: { Args: never; Returns: boolean }
+      longtransactionsenabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       marketplace_auth_email_status: {
         Args: { p_email: string }
         Returns: {
@@ -3010,6 +3150,10 @@ export type Database = {
           client_count: number
         }[]
       }
+      marketplace_location: {
+        Args: { p_locale?: string; p_slug: string }
+        Returns: Json
+      }
       marketplace_my_appointments: {
         Args: { p_before?: string; p_limit?: number }
         Returns: {
@@ -3027,10 +3171,45 @@ export type Database = {
           status: string
         }[]
       }
-      my_company_ids: { Args: never; Returns: string[] }
-      my_location_ids: { Args: never; Returns: string[] }
+      marketplace_search: {
+        Args: {
+          p_category_ids?: string[]
+          p_cursor_location_id?: string
+          p_cursor_score?: number
+          p_lat?: number
+          p_limit?: number
+          p_lng?: number
+          p_max_lat?: number
+          p_max_lng?: number
+          p_min_lat?: number
+          p_min_lng?: number
+          p_q?: string
+          p_radius_km?: number
+        }
+        Returns: {
+          address: string
+          category_ids: string[]
+          city: string
+          company_id: string
+          distance_km: number
+          image_paths: Json
+          image_url: string
+          lat: number
+          like_count: number
+          lng: number
+          location_id: string
+          name: string
+          rating: number
+          review_count: number
+          score: number
+          slug: string
+          treatments: Json
+        }[]
+      }
+      my_company_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      my_location_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_locations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           city: string | null
           company_id: string
@@ -3045,7 +3224,7 @@ export type Database = {
           is_primary: boolean
           marketplace_description: string | null
           marketplace_instagram: string | null
-          marketplace_opening_hours: unknown
+          marketplace_opening_hours: NonNullable<Json>
           marketplace_phone: string | null
           marketplace_published_at: string | null
           marketplace_website: string | null
@@ -3065,7 +3244,7 @@ export type Database = {
         }
       }
       my_memberships: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           company_id: string
           is_active: boolean
@@ -3122,21 +3301,60 @@ export type Database = {
         Args: { geomcolumn: string; geomschema: string; geomtable: string }
         Returns: string
       }
-      postgis_extensions_upgrade: { Args: never; Returns: string }
-      postgis_full_version: { Args: never; Returns: string }
-      postgis_geos_version: { Args: never; Returns: string }
-      postgis_lib_build_date: { Args: never; Returns: string }
-      postgis_lib_revision: { Args: never; Returns: string }
-      postgis_lib_version: { Args: never; Returns: string }
-      postgis_libjson_version: { Args: never; Returns: string }
-      postgis_liblwgeom_version: { Args: never; Returns: string }
-      postgis_libprotobuf_version: { Args: never; Returns: string }
-      postgis_libxml_version: { Args: never; Returns: string }
-      postgis_proj_version: { Args: never; Returns: string }
-      postgis_scripts_build_date: { Args: never; Returns: string }
-      postgis_scripts_installed: { Args: never; Returns: string }
-      postgis_scripts_released: { Args: never; Returns: string }
-      postgis_svn_version: { Args: never; Returns: string }
+      postgis_extensions_upgrade: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_full_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_geos_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_revision: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_libjson_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_liblwgeom_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libprotobuf_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libxml_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_proj_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_installed: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_released: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_svn_version: { Args: Record<PropertyKey, never>; Returns: string }
       postgis_type_name: {
         Args: {
           coord_dimension: number
@@ -3145,8 +3363,20 @@ export type Database = {
         }
         Returns: string
       }
-      postgis_version: { Args: never; Returns: string }
-      postgis_wagyu_version: { Args: never; Returns: string }
+      postgis_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_wagyu_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      save_salon_setup: {
+        Args: {
+          p_idempotency_key?: string
+          p_payload?: Json
+          p_setup_id?: string
+          p_step: number
+        }
+        Returns: Json
+      }
       search_clients: {
         Args: { search_term: string }
         Returns: {
@@ -3184,6 +3414,10 @@ export type Database = {
           postal_code: string
           street: string
         }[]
+      }
+      set_service_variant_phases: {
+        Args: { p_phases: Json; p_service_variant_id: string }
+        Returns: Json
       }
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown }
@@ -3766,6 +4000,15 @@ export type Database = {
         Args: { geom: unknown; move: number; wrap: number }
         Returns: unknown
       }
+      staff_day_schedule: {
+        Args: {
+          p_date?: string
+          p_include_canceled?: boolean
+          p_location_id?: string
+          p_staff_id?: string
+        }
+        Returns: Json
+      }
       staff_is_on_schedule: {
         Args: {
           p_company_id: string
@@ -3775,6 +4018,24 @@ export type Database = {
           p_start: string
         }
         Returns: boolean
+      }
+      staff_reschedule_appointment: {
+        Args: { p_appointment_id: string; p_start: string }
+        Returns: Json
+      }
+      staff_update_appointment: {
+        Args: {
+          p_appointment_id: string
+          p_client_email?: string
+          p_client_id?: string
+          p_location_id?: string
+          p_notes?: string
+          p_segments: Json
+          p_staff_image_path?: string
+          p_staff_notes?: string
+          p_start: string
+        }
+        Returns: Json
       }
       unlockrows: { Args: { "": string }; Returns: number }
       update_location: {
@@ -3943,9 +4204,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {},
   },

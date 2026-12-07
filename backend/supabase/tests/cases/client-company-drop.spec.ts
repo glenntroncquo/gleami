@@ -51,13 +51,10 @@ describe("client_company drop (final step)", () => {
     expect(dropSql).toContain("create_appointment_staff still writes or reads client_company");
     expect(dropSql).toContain("create_appointment_with_referral still references client_company");
     expect(searchSql).not.toContain("client_company");
-    expect(searchSql).toContain("client_location");
   });
 
-  it("keeps isLinkedToCompany on client_location and removes unused linkToCompany", () => {
-    expect(clientRepo).toContain("isLinkedToCompany");
-    expect(clientRepo).toContain('from("client_location")');
-    expect(clientRepo).toContain("location!inner(company_id)");
+  it("checks salon ownership on client.company_id and has no linkToCompany", () => {
+    expect(clientRepo).toContain("belongsToCompany");
     expect(clientRepo).not.toContain("linkToCompany");
     expect(clientRepo).not.toContain('from("client_company")');
   });

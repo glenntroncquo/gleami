@@ -106,9 +106,9 @@ export async function createOrderWithPaymentHandler(
     client_id = appointment.clientId;
     appointmentLocationId = appointment.locationId;
   } else if (requestClientId) {
-    const isLinked = await clientRepository.isLinkedToCompany(requestClientId, company_id);
+    const belongs = await clientRepository.belongsToCompany(requestClientId, company_id);
 
-    if (!isLinked) {
+    if (!belongs) {
       return { outcome: "client_not_found" };
     }
 

@@ -25,9 +25,3 @@ export interface ClientSearchResult {
   email: string | null;
   rank: number;
 }
-
-export interface ClientNameLookup {
-  id: string;
-  firstName: string | null;
-  lastName: string | null;
-}

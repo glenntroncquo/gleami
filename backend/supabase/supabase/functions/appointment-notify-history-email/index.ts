@@ -208,15 +208,23 @@ serve(async (req)=>{
       console.log("history email skipped: rate limited");
       return uniformSuccess();
     }
-    // Fetch client by email
-    const { data: client, error: clientError } = await supabaseAdmin.from("client").select("*").eq("email", email).maybeSingle();
+    // Every salon keeps its own client row for this email (stored lowercase).
+    // Scoped to one salon only that salon's row counts; recovery mode uses all
+    // of them, newest first for the greeting.
+    const { data: clientRows, error: clientError } = await supabaseAdmin
+      .from("client")
+      .select("id, first_name, last_name, company_id")
+      .eq("email", email)
+      .order("created_at", { ascending: false });
     if (clientError) {
       throw new Error("Error fetching client");
     }
-    if (!client) {
+    const clients = (clientRows ?? []).filter((row) => !companyId || row.company_id === companyId);
+    if (clients.length === 0) {
       return uniformSuccess();
     }
-    console.log("Found client:", client.id);
+    const client = clients[0];
+    console.log("Found clients:", clients.length);
     // Fetch the company when the caller scoped the request to one salon.
     let company = null;
     if (companyId) {
@@ -228,7 +236,7 @@ serve(async (req)=>{
       company = companyRow;
       console.log("Found company:", company.name);
     }
-    // Fetch appointments for this client. start/end only — leftover actual_* columns are ignored.
+    // Fetch appointments for these clients. start/end only — leftover actual_* columns are ignored.
     let appointmentsQuery = supabaseAdmin.from("appointment").select(`
     id,
     start,
@@ -242,7 +250,7 @@ serve(async (req)=>{
       first_name,
       last_name
     )
-  `).eq("client_id", client.id)
+  `).in("client_id", clients.map((row) => row.id))
     .order("start", {
       ascending: true
     });

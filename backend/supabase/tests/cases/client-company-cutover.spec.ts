@@ -19,22 +19,20 @@ const orderCreate = readFileSync(
 );
 
 describe("client_company cutover (shared TS + snapshots)", () => {
-  it("search snapshot scopes via client_location ⋈ location.company_id", () => {
-    expect(searchSql).toContain("client_location");
-    expect(searchSql).toContain("loc.company_id = p_company_id");
+  it("search snapshot scopes on the client's own salon", () => {
+    expect(searchSql).toContain("c.company_id = p_company_id");
     expect(searchSql).not.toContain("client_company");
     expect(searchSql).not.toContain("is_active");
   });
 
-  it("isLinkedToCompany uses client_location, not client_company", () => {
-    expect(clientRepo).toContain("isLinkedToCompany");
-    expect(clientRepo).toContain('from("client_location")');
-    expect(clientRepo).toContain("location!inner(company_id)");
+  it("belongsToCompany checks client.company_id, not client_company", () => {
+    expect(clientRepo).toContain("belongsToCompany");
+    expect(clientRepo).toContain('.eq("company_id", companyId)');
     expect(clientRepo).not.toContain('from("client_company")');
   });
 
-  it("POS order-create still gates walk-in clients through isLinkedToCompany", () => {
-    expect(orderCreate).toContain("isLinkedToCompany(requestClientId, company_id)");
+  it("POS order-create gates walk-in clients through belongsToCompany", () => {
+    expect(orderCreate).toContain("belongsToCompany(requestClientId, company_id)");
   });
 
   it("optios import script upserts client_location and stops writing client_company", () => {

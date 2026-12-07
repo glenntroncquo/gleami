@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createCorsResponse, OkResponse, BadResponse } from "@/shared/responses";
+import { bookingFailedResponse, createCorsResponse, OkResponse, BadResponse } from "@/shared/responses";
 import { validateInput } from "@/shared/validation";
 import { RepositoryError, UnauthenticatedError, ForbiddenError, BookingLocationError } from "@/shared/errors";
 import { getAuthContext } from "@/shared/auth-context";
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       case "image_upload_failed":
         return new BadResponse("Image upload failed", 500);
       case "booking_failed":
-        return new BadResponse("Booking failed", 400, result.errorKey);
+        return bookingFailedResponse(result.errorKey);
     }
   } catch (err) {
     if (err instanceof BookingLocationError) {

@@ -1,34 +1,32 @@
-CREATE OR REPLACE FUNCTION public.search_clients_by_company(search_term text, p_company_id uuid DEFAULT NULL)
+-- Reference copy only; do not apply this file.
+-- Canonical source: supabase/migrations/20261204100000_client_per_salon.sql
+-- (clients belong to one salon: client.company_id).
+
+CREATE OR REPLACE FUNCTION public.search_clients_by_company(search_term text, p_company_id uuid DEFAULT NULL::uuid)
  RETURNS TABLE(id uuid, first_name text, last_name text, email text, rank real)
  LANGUAGE plpgsql
-AS $function$BEGIN
- DECLARE
-  query tsquery;
- BEGIN
-  query := to_tsquery('simple', search_term || ':*');
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  declare
+    query tsquery;
+  begin
+    query := to_tsquery('simple', search_term || ':*');
 
-  RETURN QUERY
-  SELECT
-   c.id,
-   c.first_name,
-   c.last_name,
-   c.email,
-   ts_rank_cd(c.search_vector, query)::REAL AS rank
-  FROM client c
-  WHERE c.search_vector @@ query
-    AND (
-      p_company_id IS NULL
-      OR EXISTS (
-        SELECT 1
-        FROM client_location cl
-        JOIN location loc ON loc.id = cl.location_id
-        WHERE cl.client_id = c.id
-          AND loc.company_id = p_company_id
-      )
-    )
-  ORDER BY rank DESC
-  LIMIT 50;
- END;
-EXCEPTION WHEN OTHERS THEN
- RETURN;
-END;$function$
+    return query
+    select
+      c.id,
+      c.first_name,
+      c.last_name,
+      c.email,
+      ts_rank_cd(c.search_vector, query)::real as rank
+    from client c
+    where c.search_vector @@ query
+      and (p_company_id is null or c.company_id = p_company_id)
+    order by rank desc
+    limit 50;
+  end;
+exception when others then
+  return;
+end;
+$function$;

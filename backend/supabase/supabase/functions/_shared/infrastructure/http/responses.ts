@@ -48,6 +48,26 @@ export class BadResponse extends Response {
   }
 }
 
+/**
+ * A booking the database refused. `errorKey` is the machine-readable reason
+ * (e.g. REFERRAL_NOT_NEW_CLIENT); `message` keeps it too for older apps.
+ */
+export function bookingFailedResponse(errorKey: string): Response {
+  const response: ApiResponse & { errorKey: string } = {
+    success: false,
+    error: "Booking failed",
+    message: errorKey,
+    code: errorKey,
+    errorKey,
+  };
+  return new Response(JSON.stringify(response), {
+    status: 400,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json"
+    }
+  });
+}
 export function createCorsResponse(): Response {
   return new Response(null, {
     status: 204,

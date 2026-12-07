@@ -16,7 +16,7 @@ import { Colors, Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { createAppointment } from '@/lib/api/appointment-create';
+import { BookingError, createAppointment } from '@/lib/api/appointment-create';
 import { cartFromAppointment, updateAppointment } from '@/lib/api/appointment-update';
 import { fetchAppointmentById, fetchStaff, StaffMember } from '@/lib/api/calendar';
 import { ClientSearchResult } from '@/lib/api/clients';
@@ -24,6 +24,15 @@ import { COLOR_MAP, mapTreatmentColorToEventColor } from '@/lib/treatment-colors
 
 import { getMonthShortLabel, parseSalonWallClock } from '@/components/calendar/date-utils';
 import { APPOINTMENT_DRAFT_EVENTS, CartItem, NewClientDraft } from '@/lib/appointment-draft';
+
+const INVALID_SELECTION_CODES = new Set([
+  'INVALID_CLIENT',
+  'INVALID_LOCATION',
+  'INVALID_SERVICE_VARIANT',
+  'INVALID_STAFF',
+  'SERVICE_NOT_AT_LOCATION',
+  'STAFF_NOT_QUALIFIED',
+]);
 
 function formatDateForInput(date: Date) {
   const y = date.getFullYear();
@@ -289,11 +298,16 @@ export default function NewAppointmentScreen() {
     } catch (err) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const message = err instanceof Error ? err.message.toLowerCase() : '';
-      if (message.includes('duplicate') || message.includes('conflict')) {
+      const code = err instanceof BookingError ? err.code : null;
+      if (code === 'SLOT_TAKEN' || message.includes('duplicate') || message.includes('conflict')) {
         setErrorMessage(t('appointment.errorConflict'));
       } else if (message.includes('available')) {
         setErrorMessage(t('appointment.errorNotAvailable'));
-      } else if (message.includes('foreign key') || message.includes('constraint')) {
+      } else if (
+        (code && INVALID_SELECTION_CODES.has(code)) ||
+        message.includes('foreign key') ||
+        message.includes('constraint')
+      ) {
         setErrorMessage(t('appointment.errorInvalidSelection'));
       } else {
         setErrorMessage(appointmentId ? t('appointment.errorUpdate') : t('appointment.errorGeneric'));

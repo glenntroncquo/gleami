@@ -1,5 +1,7 @@
 import {
   buildCreateStaffAppointmentBody,
+  createStaffAppointmentErrorCode,
+  pickedClientId,
   type CreateStaffAppointmentInput,
 } from "./create-staff-appointment-payload";
 
@@ -61,7 +63,15 @@ function run() {
   assertEqual(
     Object.prototype.hasOwnProperty.call(body, "clientId"),
     false,
-    "body must not send a pre-created clientId",
+    "no clientId unless a client was picked",
+  );
+  assertEqual(
+    buildCreateStaffAppointmentBody({
+      ...input,
+      clientId: "66666666-6666-6666-6666-666666666666",
+    }).clientId,
+    "66666666-6666-6666-6666-666666666666",
+    "a picked client is sent as clientId",
   );
   assertEqual(
     Object.prototype.hasOwnProperty.call(body, "client_id"),
@@ -77,6 +87,32 @@ function run() {
     email: "   ",
   });
   assertEqual(walkIn.email, "", "empty email is a walk-in");
+
+  const picked = { id: "66666666-6666-6666-6666-666666666666", email: "cindy@example.com" };
+  assertEqual(pickedClientId(picked, " Cindy@Example.com "), picked.id, "same email keeps the picked client");
+  assertEqual(pickedClientId(picked, "other@example.com"), undefined, "another email drops the picked client");
+  assertEqual(pickedClientId(null, "cindy@example.com"), undefined, "nothing picked");
+  assertEqual(
+    pickedClientId({ id: picked.id, email: null }, ""),
+    picked.id,
+    "a picked client without email stays picked while the email is empty",
+  );
+
+  assertEqual(
+    createStaffAppointmentErrorCode({
+      error: "Booking failed",
+      message: "SLOT_TAKEN",
+      code: "SLOT_TAKEN",
+      errorKey: "SLOT_TAKEN",
+    }),
+    "SLOT_TAKEN",
+    "errorKey is read from a booking failure",
+  );
+  assertEqual(
+    createStaffAppointmentErrorCode({ success: false, error: "Invalid or expired session" }),
+    null,
+    "no code without errorKey/code",
+  );
   assertEqual(
     Object.prototype.hasOwnProperty.call(walkIn, "firstName"),
     false,

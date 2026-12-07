@@ -5,6 +5,7 @@ import { RiCloseLargeLine } from "@remixicon/react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { isDuplicateClientEmail } from "@/lib/api/client/client-errors";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
 import {
   asLocationClient,
@@ -59,6 +60,11 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
       return;
     }
 
+    if (!companyId) {
+      toast.error(t("clients.error.createFailed"));
+      return;
+    }
+
     try {
       setIsLoading(true);
       const supabase = createClient();
@@ -66,6 +72,7 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
       const { data: createdClient, error: clientError } = await supabase
         .from("client")
         .insert({
+          company_id: companyId,
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           email: email.trim(),
@@ -76,7 +83,11 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
 
       if (clientError || !createdClient) {
         console.error("Error creating client:", clientError);
-        toast.error(t("clients.error.createFailed"));
+        toast.error(
+          isDuplicateClientEmail(clientError)
+            ? t("clients.error.emailExists")
+            : t("clients.error.createFailed"),
+        );
         return;
       }
 

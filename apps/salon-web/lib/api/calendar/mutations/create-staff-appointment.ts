@@ -2,8 +2,10 @@ import { addMinutes } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
 import { formatLocalTimestamp } from "@/lib/api/calendar/layout-segments";
 import type { SaveStaffAppointmentResult } from "@/lib/api/calendar/mutations/save-staff-appointment";
+import { staffEditErrorMessage } from "@/lib/api/calendar/mutations/save-staff-appointment-payload";
 import {
   buildCreateStaffAppointmentBody,
+  createStaffAppointmentErrorCode,
   type CreateStaffAppointmentInput,
 } from "./create-staff-appointment-payload";
 
@@ -12,6 +14,7 @@ export {
   type CreateStaffAppointmentBody,
   type CreateStaffAppointmentInput,
   type CreateStaffAppointmentService,
+  pickedClientId,
 } from "./create-staff-appointment-payload";
 
 type EdgeCreateStaffAppointmentResponse = {
@@ -35,9 +38,24 @@ export async function fileToImageData(file: File): Promise<string> {
   });
 }
 
+/** Non-2xx responses keep their JSON body on the error's Response context. */
+async function functionErrorBody(error: unknown): Promise<unknown> {
+  const context = (error as { context?: unknown } | null)?.context;
+  if (!(context instanceof Response)) return null;
+  try {
+    return await context.clone().json();
+  } catch {
+    return null;
+  }
+}
+
 export async function createStaffAppointment(
   input: CreateStaffAppointmentInput,
-): Promise<{ data: SaveStaffAppointmentResult | null; error: string | null }> {
+): Promise<{
+  data: SaveStaffAppointmentResult | null;
+  error: string | null;
+  errorCode?: string | null;
+}> {
   if (input.services.length === 0) {
     return { data: null, error: "At least one service is required" };
   }
@@ -54,6 +72,12 @@ export async function createStaffAppointment(
 
   const payload = data as EdgeCreateStaffAppointmentResponse | null;
   if (error || !payload?.success || !payload.booking_id) {
+    const code = createStaffAppointmentErrorCode(
+      payload ?? (await functionErrorBody(error)),
+    );
+    if (code) {
+      return { data: null, error: staffEditErrorMessage(code), errorCode: code };
+    }
     return {
       data: null,
       error:

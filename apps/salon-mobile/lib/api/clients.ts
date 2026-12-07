@@ -94,9 +94,9 @@ export async function resolveClientLocationId(companyId: string, locationId?: st
 }
 
 /**
- * `client` has no `company_id` column — membership is via `client_location`.
- * Prefer the selected shop; otherwise distinct clients for the company via
- * `location.company_id`. `client_location` has no `is_active` column.
+ * Shop membership is via `client_location`. Prefer the selected shop;
+ * otherwise distinct clients for the company via `location.company_id`.
+ * `client_location` has no `is_active` column.
  */
 export async function fetchClients(companyId: string, locationId?: string | null): Promise<Client[]> {
   const query = locationId
@@ -187,12 +187,20 @@ export async function fetchClient(clientId: string): Promise<Client | null> {
   return data;
 }
 
+/** Each salon has at most one client per email (client_company_email_key). */
+export function isDuplicateClientEmail(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return code === '23505' && typeof message === 'string' && message.includes('client_company_email_key');
+}
+
 export async function createClient(companyId: string, fields: ClientFields, locationId?: string | null): Promise<Client> {
   const shopId = await resolveClientLocationId(companyId, locationId);
 
   const { data: client, error: insertError } = await supabase
     .from('client')
     .insert({
+      company_id: companyId,
       first_name: fields.firstName || null,
       last_name: fields.lastName || null,
       email: fields.email || null,

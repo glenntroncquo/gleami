@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import type { TablesInsert } from "@/lib/types/supabase-types";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
 import {
   asLocationClient,
@@ -397,15 +398,10 @@ export function StaffSheet({
             ...(locationId ? { location_id: locationId } : {}),
           }));
 
+          // location_id falls back to the salon's primary location (sync_company_id_from_location).
           const { error: insertError } = await supabase
             .from("staff_service")
-            .insert(
-              treatmentRecords as unknown as {
-                staff_id: string;
-                service_id: string;
-                company_id: string;
-              }[],
-            );
+            .insert(treatmentRecords as TablesInsert<"staff_service">[]);
 
           if (insertError) {
             console.error("Error inserting staff treatments:", insertError);

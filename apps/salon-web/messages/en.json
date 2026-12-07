@@ -1044,7 +1044,8 @@
       "createFailed": "Failed to create client. Please try again.",
       "updateFailed": "Failed to update client. Please try again.",
       "deleteFailed": "Failed to delete client. Please try again.",
-      "missingFields": "Please fill in all required fields"
+      "missingFields": "Please fill in all required fields",
+      "emailExists": "A client with this email already exists in this salon."
     },
     "checkout": "Checkout",
     "checkoutGeneral": "Checkout products or treatments for this client",
@@ -1227,6 +1228,7 @@
       "noTreatment": "No treatment",
       "noServicesSelected": "No services selected",
       "at": "at",
+      "bookedAs": "Booked as {name}",
       "items": "Items",
       "total": "Total",
       "status": "Status",
@@ -1289,7 +1291,8 @@
       "serviceUnavailable": "This service is no longer available.",
       "staffNotQualified": "The selected staff member doesn't offer this service at this location.",
       "serviceNotAtLocation": "This service isn't offered at this location.",
-      "serviceCheckedOut": "This service has already been checked out and can't be removed."
+      "serviceCheckedOut": "This service has already been checked out and can't be removed.",
+      "invalidClient": "This client doesn't belong to this salon. Search for the client again."
     },
     "form": {
       "treatment": "Treatment",

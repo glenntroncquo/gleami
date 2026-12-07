@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, ErrorBanner, FieldRow, FormScreen, TextField, useModalHeader } from '@/components/ui';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
-import { createClient } from '@/lib/api/clients';
+import { createClient, isDuplicateClientEmail } from '@/lib/api/clients';
 
 export default function NewClientScreen() {
   const { t } = useTranslation();
@@ -38,8 +38,8 @@ export default function NewClientScreen() {
         phone: phone.trim(),
       }, locationId);
       router.replace({ pathname: '/client/[id]', params: { id: client.id } });
-    } catch {
-      setErrorMessage(t('client.failedToSave'));
+    } catch (err) {
+      setErrorMessage(isDuplicateClientEmail(err) ? t('client.emailExists') : t('client.failedToSave'));
     } finally {
       setSaving(false);
     }

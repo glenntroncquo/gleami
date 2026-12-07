@@ -117,6 +117,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { createClient } from "@/lib/supabase/client";
+import type { TablesInsert } from "@/lib/types/supabase-types";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
 import { asLocationClient, offeredServiceIdsForLocation } from "@/lib/location";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -1124,6 +1125,7 @@ export default function OrdersPage() {
     setIsSavingOrderPayment(true);
     try {
       const supabase = createClient();
+      // location_id falls back to the salon's primary location (sync_company_id_from_location).
       const { error } = await supabase.from("payment").insert({
         order_id: detailOrder.id,
         company_id: companyId,
@@ -1132,7 +1134,7 @@ export default function OrdersPage() {
         status: "completed",
         payment_status: "completed",
         created_at: new Date().toISOString(),
-      });
+      } as TablesInsert<"payment">);
 
       if (error) {
         toast.error(`${t("orders.error.paymentFailed")}: ${error.message}`);
@@ -1487,6 +1489,7 @@ export default function OrdersPage() {
       setIsAddingOrderItem(true);
       try {
         const supabase = createClient();
+        // location_id falls back to the salon's primary location (sync_company_id_from_location).
         const { error } = await supabase.from("order_item").insert({
           order_id: detailOrder.id,
           company_id: companyId,
@@ -1497,7 +1500,7 @@ export default function OrdersPage() {
           total,
           vat_rate: product.vat_rate ?? 21,
           appointment_id: detailOrder.appointment?.id ?? null,
-        });
+        } as TablesInsert<"order_item">);
 
         if (error) {
           toast.error(
@@ -1547,6 +1550,7 @@ export default function OrdersPage() {
       setIsAddingOrderItem(true);
       try {
         const supabase = createClient();
+        // location_id falls back to the salon's primary location (sync_company_id_from_location).
         const { error } = await supabase.from("order_item").insert({
           order_id: detailOrder.id,
           company_id: companyId,
@@ -1558,7 +1562,7 @@ export default function OrdersPage() {
           vat_rate: priceOption.vat_rate ?? 21,
           appointment_id: detailOrder.appointment?.id ?? null,
           ...orderItemServiceWriteFields(treatment.id, priceOption.id),
-        });
+        } as TablesInsert<"order_item">);
 
         if (error) {
           toast.error(

@@ -1044,7 +1044,8 @@
       "createFailed": "Falha ao criar cliente. Tente novamente.",
       "updateFailed": "Falha ao atualizar cliente. Tente novamente.",
       "deleteFailed": "Falha ao excluir cliente. Tente novamente.",
-      "missingFields": "Preencha todos os campos obrigatórios"
+      "missingFields": "Preencha todos os campos obrigatórios",
+      "emailExists": "Já existe um cliente com este e-mail neste salão."
     },
     "checkout": "Finalizar venda",
     "checkoutGeneral": "Finalizar produtos ou tratamentos para este cliente",
@@ -1227,6 +1228,7 @@
       "noTreatment": "Sem tratamento",
       "noServicesSelected": "Nenhum serviço selecionado",
       "at": "às",
+      "bookedAs": "Reservado como {name}",
       "items": "Itens",
       "total": "Total",
       "status": "Status",
@@ -1289,7 +1291,8 @@
       "serviceUnavailable": "Este serviço não está mais disponível.",
       "staffNotQualified": "O membro da equipe selecionado não oferece este serviço neste local.",
       "serviceNotAtLocation": "Este serviço não é oferecido neste local.",
-      "serviceCheckedOut": "Este serviço já foi pago e não pode ser removido."
+      "serviceCheckedOut": "Este serviço já foi pago e não pode ser removido.",
+      "invalidClient": "Este cliente não pertence a este salão. Pesquise o cliente novamente."
     },
     "form": {
       "treatment": "Tratamento",

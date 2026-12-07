@@ -50,6 +50,7 @@ const STAFF_EDIT_ERROR_MESSAGES: Record<string, string> = {
   INVALID_LOCATION: "This location does not belong to the salon",
   INVALID_SERVICE_VARIANT: "This service is no longer available",
   INVALID_STAFF: "This staff member does not belong to the salon",
+  INVALID_CLIENT: "This client does not belong to the salon",
   STAFF_NOT_QUALIFIED: "The selected staff member doesn't offer this service at this location",
   SERVICE_NOT_AT_LOCATION: "This service isn't offered at this location",
   SEGMENT_CHECKED_OUT: "This service has already been checked out and can't be removed",
@@ -69,6 +70,7 @@ const STAFF_EDIT_ERROR_KEYS = {
   STAFF_NOT_QUALIFIED: "error.staffNotQualified",
   SERVICE_NOT_AT_LOCATION: "error.serviceNotAtLocation",
   SEGMENT_CHECKED_OUT: "error.serviceCheckedOut",
+  INVALID_CLIENT: "error.invalidClient",
 } as const;
 
 export type StaffEditErrorKey =

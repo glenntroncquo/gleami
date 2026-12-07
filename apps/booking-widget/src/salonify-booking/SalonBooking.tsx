@@ -674,6 +674,10 @@ export function SalonBooking({
           return "Referral codes zijn enkel geldig voor nieuwe klanten.";
         case "REFERRAL_REDEMPTION_CONFLICT":
           return "Deze referral kan niet worden toegepast op deze boeking.";
+        case "EMAIL_REQUIRED":
+          return "Vul je e-mailadres in om met een referralcode te boeken.";
+        case "INVALID_CLIENT":
+          return "We konden je gegevens niet koppelen aan deze zaak. Probeer het opnieuw.";
         case "CONFLICT_DETECTED":
         case "TIME_SLOT_ALREADY_BOOKED":
         case "BOOKING_SLOT_TAKEN":

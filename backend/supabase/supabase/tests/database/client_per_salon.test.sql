@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(37);
+select plan(39);
 
 alter table public.appointment disable trigger appointment_insert_sync_timetree_create;
 alter table public.appointment disable trigger appointment_update_sync_timetree_cancel;
@@ -245,7 +245,15 @@ set local request.jwt.claims = '{"sub":"30000000-0000-4000-a000-000000000001","r
 select is((select count(*)::int from public.client where email = 'pat@client.test'), 1, 'an owner only sees the clients of their salon');
 select is((select count(*)::int from public.search_clients('Pat')), 1, 'search only finds clients of their salon');
 update public.client set first_name = 'Hacked' where id = pg_temp.client_of('b1');
-insert into public.client (first_name) values ('Compat');
+select throws_ok(
+  $$insert into public.client (first_name) values ('No salon')$$,
+  '42501', null,
+  'staff cannot add a client without a salon'
+);
+select lives_ok(
+  $$insert into public.client (company_id, first_name) values ('30000000-0000-4000-b000-000000000001', 'With salon')$$,
+  'staff can add a client to their own salon'
+);
 select throws_ok(
   $$insert into public.client (company_id, first_name) values ('30000000-0000-4000-b000-000000000002', 'Intruder')$$,
   '42501', null,
@@ -267,10 +275,10 @@ insert into call_result values ('edit_other_client', public.staff_update_appoint
 reset role;
 
 select is((select first_name from public.client where id = pg_temp.client_of('b1')), 'Pat', 'an owner cannot edit a client of another salon');
-select is(
-  (select company_id from public.client where first_name = 'Compat'),
-  '30000000-0000-4000-b000-000000000001'::uuid,
-  'an insert without a salon gets the only salon of the user'
+select throws_ok(
+  $$insert into public.client (first_name) values ('No salon')$$,
+  '23502', null,
+  'a client always has a salon'
 );
 select is(pg_temp.result('after_change'), '{"user_id": null}'::jsonb, 'changing the email unlinks the login');
 select is(pg_temp.result('after_restore'), '{"user_id": "30000000-0000-4000-a000-000000000003"}'::jsonb, 'changing it back links it again');

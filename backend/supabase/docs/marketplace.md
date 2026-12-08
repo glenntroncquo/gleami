@@ -27,7 +27,7 @@ A location is indexed only when it is listed, active, has a non-blank slug, and 
 | Input | Predicate |
 | --- | --- |
 | `bbox` | `ST_Intersects(coordinates, envelope)` on the geography GiST index. Boundary is included. |
-| `center` + `radiusKm` | `ST_DWithin`. Radius is kilometres, default **25** when `center` is set and radius is omitted, maximum **200**. |
+| `center` + `radiusKm` | `ST_DWithin`. Radius is kilometres, default **100** when `center` is set and radius is omitted, maximum **200**. |
 | both bbox and center | both predicates (intersection) |
 | `categoryIds` | `category_ids && ids` — the salon has **at least one** of the categories. Not “all of”. Empty array is ignored. |
 | `q` | full-text `search_vector @@ plainto_tsquery('simple', q)` **or** trigram `search_text ILIKE '%' || q || '%'` (`gin_trgm_ops`). `search_text` is stored lowercased. |

@@ -37,7 +37,7 @@ export const RANKING = {
   likes: 0.35,
 } as const;
 
-export const DEFAULT_RADIUS_KM = 25;
+export const DEFAULT_RADIUS_KM = 100;
 export const MAX_RADIUS_KM = 200;
 export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 50;

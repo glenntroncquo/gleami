@@ -4,7 +4,7 @@ export const GHENT = { lat: 51.0543, lng: 3.7174 };
 export const BRUSSELS = GHENT;
 
 /** Wide enough to include Ghent and Antwerp from Brussels. */
-export const DEFAULT_RADIUS_KM = 70;
+export const DEFAULT_RADIUS_KM = 100;
 
 /** Small enough that the 12 example salons span two pages. */
 export const PAGE_SIZE = 8;

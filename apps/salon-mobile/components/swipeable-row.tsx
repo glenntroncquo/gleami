@@ -91,7 +91,7 @@ export function SwipeActionRow({ children, onAction, actionLabel, icon, destruct
       friction={1.25}
       animationOptions={{ stiffness: 240, damping: 32, mass: 1, overshootClamping: true }}
       rightThreshold={32}
-      dragOffsetFromRightEdge={16}
+      dragOffsetFromRight={-16}
       overshootLeft={false}
       overshootRight
       overshootFriction={10}

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import type { TablesInsert } from "@/lib/types/supabase-types";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
 import { withOptionalLocationFields } from "@/lib/location";
 import { Button } from "@/components/ui/button";
@@ -142,6 +143,7 @@ export function UnavailabilityDialog({
     setIsSaving(true);
     try {
       const supabase = createClient();
+      // location_id falls back to the salon's primary location (sync_company_id_from_location).
       const { error } = editBlock
         ? await supabase
             .from("staff_schedule_exception")
@@ -167,7 +169,7 @@ export function UnavailabilityDialog({
                 kind: "unavailable",
               },
               locationId,
-            ),
+            ) as TablesInsert<"staff_schedule_exception">,
           );
 
       if (error) {

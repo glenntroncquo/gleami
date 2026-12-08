@@ -29,6 +29,13 @@ export type ClientHistoryOrderItem = {
     | null;
 };
 
+export type ClientHistoryBookedContact = {
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+};
+
 export type ClientHistoryAppointment = {
   id: string;
   start: string;
@@ -38,6 +45,8 @@ export type ClientHistoryAppointment = {
   staff_notes: string | null;
   staff_image_path: string | null;
   status: string | null;
+  /** Contact details typed when the visit was booked. */
+  booked_contact: ClientHistoryBookedContact | null;
   staff: {
     id: string;
     first_name: string | null;
@@ -257,6 +266,7 @@ export async function fetchClientHistory(
       staff_image_path,
       status,
       client_id,
+      booked_contact,
       staff:staff_id (id, first_name, last_name),
       appointment_segment (
         id,
@@ -389,6 +399,7 @@ export async function fetchClientHistory(
         staff_notes: apt.staff_notes as string | null,
         staff_image_path: apt.staff_image_path as string | null,
         status: apt.status as string | null,
+        booked_contact: unwrapRelation<ClientHistoryBookedContact>(apt.booked_contact),
         staff: apt.staff as ClientHistoryAppointment["staff"],
         services: (
           (apt.appointment_segment as Array<Record<string, unknown>>) || []

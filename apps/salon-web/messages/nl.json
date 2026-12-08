@@ -1044,7 +1044,8 @@
       "createFailed": "Klant aanmaken mislukt. Probeer het opnieuw.",
       "updateFailed": "Klant bijwerken mislukt. Probeer het opnieuw.",
       "deleteFailed": "Klant verwijderen mislukt. Probeer het opnieuw.",
-      "missingFields": "Vul alle verplichte velden in"
+      "missingFields": "Vul alle verplichte velden in",
+      "emailExists": "Er bestaat al een klant met dit e-mailadres in dit salon."
     },
     "checkout": "Afrekenen",
     "checkoutGeneral": "Producten of behandelingen voor deze klant afrekenen",
@@ -1227,6 +1228,7 @@
       "noTreatment": "Geen behandeling",
       "noServicesSelected": "Geen diensten geselecteerd",
       "at": "om",
+      "bookedAs": "Geboekt als {name}",
       "items": "Items",
       "total": "Totaal",
       "status": "Status",
@@ -1289,7 +1291,8 @@
       "serviceUnavailable": "Deze dienst is niet meer beschikbaar.",
       "staffNotQualified": "Het gekozen teamlid biedt deze dienst niet aan op deze locatie.",
       "serviceNotAtLocation": "Deze dienst wordt niet aangeboden op deze locatie.",
-      "serviceCheckedOut": "Deze dienst is al afgerekend en kan niet verwijderd worden."
+      "serviceCheckedOut": "Deze dienst is al afgerekend en kan niet verwijderd worden.",
+      "invalidClient": "Deze klant hoort niet bij dit salon. Zoek de klant opnieuw op."
     },
     "form": {
       "treatment": "Behandeling",

@@ -18,6 +18,7 @@ import {
 } from "@remixicon/react";
 import { format, isBefore } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
+import type { TablesInsert } from "@/lib/types/supabase-types";
 import { loadResolvedOrderItems } from "@/lib/api/orders/load-resolved-order-items";
 import { toast } from "sonner";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
@@ -127,6 +128,7 @@ import {
 
 const HISTORY_PAGE_SIZE = 10;
 import {
+  formatBookedAsName,
   formatHistoryAppointmentTitle,
   formatHistoryOrderItemName,
   getHistoryPaymentVisualState as getHistoryOrderPaymentVisualState,
@@ -137,6 +139,7 @@ import { cancelStaffAppointment } from "@/lib/api/calendar/mutations/cancel-staf
 import {
   createStaffAppointment,
   fileToImageData,
+  pickedClientId,
 } from "@/lib/api/calendar/mutations/create-staff-appointment";
 import {
   eligibleStaffFor,
@@ -322,6 +325,10 @@ export function AppointmentSheet({
   const [historyHasMore, setHistoryHasMore] = useState(false);
   const [isLoadingMoreHistory, setIsLoadingMoreHistory] = useState(false);
   const historyClientIdRef = useRef<string | null>(null);
+  const [pickedClient, setPickedClient] = useState<{
+    id: string;
+    email: string | null;
+  } | null>(null);
 
   type PosSessionState =
     | { mode: "checkout"; services: EmbeddedPosServiceInput[] }
@@ -514,7 +521,7 @@ export function AppointmentSheet({
 
   // Fetch client history
   const fetchClientHistory = useCallback(async (email: string) => {
-    if (!email || !email.trim()) {
+    if (!email || !email.trim() || !companyId) {
       setClientHistory(null);
       return;
     }
@@ -528,8 +535,9 @@ export function AppointmentSheet({
       const { data: clientData, error: clientError } = await supabase
         .from("client")
         .select("id")
-        .eq("email", email.trim())
-        .single();
+        .eq("company_id", companyId)
+        .eq("email", email.trim().toLowerCase())
+        .maybeSingle();
 
       if (clientError || !clientData) {
         setClientHistory(null);
@@ -853,6 +861,7 @@ export function AppointmentSheet({
           return;
         }
 
+        // location_id falls back to the salon's primary location (sync_company_id_from_location).
         const { error: insertError } = await supabase
           .from("payment")
           .insert({
@@ -863,15 +872,7 @@ export function AppointmentSheet({
             status: "completed",
             payment_status: "completed",
             created_at: new Date().toISOString(),
-          } as unknown as {
-            order_id: string;
-            company_id: string;
-            payment_method: string;
-            amount_gross: number;
-            status: string;
-            payment_status: string;
-            created_at: string;
-          });
+          } as TablesInsert<"payment">);
 
         if (insertError) {
           toast.error(
@@ -1745,6 +1746,7 @@ export function AppointmentSheet({
     setClientFirstName("");
     setClientLastName("");
     setClientPhone("");
+    setPickedClient(null);
     setNotes("");
     setStaffNotes("");
     setStaffImagePath(null);
@@ -1953,6 +1955,7 @@ export function AppointmentSheet({
 
   // Handle client selection
   const selectClient = async (client: ClientSearchResult) => {
+    setPickedClient({ id: client.id, email: client.email });
     setClientEmail(client.email);
     setClientFirstName(client.first_name || "");
     setClientLastName(client.last_name || "");
@@ -2112,6 +2115,7 @@ export function AppointmentSheet({
       const firstName = clientFirstName.trim() || "";
       const lastName = clientLastName.trim() || "";
       const email = clientEmail.trim() || "";
+      const clientId = pickedClientId(pickedClient, email);
 
       if (!companyId) {
         toast.error(t("error.companyIdNotFound"));
@@ -2140,7 +2144,7 @@ export function AppointmentSheet({
             companyId,
             locationId: locationId || event?.locationId || null,
             client: {
-              id: event?.client?.id,
+              id: clientId ?? event?.client?.id,
               email,
               firstName,
               lastName,
@@ -2163,6 +2167,7 @@ export function AppointmentSheet({
               staffId: segment.staffId,
             })),
             price: totalPrice,
+            clientId,
             firstName,
             lastName,
             email,
@@ -2541,6 +2546,12 @@ export function AppointmentSheet({
       if (event.staff?.id) {
         setSelectedStaffId(event.staff.id);
       }
+
+      setPickedClient(
+        event.client?.id
+          ? { id: event.client.id, email: event.client.email ?? null }
+          : null,
+      );
 
       // Set client email if available
       if (event.client?.email) {
@@ -3201,6 +3212,10 @@ export function AppointmentSheet({
                                   });
                                 const paymentVisual =
                                   getHistoryPaymentVisualState(appointment);
+                                const bookedAs = formatBookedAsName(
+                                  appointment.booked_contact,
+                                  clientHistory.client,
+                                );
 
                                 return (
                                   <div
@@ -3237,6 +3252,11 @@ export function AppointmentSheet({
                                           {formattedDate} {t("sheet.at")} {formattedTime} -{" "}
                                           {formattedEndTime}
                                         </div>
+                                        {bookedAs && (
+                                          <div className="text-xs text-gray-500 mb-2">
+                                            {t("sheet.bookedAs", { name: bookedAs })}
+                                          </div>
+                                        )}
                                         {appointment.staff && (
                                           <div className="text-xs text-gray-500 mb-2">
                                             {t("form.staff")}:{" "}

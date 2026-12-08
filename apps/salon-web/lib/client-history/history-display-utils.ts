@@ -1,4 +1,7 @@
-import type { ClientHistoryOrderItem } from "@/lib/api/client/queries/fetch-client-history";
+import type {
+  ClientHistoryBookedContact,
+  ClientHistoryOrderItem,
+} from "@/lib/api/client/queries/fetch-client-history";
 
 function uniqueNonEmpty(values: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
@@ -69,6 +72,28 @@ export function formatHistoryAppointmentTitle(
   }
 
   return fallbackLabel;
+}
+
+function fullName(
+  person: { first_name?: string | null; last_name?: string | null } | null | undefined,
+): string {
+  return [person?.first_name, person?.last_name]
+    .map((part) => part?.trim() ?? "")
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * The name typed when the visit was booked, when it differs from the
+ * client's current name (for example on visits of merged duplicates).
+ */
+export function formatBookedAsName(
+  bookedContact: ClientHistoryBookedContact | null | undefined,
+  client: { first_name?: string | null; last_name?: string | null } | null | undefined,
+): string | null {
+  const booked = fullName(bookedContact);
+  if (!booked) return null;
+  return booked.toLowerCase() === fullName(client).toLowerCase() ? null : booked;
 }
 
 export function getHistoryPaymentVisualState(input: {

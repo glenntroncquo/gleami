@@ -245,7 +245,8 @@
     "failedToLoadClients": "Failed to load clients.",
     "failedToSave": "Failed to save client. Please try again.",
     "failedToAddNote": "Failed to add note. Please try again.",
-    "validationRequired": "First name and email are required."
+    "validationRequired": "First name and email are required.",
+    "emailExists": "A client with this email already exists in this salon."
   },
   "service": {
     "title": "Services",

@@ -4,6 +4,7 @@ import type { CartItem } from '@/lib/appointment-draft';
 import { formatSalonWallClockTimestamp, minutesBetweenWallClock } from '@/components/calendar/date-utils';
 import { parsePhaseType } from '@/lib/api/services';
 import { supabase } from '@/lib/supabase';
+import type { TablesInsert } from '@/lib/types/supabase-types';
 
 export type UpdateAppointmentInput = {
   appointmentId: string;
@@ -143,6 +144,9 @@ export async function updateAppointment(input: UpdateAppointmentInput): Promise<
 
   if (phaseRows.length === 0) return;
 
-  const { error: phaseError } = await supabase.from('appointment_segment_phase').insert(phaseRows);
+  // location_id falls back to the salon's primary location (sync_company_id_from_location).
+  const { error: phaseError } = await supabase
+    .from('appointment_segment_phase')
+    .insert(phaseRows as TablesInsert<'appointment_segment_phase'>[]);
   if (phaseError) throw phaseError;
 }

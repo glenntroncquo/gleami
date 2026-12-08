@@ -13,6 +13,7 @@ export type CreateStaffAppointmentInput = {
   locationId?: string;
   services: CreateStaffAppointmentService[];
   price?: number;
+  clientId?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -28,6 +29,7 @@ export type CreateStaffAppointmentBody = {
   locationId?: string;
   services: CreateStaffAppointmentService[];
   price?: number;
+  clientId?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -36,7 +38,10 @@ export type CreateStaffAppointmentBody = {
   imageData?: string | null;
 };
 
-/** Person fields only — the edge function finds/creates the client. Never send clientId. */
+/**
+ * Without clientId the edge function finds or creates the salon's client by
+ * email. The typed person fields are always sent; they are kept on the visit.
+ */
 export function buildCreateStaffAppointmentBody(
   input: CreateStaffAppointmentInput,
 ): CreateStaffAppointmentBody {
@@ -54,6 +59,7 @@ export function buildCreateStaffAppointmentBody(
 
   if (input.locationId) body.locationId = input.locationId;
   if (input.price != null) body.price = input.price;
+  if (input.clientId?.trim()) body.clientId = input.clientId.trim();
   if (input.firstName?.trim()) body.firstName = input.firstName.trim();
   if (input.lastName?.trim()) body.lastName = input.lastName.trim();
   if (input.notes) body.notes = input.notes;
@@ -61,4 +67,28 @@ export function buildCreateStaffAppointmentBody(
   if (input.imageData) body.imageData = input.imageData;
 
   return body;
+}
+
+/**
+ * The client picked from search, as long as the email field still holds
+ * that client's email. Typing another email means a different person.
+ */
+export function pickedClientId(
+  picked: { id: string; email: string | null } | null,
+  email: string,
+): string | undefined {
+  if (!picked) return undefined;
+  const normalize = (value: string | null) => (value ?? "").trim().toLowerCase();
+  return normalize(picked.email) === normalize(email) ? picked.id : undefined;
+}
+
+/** Refusal code from an appointment-create-staff error body. */
+export function createStaffAppointmentErrorCode(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const record = body as Record<string, unknown>;
+  for (const field of ["errorKey", "code"]) {
+    const value = record[field];
+    if (typeof value === "string" && value) return value;
+  }
+  return null;
 }

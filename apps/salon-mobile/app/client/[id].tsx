@@ -24,6 +24,7 @@ import {
   deleteClientNote,
   fetchClient,
   fetchClientNotes,
+  isDuplicateClientEmail,
   updateClient,
 } from '@/lib/api/clients';
 import { getInitialsFromLabel } from '@/lib/text';
@@ -105,8 +106,8 @@ export default function ClientDetailScreen() {
       await updateClient(id, { firstName, lastName, email, phone });
       await load();
       setIsEditing(false);
-    } catch {
-      setError(t('client.failedToSave'));
+    } catch (err) {
+      setError(isDuplicateClientEmail(err) ? t('client.emailExists') : t('client.failedToSave'));
     } finally {
       setSaving(false);
     }

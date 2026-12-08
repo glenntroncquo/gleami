@@ -245,7 +245,8 @@
     "failedToLoadClients": "Kan klanten niet laden.",
     "failedToSave": "Kan klant niet opslaan. Probeer het opnieuw.",
     "failedToAddNote": "Kan notitie niet toevoegen. Probeer het opnieuw.",
-    "validationRequired": "Voornaam en e-mailadres zijn verplicht."
+    "validationRequired": "Voornaam en e-mailadres zijn verplicht.",
+    "emailExists": "Er bestaat al een klant met dit e-mailadres in dit salon."
   },
   "service": {
     "title": "Diensten",

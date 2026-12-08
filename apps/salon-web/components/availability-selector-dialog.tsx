@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import type { TablesInsert } from "@/lib/types/supabase-types";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
 import { withLocationId, withOptionalLocationFields } from "@/lib/location";
 import { useTranslations } from "next-intl";
@@ -385,13 +386,16 @@ export default function AvailabilitySelectorDialog({
       );
 
       if (ruleRows.length > 0) {
-        const { error } = await supabase.from("staff_schedule_rule").insert(ruleRows);
+        // location_id falls back to the salon's primary location (sync_company_id_from_location).
+        const { error } = await supabase
+          .from("staff_schedule_rule")
+          .insert(ruleRows as TablesInsert<"staff_schedule_rule">[]);
         if (error) throw error;
       }
       if (additionRows.length > 0) {
         const { error } = await supabase
           .from("staff_schedule_exception")
-          .insert(additionRows);
+          .insert(additionRows as TablesInsert<"staff_schedule_exception">[]);
         if (error) throw error;
       }
 

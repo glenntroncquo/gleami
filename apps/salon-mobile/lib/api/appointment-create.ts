@@ -25,19 +25,29 @@ export type CreateAppointmentPayload = {
   clientId?: string;
 };
 
-async function functionErrorMessage(error: unknown): Promise<string> {
+/** A refusal from appointment-create-staff, e.g. SLOT_TAKEN or INVALID_CLIENT. */
+export class BookingError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = 'BookingError';
+  }
+}
+
+async function bookingError(error: unknown): Promise<Error> {
   if (error instanceof FunctionsHttpError) {
     try {
       const body = await error.context.json();
-      if (typeof body?.error === 'string') return body.error;
-      if (typeof body?.message === 'string') return body.message;
+      const code = body?.errorKey ?? body?.code;
+      if (typeof code === 'string' && code) return new BookingError(code);
+      if (typeof body?.message === 'string') return new Error(body.message);
+      if (typeof body?.error === 'string') return new Error(body.error);
     } catch {
       // Body wasn't JSON — fall back to the generic message.
     }
-    return error.message;
+    return new Error(error.message);
   }
-  if (error instanceof Error) return error.message;
-  return 'Booking failed';
+  if (error instanceof Error) return error;
+  return new Error('Booking failed');
 }
 
 /**
@@ -66,6 +76,7 @@ export async function createAppointment(payload: CreateAppointmentPayload): Prom
         staffId: segment.staffId,
       })),
       price: totalPrice,
+      ...(payload.clientId ? { clientId: payload.clientId } : {}),
       firstName: payload.firstName,
       lastName: payload.lastName,
       email: payload.email,
@@ -75,7 +86,7 @@ export async function createAppointment(payload: CreateAppointmentPayload): Prom
   });
 
   if (error) {
-    throw new Error(await functionErrorMessage(error));
+    throw await bookingError(error);
   }
 
   return {

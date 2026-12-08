@@ -33,11 +33,13 @@ import {
 import { useLocationId } from "@/lib/company-util";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { isDuplicateClientEmail } from "@/lib/api/client/client-errors";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmbeddedPosPanel, useEmbeddedPos } from "@/components/embedded-pos";
 import type { EmbeddedPosServiceInput } from "@/components/embedded-pos";
 import {
+  formatBookedAsName,
   formatHistoryAppointmentTitle,
   formatHistoryOrderItemName,
   getHistoryPaymentVisualState,
@@ -228,7 +230,11 @@ export function ClientDetailSheet({
 
       if (updateError) {
         console.error("Error updating client:", updateError);
-        toast.error(tClients("error.updateFailed"));
+        toast.error(
+          isDuplicateClientEmail(updateError)
+            ? tClients("error.emailExists")
+            : tClients("error.updateFailed"),
+        );
         return;
       }
 
@@ -629,6 +635,10 @@ export function ClientDetailSheet({
                           }
 
                           const appointment = entry.appointment;
+                          const bookedAs = formatBookedAsName(
+                            appointment.booked_contact,
+                            history.client,
+                          );
                           const appointmentDate = new Date(appointment.start);
                           const appointmentEnd = new Date(appointment.end);
                           const formattedDate =
@@ -703,6 +713,13 @@ export function ClientDetailSheet({
                                     {formattedDate} at {formattedTime} -{" "}
                                     {formattedEndTime}
                                   </div>
+                                  {bookedAs && (
+                                    <div className="text-xs text-gray-500 mb-2">
+                                      {tAppointments("sheet.bookedAs", {
+                                        name: bookedAs,
+                                      })}
+                                    </div>
+                                  )}
                                   {appointment.staff && (
                                     <div className="text-xs text-gray-500 mb-2">
                                       {tAppointments("form.staff")}:{" "}

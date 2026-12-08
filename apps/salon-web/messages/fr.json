@@ -1039,7 +1039,8 @@
       "createFailed": "Échec de la création du client. Veuillez réessayer.",
       "updateFailed": "Échec de la mise à jour du client. Veuillez réessayer.",
       "deleteFailed": "Échec de la suppression du client. Veuillez réessayer.",
-      "missingFields": "Veuillez remplir tous les champs obligatoires"
+      "missingFields": "Veuillez remplir tous les champs obligatoires",
+      "emailExists": "Un client avec cet e-mail existe déjà dans ce salon."
     },
     "checkout": "Encaisser",
     "checkoutGeneral": "Encaisser des produits ou traitements pour ce client",
@@ -1222,6 +1223,7 @@
       "noTreatment": "Aucun traitement",
       "noServicesSelected": "Aucun service sélectionné",
       "at": "à",
+      "bookedAs": "Réservé au nom de {name}",
       "items": "Articles",
       "total": "Total",
       "status": "Statut",
@@ -1284,7 +1286,8 @@
       "serviceUnavailable": "Ce service n'est plus disponible.",
       "staffNotQualified": "Le membre de l'équipe sélectionné ne propose pas ce service dans cet établissement.",
       "serviceNotAtLocation": "Ce service n'est pas proposé dans cet établissement.",
-      "serviceCheckedOut": "Ce service a déjà été encaissé et ne peut pas être supprimé."
+      "serviceCheckedOut": "Ce service a déjà été encaissé et ne peut pas être supprimé.",
+      "invalidClient": "Ce client n'appartient pas à ce salon. Recherchez à nouveau le client."
     },
     "form": {
       "treatment": "Traitement",

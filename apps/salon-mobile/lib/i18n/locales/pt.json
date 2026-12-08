@@ -242,7 +242,8 @@
     "failedToLoadClients": "Falha ao carregar clientes.",
     "failedToSave": "Falha ao salvar cliente. Tente novamente.",
     "failedToAddNote": "Falha ao adicionar nota. Tente novamente.",
-    "validationRequired": "Nome e e-mail são obrigatórios."
+    "validationRequired": "Nome e e-mail são obrigatórios.",
+    "emailExists": "Já existe um cliente com este e-mail neste salão."
   },
   "service": {
     "title": "Serviços",

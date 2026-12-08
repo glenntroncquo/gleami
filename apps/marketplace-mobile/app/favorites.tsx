@@ -28,7 +28,7 @@ export default function FavoritesScreen() {
 
   return (
     <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
-      <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: 12 }}>
+      <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20, gap: 4 }}>
         <Pressable
           onPress={() => router.back()}
           hitSlop={12}
@@ -40,8 +40,8 @@ export default function FavoritesScreen() {
           ]}>
           <Ionicons name="arrow-back" size={26} color={brandColors.navy} />
         </Pressable>
+        <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-3xl font-semibold tracking-tight text-ink">{t('favorites.title')}</Text>
       </View>
-      <Text className="px-5 pb-3 text-3xl font-semibold tracking-tight text-ink">{t('favorites.title')}</Text>
       {!user ? (
         <View className="flex-1 justify-center">
           <ScreenState

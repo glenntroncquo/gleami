@@ -1,28 +1,67 @@
-import { brandColors } from '@/src/theme/colors';
 import Mapbox from '@rnmapbox/maps';
-import React, { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import type { SearchItem } from '@/src/api/types';
-import { mapboxToken } from '@/src/config';
+import type { MarketplaceCategoryRow, SearchItem } from '@/src/api/types';
 import { MapPlaceholder } from '@/src/components/map-placeholder';
+import {
+  mapPinIconImage,
+  mapPinIconOffset,
+  mapPinIconSizeStyle,
+  mapPinImages,
+} from '@/src/components/map-pin-images';
+import { salonPinIcon } from '@/src/components/salon-pin';
+import { mapboxToken } from '@/src/config';
+import { bboxCenter } from '@/src/lib/geo';
+import { marketplaceMapStyle } from '@/src/components/web-map-style';
 import { useDiscovery } from '@/src/store/discovery';
 
-const ACCENT = brandColors.navy;
+const MAP_SEARCH_DEBOUNCE_MS = 750;
 
 if (mapboxToken) {
   void Mapbox.setAccessToken(mapboxToken);
 }
 
-export function DiscoverMap({ items, selectedSlug, onSelect }: { items: SearchItem[]; selectedSlug: string | null; onSelect: (slug: string | null) => void }) {
+export function DiscoverMap({
+  items,
+  categories,
+  selectedCategoryIds,
+  selectedSlug,
+  onSelect,
+}: {
+  items: SearchItem[];
+  categories: MarketplaceCategoryRow[];
+  selectedCategoryIds: string[];
+  selectedSlug: string | null;
+  onSelect: (slug: string | null) => void;
+}) {
   const center = useDiscovery((state) => state.center);
-  const showAreaSearch = useDiscovery((state) => state.showAreaSearch);
+  const searchWithinBounds = useDiscovery((state) => state.searchWithinBounds);
+  const ignoreCenter = useRef<{ lat: number; lng: number } | null>(null);
   const cameraRef = useRef<React.ComponentRef<typeof Mapbox.Camera>>(null);
   const moved = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ignoreMapPress = useRef(false);
+  const [styleJSON, setStyleJSON] = useState<string | null>(null);
 
   useEffect(() => {
+    let alive = true;
+    void marketplaceMapStyle().then((style) => {
+      if (alive) setStyleJSON(style);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    // A pan stores the map center for the 100 km search. Don't pull the camera back to it.
+    const ignored = ignoreCenter.current;
+    if (ignored && ignored.lat === center.lat && ignored.lng === center.lng) {
+      ignoreCenter.current = null;
+      return;
+    }
+    ignoreCenter.current = null;
     cameraRef.current?.setCamera({
       centerCoordinate: [center.lng, center.lat],
       zoomLevel: 12,
@@ -30,141 +69,125 @@ export function DiscoverMap({ items, selectedSlug, onSelect }: { items: SearchIt
     });
   }, [center.lat, center.lng]);
 
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
   useEffect(() => {
     if (selectedSlug && !items.some((item) => item.slug === selectedSlug)) {
       onSelect(null);
     }
   }, [items, onSelect, selectedSlug]);
 
-  const shape = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: 'FeatureCollection',
-      features: items.map((item) => ({
-        type: 'Feature',
-        properties: {
-          slug: item.slug,
-          name: item.name,
-          selected: item.slug === selectedSlug ? 1 : 0,
-        },
-        geometry: { type: 'Point', coordinates: [item.lng, item.lat] },
-      })),
-    }),
-    [items, selectedSlug],
-  );
+  const markers = useMemo(() => {
+    const occupied = new Map<string, number>();
+    return items.map((item) => {
+      const key = `${item.lng.toFixed(4)},${item.lat.toFixed(4)}`;
+      const stack = occupied.get(key) ?? 0;
+      occupied.set(key, stack + 1);
+      return {
+        item,
+        stack,
+        icon: salonPinIcon(item.categoryIds, categories, selectedCategoryIds[0] ?? null),
+      };
+    });
+  }, [categories, items, selectedCategoryIds]);
 
   if (!mapboxToken) {
-    return <MapPlaceholder items={items} reason="token" selectedSlug={selectedSlug} onSelect={onSelect} />;
+    return (
+      <MapPlaceholder
+        items={items}
+        categories={categories}
+        selectedCategoryIds={selectedCategoryIds}
+        reason="token"
+        selectedSlug={selectedSlug}
+        onSelect={onSelect}
+      />
+    );
   }
 
+  if (!styleJSON) return <View style={StyleSheet.absoluteFill} />;
+
   return (
-      <Mapbox.MapView
-        style={StyleSheet.absoluteFill}
-        styleURL={Mapbox.StyleURL.Light}
-        logoEnabled
-        attributionEnabled
-        scaleBarEnabled={false}
-        onPress={() => {
-          if (ignoreMapPress.current) {
-            ignoreMapPress.current = false;
-            return;
-          }
-          onSelect(null);
-        }}
-        onCameraChanged={(state) => {
-          if (state.gestures.isGestureActive) moved.current = true;
-        }}
-        onMapIdle={(state) => {
-          if (!moved.current) return;
-          moved.current = false;
+    <Mapbox.MapView
+      style={StyleSheet.absoluteFill}
+      styleURL={styleJSON}
+      rotateEnabled={false}
+      pitchEnabled={false}
+      logoEnabled
+      attributionEnabled
+      scaleBarEnabled={false}
+      onPress={() => {
+        if (ignoreMapPress.current) {
+          ignoreMapPress.current = false;
+          return;
+        }
+        onSelect(null);
+      }}
+      onCameraChanged={(state) => {
+        if (state.gestures.isGestureActive) {
+          moved.current = true;
           if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            const { ne, sw } = state.properties.bounds;
-            showAreaSearch({
-              minLng: sw[0],
-              minLat: sw[1],
-              maxLng: ne[0],
-              maxLat: ne[1],
-            });
-          }, 250);
+        }
+      }}
+      onMapIdle={(state) => {
+        if (!moved.current) return;
+        moved.current = false;
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          const { ne, sw } = state.properties.bounds;
+          const visible = {
+            minLng: sw[0],
+            minLat: sw[1],
+            maxLng: ne[0],
+            maxLat: ne[1],
+          };
+          ignoreCenter.current = bboxCenter(visible);
+          searchWithinBounds(visible);
+        }, MAP_SEARCH_DEBOUNCE_MS);
+      }}>
+      <Mapbox.Camera
+        ref={cameraRef}
+        defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: 12 }}
+      />
+      <Mapbox.Images images={mapPinImages} />
+      <Mapbox.ShapeSource
+        id="marketplace-salons"
+        shape={{
+          type: 'FeatureCollection',
+          features: markers.map(({ item, stack, icon }) => ({
+            type: 'Feature',
+            properties: {
+              slug: item.slug,
+              name: item.name,
+              icon,
+              stack,
+              selected: item.slug === selectedSlug ? 1 : 0,
+            },
+            geometry: { type: 'Point', coordinates: [item.lng, item.lat] },
+          })),
+        }}
+        onPress={(event) => {
+          const slug = event.features[0]?.properties?.slug;
+          if (typeof slug !== 'string') return;
+          ignoreMapPress.current = true;
+          setTimeout(() => {
+            ignoreMapPress.current = false;
+          }, 0);
+          onSelect(slug);
         }}>
-        <Mapbox.Camera
-          ref={cameraRef}
-          defaultSettings={{ centerCoordinate: [center.lng, center.lat], zoomLevel: 12 }}
+        <Mapbox.SymbolLayer
+          id="salon-pins"
+          style={{
+            iconImage: mapPinIconImage as unknown as string,
+            iconSize: mapPinIconSizeStyle as unknown as number,
+            iconOffset: mapPinIconOffset as unknown as number[],
+            iconAnchor: 'center',
+            iconAllowOverlap: true,
+            iconIgnorePlacement: true,
+          }}
         />
-        <Mapbox.ShapeSource
-          id="marketplace-salons"
-          shape={shape}
-          cluster
-          clusterRadius={48}
-          clusterMaxZoomLevel={14}
-          hitbox={{ width: 120, height: 64 }}
-          onPress={(event) => {
-            const feature = event.features[0];
-            const slug = feature?.properties?.slug;
-            const clustered = feature?.properties?.point_count != null;
-            if (typeof slug !== 'string' || clustered) return;
-            ignoreMapPress.current = true;
-            setTimeout(() => {
-              ignoreMapPress.current = false;
-            }, 0);
-            onSelect(slug);
-          }}>
-          <Mapbox.CircleLayer
-            id="salon-clusters"
-            filter={['has', 'point_count']}
-            style={{ circleColor: ACCENT, circleRadius: 18, circleOpacity: 0.92 }}
-          />
-          <Mapbox.SymbolLayer
-            id="salon-cluster-count"
-            filter={['has', 'point_count']}
-            style={{
-              textField: ['get', 'point_count_abbreviated'],
-              textSize: 12,
-              textColor: '#ffffff',
-            }}
-          />
-          <Mapbox.CircleLayer
-            id="salon-pins"
-            filter={['!', ['has', 'point_count']]}
-            style={{
-              circleColor: ACCENT,
-              circleRadius: ['case', ['==', ['get', 'selected'], 1], 8, 6],
-              circleStrokeWidth: ['case', ['==', ['get', 'selected'], 1], 3, 2],
-              circleStrokeColor: '#ffffff',
-            }}
-          />
-          <Mapbox.SymbolLayer
-            id="salon-names"
-            filter={['all', ['!', ['has', 'point_count']], ['!=', ['get', 'selected'], 1]]}
-            style={{
-              textField: ['get', 'name'],
-              textSize: 12,
-              textColor: ACCENT,
-              textHaloColor: '#ffffff',
-              textHaloWidth: 1.4,
-              textAnchor: 'bottom',
-              textOffset: [0, -0.7],
-              textMaxWidth: 9,
-              textAllowOverlap: true,
-              textPadding: 1,
-            }}
-          />
-          <Mapbox.SymbolLayer
-            id="salon-name-selected"
-            filter={['all', ['!', ['has', 'point_count']], ['==', ['get', 'selected'], 1]]}
-            style={{
-              textField: ['get', 'name'],
-              textSize: 13,
-              textColor: ACCENT,
-              textHaloColor: '#ffffff',
-              textHaloWidth: 1.6,
-              textAnchor: 'bottom',
-              textOffset: [0, -0.85],
-              textMaxWidth: 10,
-              textAllowOverlap: true,
-            }}
-          />
-        </Mapbox.ShapeSource>
-      </Mapbox.MapView>
+      </Mapbox.ShapeSource>
+    </Mapbox.MapView>
   );
 }

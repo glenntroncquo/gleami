@@ -90,7 +90,7 @@ export const ResultCard = React.memo(function ResultCard({
           </View>
         </View>
       </Pressable>
-      <View className="mt-2 flex-row items-center justify-between">
+      <View className="mt-2 flex-row items-center justify-between" style={{ height: 24 }}>
         <AvailabilityBadge
           status={availability}
           loading={availabilityLoading && Boolean(item.treatments[0])}

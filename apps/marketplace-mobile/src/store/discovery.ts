@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import type { BBox, LatLng } from '@/src/api/types';
 import { GHENT, DEFAULT_RADIUS_KM, mapboxToken } from '@/src/config';
+import { bboxCenter } from '@/src/lib/geo';
 
 type DiscoveryState = {
   q: string;
@@ -9,8 +10,6 @@ type DiscoveryState = {
   center: LatLng;
   radiusKm: number | null;
   bbox: BBox | null;
-  pendingBbox: BBox | null;
-  areaSearchVisible: boolean;
   userLocation: LatLng | null;
   locationLabel: string;
   setSearchLocation: (coords: LatLng, label: string) => void;
@@ -22,8 +21,8 @@ type DiscoveryState = {
   setFilters: (categoryIds: string[], radiusKm: number | null) => void;
   setUserLocation: (coords: LatLng) => void;
   initializeDeviceLocation: () => Promise<void>;
-  showAreaSearch: (bbox: BBox) => void;
-  applyAreaSearch: () => void;
+  /** Search 100 km around the middle of the map the user is looking at. */
+  searchWithinBounds: (bbox: BBox) => void;
   /** Move the map to a text-search hit without clearing the query. */
   focusResults: (coords: LatLng) => void;
 };
@@ -32,8 +31,10 @@ export async function labelForCoordinates(coords: LatLng): Promise<string> {
   try {
     const Location = await import('expo-location');
     const [place] = await Location.reverseGeocodeAsync({ latitude: coords.lat, longitude: coords.lng });
-    const localLabel = place?.district || place?.city || place?.name;
-    if (localLabel && localLabel !== place?.subregion) return localLabel;
+    const city = place?.city?.trim();
+    if (city) return city;
+    const district = place?.district?.trim();
+    if (district && district !== place?.subregion) return district;
   } catch { /* Try Mapbox reverse search below. */ }
 
   if (mapboxToken) {
@@ -56,11 +57,9 @@ export const useDiscovery = create<DiscoveryState>((set, get) => ({
   center: GHENT,
   radiusKm: DEFAULT_RADIUS_KM,
   bbox: null,
-  pendingBbox: null,
-  areaSearchVisible: false,
   userLocation: null,
   locationLabel: 'Gent',
-  setSearchLocation: (coords, label) => set({ center: coords, userLocation: coords, locationLabel: label, bbox: null, pendingBbox: null, areaSearchVisible: false, radiusKm: DEFAULT_RADIUS_KM }),
+  setSearchLocation: (coords, label) => set({ center: coords, userLocation: coords, locationLabel: label, bbox: null, radiusKm: DEFAULT_RADIUS_KM }),
   setQuery: (q) => set({ q }),
   setSearch: (q, categoryId) => set({ q, categoryIds: categoryId ? [categoryId] : [] }),
   setCategory: (id) => set({ categoryIds: id ? [id] : [] }),
@@ -79,11 +78,11 @@ export const useDiscovery = create<DiscoveryState>((set, get) => ({
     categoryIds,
     radiusKm,
     // A chosen distance replaces map bounds; category-only changes keep the map area.
-    ...(radiusKm !== state.radiusKm ? { bbox: null, pendingBbox: null, areaSearchVisible: false } : {}),
+    ...(radiusKm !== state.radiusKm ? { bbox: null } : {}),
   })),
   setUserLocation: (coords) =>
     set((state) => {
-      if (state.bbox || state.areaSearchVisible) {
+      if (state.bbox) {
         return { userLocation: coords };
       }
       return {
@@ -104,25 +103,18 @@ export const useDiscovery = create<DiscoveryState>((set, get) => ({
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const coords = { lat: position.coords.latitude, lng: position.coords.longitude };
       const label = await labelForCoordinates(coords);
-      set({ center: coords, userLocation: coords, locationLabel: label, bbox: null, pendingBbox: null, areaSearchVisible: false });
+      set({ center: coords, userLocation: coords, locationLabel: label, bbox: null });
     } catch {
       set({ center: GHENT, userLocation: null, locationLabel: 'Gent' });
     }
   },
-  showAreaSearch: (bbox) => set({ pendingBbox: bbox, areaSearchVisible: true }),
-  applyAreaSearch: () => {
-    const pending = get().pendingBbox;
-    if (!pending) return;
-    set({
-      bbox: pending,
-      radiusKm: null,
-      areaSearchVisible: false,
-    });
-  },
+  searchWithinBounds: (bbox) => set({
+    center: bboxCenter(bbox),
+    bbox: null,
+    radiusKm: DEFAULT_RADIUS_KM,
+  }),
   focusResults: (coords) => set({
     center: coords,
     bbox: null,
-    pendingBbox: null,
-    areaSearchVisible: false,
   }),
 }));

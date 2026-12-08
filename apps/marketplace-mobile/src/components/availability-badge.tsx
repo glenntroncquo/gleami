@@ -19,13 +19,13 @@ export function AvailabilityBadge({
   loading: boolean;
 }) {
   if (loading) {
-    return <SkeletonBlock style={{ height: 24, width: 148, borderRadius: 999, marginTop: 8 }} />;
+    return <SkeletonBlock style={{ height: 24, width: 148, borderRadius: 999 }} />;
   }
   if (!status || status === 'none_soon') return null;
   const label = t(LABELS[status]);
   return (
     <View
-      className="mt-2 self-start rounded-full bg-accent-soft px-2.5 py-1"
+      className="self-start rounded-full bg-accent-soft px-2.5 py-1"
       accessibilityRole="text"
       accessibilityLabel={label}>
       <Text className="text-xs font-semibold text-accent">{label}</Text>

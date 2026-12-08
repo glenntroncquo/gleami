@@ -20,8 +20,6 @@ import { TopFade } from '@/src/components/top-fade';
 import { useCategories, useFavorites, useSearchResults } from '@/src/hooks/use-marketplace';
 import { useOnline } from '@/src/lib/online';
 import { useDiscovery } from '@/src/store/discovery';
-import { formatDistance } from '@/src/format';
-import { distanceKm } from '@/src/lib/geo';
 
 function categoryIcon(name: string): keyof typeof Ionicons.glyphMap {
   if (/haar|kapper|keratine/i.test(name)) return 'cut-outline';
@@ -52,9 +50,7 @@ export default function HomeScreen() {
   const online = useOnline();
   const toggleCategory = useDiscovery((s) => s.toggleCategory);
   const selectedCategoryIds = useDiscovery((s) => s.categoryIds);
-  const userLocation = useDiscovery((s) => s.userLocation);
   const locationLabel = useDiscovery((s) => s.locationLabel);
-  const center = useDiscovery((s) => s.center);
   const initializeDeviceLocation = useDiscovery((s) => s.initializeDeviceLocation);
   React.useEffect(() => { void initializeDeviceLocation(); }, [initializeDeviceLocation]);
   React.useEffect(() => {
@@ -67,8 +63,7 @@ export default function HomeScreen() {
   }, []);
   const items = search.data?.pages.flatMap((page) => page.items) ?? [];
   const discoverItems = items.slice(0, 10);
-  const nearbyItems = [...items].filter((item) => item.distanceKm != null).sort((a, b) => a.distanceKm! - b.distanceKm!).slice(0, 10);
-  const firstCovers = [...discoverItems.slice(0, 2), ...nearbyItems.slice(0, 2)]
+  const firstCovers = discoverItems.slice(0, 2)
     .map((item) => galleryFromItem(item.images)[0])
     .filter((uri): uri is string => Boolean(uri));
   const coversReady = useImagesReady(firstCovers);
@@ -86,7 +81,7 @@ export default function HomeScreen() {
       refreshControl={<RefreshControl refreshing={pullRefresh.refreshing} onRefresh={pullRefresh.onRefresh} tintColor={brandColors.navy} progressViewOffset={insets.top} />}>
       <View className="flex-row items-center justify-between px-5 pb-2 pt-3">
         <Pressable accessibilityRole="button" accessibilityLabel="Locatie wijzigen" onPress={() => router.push('/location')} className="min-h-11 flex-row items-center gap-1">
-          <Ionicons name="location" size={15} color={brandColors.blue} /><Text className="text-xs font-semibold text-ink">{locationLabel}{userLocation ? `, ${formatDistance(distanceKm(center, userLocation))}` : ''}</Text><Ionicons name="chevron-down" size={12} color="#071D43" />
+          <Ionicons name="location" size={15} color={brandColors.blue} /><Text className="text-xs font-semibold text-ink">{locationLabel}</Text><Ionicons name="chevron-down" size={12} color="#071D43" />
         </Pressable>
         <Image source={require('@/assets/gleami-wordmark.svg')} contentFit="contain" accessibilityLabel="Gleami" style={{ width: 96, height: 36 }} />
       </View>
@@ -105,12 +100,10 @@ export default function HomeScreen() {
         })}
       </ScrollView></Animated.View> : categories.isError ? <Pressable accessibilityRole="button" onPress={() => categories.refetch()} className="px-5 py-3"><Text className="text-accent">Categorieën opnieuw laden</Text></Pressable> : <CategoryGridSkeleton />}
       <Animated.View layout={ROW_LAYOUT}><FavoritesRow items={favorites.data ?? []} /></Animated.View>
-      {!online && !items.length ? <OfflineState onRetry={() => search.refetch()} /> : search.isLoading || (items.length > 0 && !coversReady) ? <>
+      {!online && !items.length ? <OfflineState onRetry={() => search.refetch()} /> : search.isLoading || (items.length > 0 && !coversReady) ? (
         <SalonRowSkeleton title={DISCOVER_TITLE} />
-        <SalonRowSkeleton title={NEARBY_TITLE} />
-      </> : search.isError && !items.length ? <ErrorState onRetry={() => search.refetch()} /> : items.length ? <Animated.View entering={FADE_IN} layout={ROW_LAYOUT}>
+      ) : search.isError && !items.length ? <ErrorState onRetry={() => search.refetch()} /> : items.length ? <Animated.View entering={FADE_IN} layout={ROW_LAYOUT}>
         <SalonRow title={DISCOVER_TITLE} items={discoverItems} />
-        <SalonRow title={NEARBY_TITLE} items={nearbyItems} />
       </Animated.View> : <View className="p-6"><Text className="text-xl font-semibold text-ink">Geen salons gevonden</Text>
         {selectedCategoryIds.length
           ? <Pressable accessibilityRole="button" onPress={() => toggleCategory(null)} className="py-4"><Text className="text-accent">Bekijk alle behandelingen</Text></Pressable>
@@ -132,7 +125,6 @@ const ROW_LAYOUT = LinearTransition.duration(280).easing(Easing.out(Easing.cubic
 
 const FAVORITES_TITLE = 'Favorieten';
 const DISCOVER_TITLE = 'Ontdek jouw volgende salon';
-const NEARBY_TITLE = 'Dicht bij jou';
 const FADE_IN = FadeIn.duration(320).easing(Easing.out(Easing.cubic));
 
 function RowHeader({ title, onMore = () => router.navigate('/discover') }: { title: string; onMore?: () => void }) {

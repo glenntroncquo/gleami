@@ -102,11 +102,11 @@ export default function LinkedAccountsScreen() {
           style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.5 }]}>
           <Ionicons name="arrow-back" size={26} color={authColors.ink} />
         </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
           {t('account.linkedTitle')}
         </Text>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}>
         <Text style={styles.subtitle}>{t('account.linkedBody')}</Text>
 
         {identities === null ? (
@@ -215,9 +215,9 @@ function ProviderRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#ffffff' },
-  header: { height: 52, justifyContent: 'center', paddingHorizontal: 14 },
+  header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20, gap: 4 },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { marginTop: 6, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4, color: authColors.ink },
+  title: { flex: 1, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4, color: authColors.ink },
   subtitle: { marginTop: 8, fontSize: 14, lineHeight: 20, color: authColors.muted },
   group: {
     marginTop: 24,

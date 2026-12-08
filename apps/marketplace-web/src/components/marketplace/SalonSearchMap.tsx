@@ -6,8 +6,9 @@ import type { Map as MapboxMap, Marker } from "mapbox-gl";
 import type { Locale } from "@/lib/i18n";
 import type { MapPoint } from "@/lib/places";
 import { explorerCopy } from "./explorer-copy";
-import { categoryIconKey, createCategoryIconElement, type IconCategory } from "./category-icons";
-import { markerPresentation } from "./salon-map-markers";
+import { createCategoryIconElement } from "./category-icon-element";
+import { categoryIconKey, type IconCategory } from "./category-icons";
+import { MARKETPLACE_MAP_STYLE, markerPresentation, marketplaceMapLayerOverride } from "./salon-map-markers";
 import styles from "./SalonExplorer.module.css";
 
 export type SalonPin = {
@@ -86,7 +87,7 @@ export function SalonSearchMap({
         map = new mapboxgl.Map({
           container: frame,
           accessToken: token,
-          style: "mapbox://styles/mapbox/light-v11",
+          style: MARKETPLACE_MAP_STYLE,
           center: BELGIUM,
           zoom: 7.4,
           minZoom: 3,
@@ -107,9 +108,9 @@ export function SalonSearchMap({
           map.resize();
           // Keep streets readable without competing with the salon markers.
           for (const layer of map.getStyle().layers ?? []) {
-            if (/poi-label|transit-label/.test(layer.id)) map.setLayoutProperty(layer.id, "visibility", "none");
-            if (layer.id === "water" && layer.type === "fill") map.setPaintProperty(layer.id, "fill-color", "#dce6f4");
-            if (/landuse/.test(layer.id) && layer.type === "fill") map.setPaintProperty(layer.id, "fill-color", "#e6eddf");
+            const override = marketplaceMapLayerOverride(layer);
+            if (override?.kind === "hide") map.setLayoutProperty(layer.id, "visibility", "none");
+            if (override?.kind === "fill") map.setPaintProperty(layer.id, "fill-color", override.color);
           }
           setStatus("ready");
         });

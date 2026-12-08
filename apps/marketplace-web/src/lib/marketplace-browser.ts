@@ -2,7 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { getBrowserSupabase } from "./browser-supabase";
 import type { AvailabilityDay } from "./booking/slots";
 
-export const SEARCH_RADIUS_KM = 25;
+export const SEARCH_RADIUS_KM = 100;
 export const BELGIUM_BBOX = {
   minLng: 2.52,
   minLat: 49.48,

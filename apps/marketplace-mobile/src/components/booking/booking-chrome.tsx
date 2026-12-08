@@ -25,7 +25,7 @@ export function BookingHeader({
     <View
       className="bg-canvas px-5"
       style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center justify-between" style={{ height: BAR }}>
+      <View className="flex-row items-center" style={{ minHeight: BAR }}>
       {onBack ? (
         <Pressable
           onPress={onBack}
@@ -36,9 +36,9 @@ export function BookingHeader({
           <Ionicons name="arrow-back" size={21} color={brandColors.navy} />
         </Pressable>
       ) : (
-        <View className="w-3" />
+        <View className="w-11" />
       )}
-
+      <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-center text-[28px] font-bold tracking-tight text-ink">{title}</Text>
       <Pressable
         onPress={onClose}
         hitSlop={10}
@@ -48,7 +48,6 @@ export function BookingHeader({
         <Ionicons name="close" size={24} color={brandColors.navy} />
       </Pressable>
       </View>
-      <Text accessibilityRole="header" className="pb-5 pt-2 text-[28px] font-bold tracking-tight text-ink">{title}</Text>
     </View>
   );
 }

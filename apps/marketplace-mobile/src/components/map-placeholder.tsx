@@ -1,5 +1,7 @@
 import { GlassPill } from '@/src/components/glass';
-import type { SearchItem } from '@/src/api/types';
+import type { MarketplaceCategoryRow, SearchItem } from '@/src/api/types';
+import { markerPresentation, salonPinIcon } from '@/src/components/salon-pin';
+import { SalonMapMarker } from '@/src/components/salon-map-marker';
 import { mapboxToken } from '@/src/config';
 import { bboxAround } from '@/src/lib/geo';
 import { t } from '@/src/i18n';
@@ -11,15 +13,19 @@ import { runOnJS } from 'react-native-reanimated';
 
 type MapPlaceholderProps = {
   items: SearchItem[];
+  categories: MarketplaceCategoryRow[];
+  selectedCategoryIds: string[];
   reason: 'token' | 'web';
   selectedSlug: string | null;
   onSelect: (slug: string | null) => void;
 };
 
-export function MapPlaceholder({ items, reason, selectedSlug, onSelect }: MapPlaceholderProps) {
+const MAP_SEARCH_DEBOUNCE_MS = 750;
+
+export function MapPlaceholder({ items, categories, selectedCategoryIds, reason, selectedSlug, onSelect }: MapPlaceholderProps) {
   const center = useDiscovery((state) => state.center);
   const userLocation = useDiscovery((state) => state.userLocation);
-  const showAreaSearch = useDiscovery((state) => state.showAreaSearch);
+  const searchWithinBounds = useDiscovery((state) => state.searchWithinBounds);
   const [pan, setPan] = useState({
     dLat: 0,
     dLng: 0,
@@ -38,9 +44,9 @@ export function MapPlaceholder({ items, reason, selectedSlug, onSelect }: MapPla
   const queueSearch = useCallback(
     (next: { lat: number; lng: number }) => {
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => showAreaSearch(bboxAround(next, 12)), 250);
+      timer.current = setTimeout(() => searchWithinBounds(bboxAround(next, 12)), MAP_SEARCH_DEBOUNCE_MS);
     },
-    [showAreaSearch],
+    [searchWithinBounds],
   );
 
   const applyPan = useCallback(
@@ -104,6 +110,7 @@ export function MapPlaceholder({ items, reason, selectedSlug, onSelect }: MapPla
           const y = size.height / 2 - (item.lat - view.lat) * 4200;
           if (x < 8 || y < 28 || x > size.width - 8 || y > size.height - 8) return null;
           const active = item.slug === selectedSlug;
+          const presentation = markerPresentation(12, 0);
           return (
             <Pressable
               key={item.locationId}
@@ -111,13 +118,13 @@ export function MapPlaceholder({ items, reason, selectedSlug, onSelect }: MapPla
               accessibilityLabel={item.name}
               onPress={() => onSelect(item.slug)}
               className="absolute items-center"
-              style={{ left: x - 64, top: y - 28, width: 128 }}>
-              <Text
-                numberOfLines={1}
-                className={`mb-1 max-w-[128px] rounded-full bg-white px-2 py-0.5 text-center text-[11px] text-ink ${active ? 'font-bold' : 'font-semibold'}`}>
-                {item.name}
-              </Text>
-              <View className={`rounded-full border-2 border-white bg-ink ${active ? 'h-4 w-4' : 'h-3.5 w-3.5'}`} />
+              style={{ left: x - 18, top: y - 36 }}>
+              <SalonMapMarker
+                icon={salonPinIcon(item.categoryIds, categories, selectedCategoryIds[0] ?? null)}
+                active={active}
+                compact={presentation.compact}
+                lift={-presentation.offset[1]}
+              />
             </Pressable>
           );
         })}

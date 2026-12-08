@@ -64,6 +64,9 @@ export function AuthScreen({ title, subtitle, emphasis, leading = 'back', onLead
           style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.5 }]}>
           <Ionicons name={leading === 'close' ? 'close' : 'arrow-back'} size={26} color={authColors.ink} />
         </Pressable>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
+          {title}
+        </Text>
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -71,9 +74,6 @@ export function AuthScreen({ title, subtitle, emphasis, leading = 'back', onLead
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
         {subtitle ? (
           <Text style={styles.subtitle}>
             {subtitle}
@@ -348,10 +348,10 @@ function Caret() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#ffffff' },
-  header: { height: 58, justifyContent: 'flex-end', paddingHorizontal: 14, paddingBottom: 4 },
+  header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20, gap: 4 },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 18, paddingTop: 10 },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4, color: authColors.ink },
+  content: { paddingHorizontal: 18, paddingTop: 8 },
+  title: { flex: 1, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4, color: authColors.ink },
   subtitle: { marginTop: 10, fontSize: 14, lineHeight: 20, color: authColors.muted },
   body: { marginTop: 24, gap: 18 },
   label: { marginBottom: 8, fontSize: 14, fontWeight: '600', color: authColors.ink },

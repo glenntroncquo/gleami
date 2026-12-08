@@ -31,6 +31,10 @@ export function discoverSheetCollapsedHeight(bottomInset: number): number {
   return discoverTabClearance(bottomInset) + HANDLE_HEIGHT;
 }
 
+// A fresh object here makes the list rebuild its viewability helper on every
+// render, which calls back into setState and overflows the update depth.
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 40 };
+
 export function DiscoverSheet({ topInset, openInitially = false, onCollapsedChange }: { topInset: number; openInitially?: boolean; onCollapsedChange?: (collapsed: boolean) => void }) {
   const insets = useSafeAreaInsets();
   // Native tabs already contribute their height to the screen's bottom safe area.
@@ -50,6 +54,7 @@ export function DiscoverSheet({ topInset, openInitially = false, onCollapsedChan
     [search.data],
   );
   const [visibleIds, setVisibleIds] = useState<string[] | null>(null);
+  const visibleKey = useRef('');
 
   React.useEffect(() => {
     if (!openInitially) return;
@@ -63,9 +68,10 @@ export function DiscoverSheet({ topInset, openInitially = false, onCollapsedChan
       // A collapsed sheet reports nothing visible. Keeping the last set stops
       // the availability query key from flip-flopping as the sheet is dragged.
       if (ids.length === 0) return;
-      setVisibleIds((current) =>
-        current?.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids,
-      );
+      const key = [...ids].sort().join('\0');
+      if (visibleKey.current === key) return;
+      visibleKey.current = key;
+      setVisibleIds(ids);
     },
     [],
   );
@@ -173,7 +179,7 @@ export function DiscoverSheet({ topInset, openInitially = false, onCollapsedChan
           // Keep the sheet flush with the screen; only its content clears the floating tabs.
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: tabClearance + 28, paddingTop: 0 }}
           onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 40 }}
+          viewabilityConfig={VIEWABILITY_CONFIG}
           onEndReachedThreshold={0.4}
           onEndReached={() => {
             if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage();

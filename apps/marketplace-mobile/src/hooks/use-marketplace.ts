@@ -61,6 +61,8 @@ export function useSearchResults() {
         ...(trimmed ? {} : bbox ? { bbox } : { center, radiusKm: radiusKm ?? undefined }),
       }).then((response) => withMatchingTreatmentFirst(response, trimmed)),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // Keep the previous map and list up while a pan starts a new search.
+    placeholderData: (previous) => previous,
     enabled: online,
   });
 }

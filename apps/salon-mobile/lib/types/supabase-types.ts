@@ -1850,25 +1850,6 @@ export type Database = {
         }
         Relationships: []
       }
-      rate_limit_counter: {
-        Row: {
-          count: number
-          key: string
-          window_start: string
-        }
-        ComputedFields: never
-        Insert: {
-          count?: number
-          key: string
-          window_start?: string
-        }
-        Update: {
-          count?: number
-          key?: string
-          window_start?: string
-        }
-        Relationships: []
-      }
       referral_code: {
         Row: {
           code: string
@@ -2615,28 +2596,6 @@ export type Database = {
           },
         ]
       }
-      stripe_event: {
-        Row: {
-          event_id: string
-          livemode: boolean
-          processed_at: string
-          type: string
-        }
-        ComputedFields: never
-        Insert: {
-          event_id: string
-          livemode: boolean
-          processed_at?: string
-          type: string
-        }
-        Update: {
-          event_id?: string
-          livemode?: boolean
-          processed_at?: string
-          type?: string
-        }
-        Relationships: []
-      }
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean | null
@@ -2886,10 +2845,7 @@ export type Database = {
         Args: { p_delta: number; p_product_id: string }
         Returns: Json
       }
-      check_rate_limit: {
-        Args: { p_key: string; p_limit: number; p_window_seconds: number }
-        Returns: boolean
-      }
+      booking_widget_theme: { Args: { p_company_id: string }; Returns: Json }
       create_appointment: {
         Args: {
           p_actual_end: string

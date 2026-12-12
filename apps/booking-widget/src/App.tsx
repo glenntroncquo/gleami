@@ -86,7 +86,7 @@ function App() {
     const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 
     // Optional theme parameters: only collect keys explicitly present in the URL
-    // so company_integrations styles can layer underneath them.
+    // so the salon's saved styles can layer underneath them.
     const themeKeys: (keyof SalonTheme)[] = [
       "primary",
       "primaryHover",
@@ -222,28 +222,25 @@ function App() {
       return resolveCompanyIdBySlug(supabase, companyRef.value);
     };
 
-    // Fetch per-company styles from company_integrations (config.styles) and
-    // merge them into the theme. Falls back gracefully if missing or the query
-    // fails. Theme precedence: defaults -> company_integrations styles -> URL params.
+    // Fetch the salon's saved widget styles and merge them into the theme.
+    // Falls back gracefully if missing or the call fails.
+    // Theme precedence: defaults -> salon styles -> URL params.
     const loadStyles = async (companyId: string): Promise<SalonTheme> => {
       try {
-        const { data, error: fetchError } = await supabase
-          .from("company_integrations")
-          .select("config")
-          .eq("company_id", companyId)
-          .eq("integration_type", "booking")
-          .maybeSingle();
+        const { data, error: fetchError } = await supabase.rpc(
+          "booking_widget_theme",
+          { p_company_id: companyId }
+        );
 
         if (fetchError) {
           console.warn(
-            "[Salonify Widget] Failed to load company_integrations styles:",
+            "[Salonify Widget] Failed to load salon styles:",
             fetchError.message
           );
           return { ...defaultTheme, ...themeOverrides };
         }
 
-        const styles = (data?.config as { styles?: Partial<SalonTheme> } | null)
-          ?.styles;
+        const styles = data as Partial<SalonTheme> | null;
         if (!styles || typeof styles !== "object") {
           return { ...defaultTheme, ...themeOverrides };
         }

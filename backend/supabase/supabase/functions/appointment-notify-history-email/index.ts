@@ -189,25 +189,6 @@ serve(async (req)=>{
     if (!email || !email.includes("@")) {
       return uniformSuccess();
     }
-    // Rate-limit silently: the uniform 200 defeats enumeration, the limiter
-    // defeats inbox spamming. 3/hour per address, 10/hour per source IP.
-    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-    const [emailLimit, ipLimit] = await Promise.all([
-      supabaseAdmin.rpc("check_rate_limit", {
-        p_key: `history-email:email:${email}`,
-        p_limit: 3,
-        p_window_seconds: 3600,
-      }),
-      supabaseAdmin.rpc("check_rate_limit", {
-        p_key: `history-email:ip:${ip}`,
-        p_limit: 10,
-        p_window_seconds: 3600,
-      }),
-    ]);
-    if (emailLimit.data === false || ipLimit.data === false) {
-      console.log("history email skipped: rate limited");
-      return uniformSuccess();
-    }
     // Every salon keeps its own client row for this email (stored lowercase).
     // Scoped to one salon only that salon's row counts; recovery mode uses all
     // of them, newest first for the greeting.

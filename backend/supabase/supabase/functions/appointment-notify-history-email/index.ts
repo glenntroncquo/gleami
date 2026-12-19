@@ -9,6 +9,7 @@ import {
 import {
   fetchNotificationPlacesByIds,
   resolveNotificationPlace,
+  type CompanyContact,
 } from "@/shared/notification-place-fetch";
 import { appointmentCancelUrl, issueAppointmentAccessToken } from "@/shared/appointment-access-token";
 import { escapeHtml, sanitizeDisplayName } from "@/shared/escape-html";
@@ -18,8 +19,24 @@ export const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, stripe-signature",
   "Access-Control-Allow-Methods": "POST, OPTIONS"
 };
+interface HistoryEmailAppointment {
+  start: string;
+  end: string;
+  notes: string | null;
+  status: string | null;
+  staff: { first_name: string | null; last_name: string | null } | null;
+  treatments: AppointmentServiceForEmail[];
+  locationAddress: string;
+  companyName: string | null;
+  cancelLink: string | null;
+}
+interface HistoryEmailData {
+  customerName: string;
+  companyName: string;
+  appointments: HistoryEmailAppointment[];
+}
 // Format treatments list for display
-function formatTreatmentsList(treatments) {
+function formatTreatmentsList(treatments: AppointmentServiceForEmail[]) {
   return treatments.map((t)=>{
     let display = escapeHtml(t.serviceName);
     if (t.serviceVariantName) {
@@ -29,7 +46,7 @@ function formatTreatmentsList(treatments) {
   }).join("<br>");
 }
 // Email template for appointments overview
-function createAppointmentsEmail(data) {
+function createAppointmentsEmail(data: HistoryEmailData) {
   const { customerName, companyName, appointments } = data;
   const safeCustomerName = escapeHtml(customerName);
   const safeCompanyName = escapeHtml(companyName);
@@ -253,7 +270,7 @@ serve(async (req)=>{
     }
     console.log(`Found ${appointments.length} appointments`);
     // Resolve every involved company (recovery mode can span salons).
-    const companiesById = new Map<string, any>();
+    const companiesById = new Map<string, CompanyContact & { id: string; name: string | null }>();
     if (company) companiesById.set(company.id, company);
     const missingCompanyIds = [
       ...new Set(appointments.map((a) => a.company_id).filter((id): id is string => Boolean(id))),
@@ -292,7 +309,7 @@ serve(async (req)=>{
     };
     // Fetch treatments for each appointment. A treatment-fetch failure for one
     // appointment shouldn't break the whole history email - fall back to [].
-    const appointmentsWithTreatments = [];
+    const appointmentsWithTreatments: HistoryEmailAppointment[] = [];
     for (const appointment of appointments){
       let treatments: AppointmentServiceForEmail[];
       try {

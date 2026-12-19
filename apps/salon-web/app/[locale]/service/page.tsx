@@ -129,6 +129,7 @@ type ServiceVariant = {
     sequence: number;
     phase_type: "busy" | "free" | "buffer";
     duration_minutes: number;
+    label?: string | null;
   }>;
 };
 
@@ -639,7 +640,8 @@ export default function TreatmentPage() {
             phases:service_variant_phase(
               sequence,
               phase_type,
-              duration_minutes
+              duration_minutes,
+              label
             )
           )
           `
@@ -718,6 +720,7 @@ export default function TreatmentPage() {
                   sequence: phase.sequence,
                   phase_type: parsePhaseType(phase.phase_type),
                   duration_minutes: Number(phase.duration_minutes),
+                  label: phase.label,
                 })),
             })),
         })),

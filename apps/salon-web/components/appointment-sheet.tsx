@@ -454,6 +454,22 @@ export function AppointmentSheet({
     selectedStaffId,
   );
 
+  const staffDisplayName = (staffId: string) => {
+    const staff = staffList.find((s) => s.id === staffId);
+    if (staff) return `${staff.first_name || ""} ${staff.last_name || ""}`.trim();
+    return event?.services?.find((s) => s.staffId === staffId)?.staffName || "";
+  };
+
+  // A visit can have a different staff member per treatment.
+  const assignedStaffIds = [
+    ...new Set(
+      appointmentServices
+        .map((item) => item.staffId || selectedStaffId)
+        .filter(Boolean),
+    ),
+  ];
+  const isMultiStaffVisit = assignedStaffIds.length > 1;
+
   // Check if all required fields are filled and not loading (email, name, last name are optional)
   const isFormValid = useMemo(() => {
     const hasValidTreatments =
@@ -1799,7 +1815,9 @@ export function AppointmentSheet({
     const newTreatmentId = serviceId ?? current?.serviceId ?? "";
     const newPriceOptionId = serviceVariantId ?? current?.serviceVariantId ?? "";
     const nextStaffId = staffIdIfEligible(
-      selectedStaffId || current?.staffId || "",
+      (isMultiStaffVisit
+        ? current?.staffId || selectedStaffId
+        : selectedStaffId || current?.staffId) || "",
       eligibleStaffFor(
         staffList,
         newTreatmentId,
@@ -1809,7 +1827,7 @@ export function AppointmentSheet({
       ),
     );
 
-    if (nextStaffId !== selectedStaffId) {
+    if (!isMultiStaffVisit && nextStaffId !== selectedStaffId) {
       setSelectedStaffId(nextStaffId);
     }
 
@@ -1842,7 +1860,11 @@ export function AppointmentSheet({
       };
 
       const withVisitStaff = updated.map((item, index) =>
-        index === editingIndex ? nextRow : { ...item, staffId: nextStaffId },
+        index === editingIndex
+          ? nextRow
+          : isMultiStaffVisit
+            ? item
+            : { ...item, staffId: nextStaffId },
       );
 
       calculateEndTime(withVisitStaff);
@@ -2881,10 +2903,7 @@ export function AppointmentSheet({
                               )}
                               {treatment.staffId && (
                                 <div className="text-xs text-gray-500 mt-1">
-                                  {staffList.find((s) => s.id === treatment.staffId)
-                                    ?.first_name || ""}{" "}
-                                  {staffList.find((s) => s.id === treatment.staffId)
-                                    ?.last_name || ""}
+                                  {staffDisplayName(treatment.staffId)}
                                 </div>
                               )}
                             </div>
@@ -2922,19 +2941,21 @@ export function AppointmentSheet({
                     </div>
 
                     {/* Staff */}
-                    {selectedStaffId && (
+                    {assignedStaffIds.length > 0 && (
                       <div className="flex items-start gap-3">
                         <RiUserLine
                           size={18}
                           className="text-gray-400 mt-0.5 flex-shrink-0"
                         />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-gray-900">
-                            {staffList.find((s) => s.id === selectedStaffId)
-                              ?.first_name || ""}{" "}
-                            {staffList.find((s) => s.id === selectedStaffId)
-                              ?.last_name || ""}
-                          </p>
+                          {assignedStaffIds.map((staffId) => (
+                            <p
+                              key={staffId}
+                              className="text-sm font-semibold text-gray-900"
+                            >
+                              {staffDisplayName(staffId)}
+                            </p>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -3676,6 +3697,9 @@ export function AppointmentSheet({
                                     {treatment.serviceVariant.name} ·{" "}
                                     {treatment.serviceVariant.duration_in_minutes}{" "}
                                     min
+                                    {isMultiStaffVisit && treatment.staffId
+                                      ? ` · ${staffDisplayName(treatment.staffId)}`
+                                      : ""}
                                   </div>
                                 )}
                               </div>

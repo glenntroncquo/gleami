@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 export type PhaseDraft = {
   phase_type: PhaseType;
   duration_minutes: number;
+  label?: string | null;
 };
 
 const PHASE_TYPES: PhaseType[] = ["busy", "free", "buffer"];
@@ -76,6 +77,7 @@ function toDrafts(phases: PhaseDraft[]): PhaseDraft[] {
   return resequencePhases(phases).map((phase) => ({
     phase_type: phase.phase_type,
     duration_minutes: phase.duration_minutes,
+    label: phase.label ?? null,
   }));
 }
 
@@ -124,7 +126,7 @@ export function ServicePhaseEditor({
   };
 
   const barLabel = (phase: PhaseDraft) =>
-    `${format(phase.duration_minutes)} ${typeLabel(phase.phase_type).toLowerCase()}`;
+    `${format(phase.duration_minutes)} ${phase.label?.trim() || typeLabel(phase.phase_type).toLowerCase()}`;
 
   const commit = (next: PhaseDraft[]) => {
     onChange(toDrafts(next));
@@ -149,9 +151,14 @@ export function ServicePhaseEditor({
       toast.error(t("treatments.form.phaseNeedBusy"));
       return;
     }
+    // A label describes its phase type, so it no longer applies once the type changes.
+    const typeChanged =
+      patch.phase_type !== undefined && patch.phase_type !== current.phase_type;
     commit(
       normalized.map((phase, i) =>
-        i === index ? { ...phase, ...patch } : phase,
+        i === index
+          ? { ...phase, ...patch, ...(typeChanged ? { label: null } : {}) }
+          : phase,
       ),
     );
   };

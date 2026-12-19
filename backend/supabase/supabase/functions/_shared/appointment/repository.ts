@@ -142,6 +142,7 @@ const APPOINTMENT_LIST_ITEM_SELECT = `
   start,
   end,
   notes,
+  image_path,
   is_canceled,
   staff:staff_id (
     id,

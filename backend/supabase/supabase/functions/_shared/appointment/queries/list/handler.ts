@@ -8,6 +8,8 @@ import { toAppointmentListItemDto, type AppointmentListItemDto } from "./dto.ts"
 export async function listAppointmentsHandler(
   input: ListAppointmentsInput,
 ): Promise<AppointmentListItemDto[]> {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+
   // Guest token-holder: exactly one appointment, never a listing. An invalid
   // token is indistinguishable from an expired one.
   if (input.token) {
@@ -20,7 +22,7 @@ export async function listAppointmentsHandler(
       throw new ForbiddenError("This manage-booking link is invalid or has expired");
     }
     const item = await appointmentRepository.findListItemById(input.appointmentId!);
-    return item ? [toAppointmentListItemDto(item)] : [];
+    return item ? [toAppointmentListItemDto(item, supabaseUrl)] : [];
   }
 
   // Staff path: caller membership was enforced by the function entrypoint.
@@ -28,5 +30,5 @@ export async function listAppointmentsHandler(
     clientId: input.clientId!,
     companyId: input.companyId!,
   });
-  return entities.map(toAppointmentListItemDto);
+  return entities.map((entity) => toAppointmentListItemDto(entity, supabaseUrl));
 }

@@ -2171,6 +2171,7 @@ export function AppointmentSheet({
             firstName,
             lastName,
             email,
+            phone: clientPhone,
             notes,
             staffNotes,
             imageData:
@@ -3792,6 +3793,23 @@ export function AppointmentSheet({
                       />
                     </div>
                   </div>
+
+                  {!appointmentRecordId && (
+                    <div className="*:not-first:mt-1.5">
+                      <Label htmlFor="client-phone">
+                        {t("form.clientPhone")}
+                      </Label>
+                      <Input
+                        id="client-phone"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder={t("form.phonePlaceholder")}
+                        value={clientPhone}
+                        onChange={(e) => setClientPhone(e.target.value)}
+                        className="text-base"
+                      />
+                    </div>
+                  )}
 
                   <div className="*:not-first:mt-1.5">
                     <Label>{t("form.staff")}</Label>

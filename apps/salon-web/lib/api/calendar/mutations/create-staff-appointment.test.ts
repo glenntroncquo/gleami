@@ -33,6 +33,7 @@ function run() {
     firstName: "Cindy",
     lastName: "De Koninck",
     email: "cindydekoninck4@gmail.com",
+    phone: " +32 470 12 34 56 ",
     notes: "window seat",
     staffNotes: "keratin",
   };
@@ -43,6 +44,7 @@ function run() {
   assertEqual(body.email, "cindydekoninck4@gmail.com", "email is passed through");
   assertEqual(body.firstName, "Cindy", "firstName is passed through");
   assertEqual(body.lastName, "De Koninck", "lastName is passed through");
+  assertEqual(body.phone, "+32 470 12 34 56", "phone is trimmed and passed through");
   assertEqual(body.staffId, input.staffId, "visit staffId is passed through");
   assertEqual(body.companyId, input.companyId, "companyId is passed through");
   assertEqual(body.locationId, input.locationId, "locationId is passed through");
@@ -117,6 +119,14 @@ function run() {
     Object.prototype.hasOwnProperty.call(walkIn, "firstName"),
     false,
     "omit blank firstName",
+  );
+  assertEqual(
+    Object.prototype.hasOwnProperty.call(
+      buildCreateStaffAppointmentBody({ ...input, phone: "  " }),
+      "phone",
+    ),
+    false,
+    "omit blank phone",
   );
 }
 

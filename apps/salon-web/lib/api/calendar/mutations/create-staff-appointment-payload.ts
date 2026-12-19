@@ -17,6 +17,7 @@ export type CreateStaffAppointmentInput = {
   firstName?: string;
   lastName?: string;
   email?: string;
+  phone?: string;
   notes?: string;
   staffNotes?: string;
   imageData?: string | null;
@@ -33,6 +34,7 @@ export type CreateStaffAppointmentBody = {
   firstName?: string;
   lastName?: string;
   email?: string;
+  phone?: string;
   notes?: string;
   staff_notes?: string;
   imageData?: string | null;
@@ -62,6 +64,7 @@ export function buildCreateStaffAppointmentBody(
   if (input.clientId?.trim()) body.clientId = input.clientId.trim();
   if (input.firstName?.trim()) body.firstName = input.firstName.trim();
   if (input.lastName?.trim()) body.lastName = input.lastName.trim();
+  if (input.phone?.trim()) body.phone = input.phone.trim();
   if (input.notes) body.notes = input.notes;
   if (input.staffNotes) body.staff_notes = input.staffNotes;
   if (input.imageData) body.imageData = input.imageData;

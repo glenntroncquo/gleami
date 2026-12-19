@@ -36,6 +36,7 @@ export interface AppointmentListItem {
   start: string;
   end: string;
   notes: string | null;
+  imagePath: string | null;
   isCanceled: boolean;
   staff: {
     id: string;

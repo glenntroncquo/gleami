@@ -22,6 +22,7 @@ export interface AppointmentListItemRow {
   start: string;
   end: string;
   notes: string | null;
+  image_path: string | null;
   is_canceled: boolean;
   staff: {
     id: string;
@@ -83,6 +84,7 @@ export function toAppointmentListItem(row: AppointmentListItemRow): AppointmentL
     start: row.start,
     end: row.end,
     notes: row.notes,
+    imagePath: row.image_path ?? null,
     isCanceled: row.is_canceled,
     staff: row.staff
       ? {

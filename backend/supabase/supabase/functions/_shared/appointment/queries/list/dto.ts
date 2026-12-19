@@ -1,10 +1,13 @@
 import type { AppointmentListItem } from "../../entity.ts";
+import { appointmentImagePublicUrl } from "../../image-url.ts";
 
 export interface AppointmentListItemDto {
   id: string;
   start: string;
   end: string;
   notes: string | null;
+  /** Public URL of the client's reference image, or null when none was uploaded. */
+  image_url: string | null;
   is_canceled: boolean;
   staff: {
     id: string;
@@ -22,12 +25,16 @@ export interface AppointmentListItemDto {
   }>;
 }
 
-export function toAppointmentListItemDto(entity: AppointmentListItem): AppointmentListItemDto {
+export function toAppointmentListItemDto(
+  entity: AppointmentListItem,
+  supabaseUrl: string,
+): AppointmentListItemDto {
   return {
     id: entity.id,
     start: entity.start,
     end: entity.end,
     notes: entity.notes,
+    image_url: appointmentImagePublicUrl(supabaseUrl, entity.imagePath),
     is_canceled: entity.isCanceled,
     staff: entity.staff
       ? {

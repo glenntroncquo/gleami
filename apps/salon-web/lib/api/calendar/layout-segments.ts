@@ -129,6 +129,7 @@ export function phasesFromStored(
         sequence?: number | null;
         phase_type?: string | null;
         duration_minutes?: number | null;
+        label?: string | null;
       }>
     | null
     | undefined,
@@ -142,6 +143,7 @@ export function phasesFromStored(
       sequence,
       phase_type: parsePhaseType(row.phase_type),
       duration_minutes: Number(row.duration_minutes),
+      label: row.label ?? null,
     }));
   if (rows.length > 0) return rows;
   if (fallbackClientMinutes && fallbackClientMinutes > 0) {

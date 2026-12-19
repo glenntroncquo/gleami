@@ -171,6 +171,7 @@ type ServiceVariant = {
 type FormPhase = {
   phase_type: PhaseType;
   duration_minutes: number;
+  label?: string | null;
 };
 
 // Form validation schema
@@ -212,6 +213,7 @@ const formSchema = z.object({
             z.object({
               phase_type: z.enum(["busy", "free", "buffer"]),
               duration_minutes: z.number().min(1),
+              label: z.string().nullable().optional(),
             }),
           )
           .min(1)
@@ -231,6 +233,7 @@ function toFormPhases(phases: CatalogPhase[]): FormPhase[] {
   return resequencePhases(phases).map((phase) => ({
     phase_type: phase.phase_type,
     duration_minutes: phase.duration_minutes,
+    label: phase.label ?? null,
   }));
 }
 

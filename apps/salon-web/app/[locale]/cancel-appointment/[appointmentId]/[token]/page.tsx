@@ -33,6 +33,7 @@ interface Appointment {
   start: string;
   end: string;
   notes: string | null;
+  image_url: string | null;
   is_canceled: boolean;
   staff: {
     id: string;
@@ -105,6 +106,7 @@ export default function CancelAppointmentPage() {
         start: string;
         end: string;
         notes: string | null;
+        image_url: string | null;
         is_canceled: boolean;
         staff: Appointment["staff"];
         appointment_segment: Array<{
@@ -127,6 +129,7 @@ export default function CancelAppointmentPage() {
         start: first.start,
         end: first.end,
         notes: first.notes,
+        image_url: first.image_url ?? null,
         is_canceled: first.is_canceled,
         staff: first.staff,
         segments: (first.appointment_segment || [])
@@ -380,6 +383,26 @@ export default function CancelAppointmentPage() {
                           </p>
                         </div>
                       </div>
+                    </div>
+                  )}
+
+                  {appointment.image_url && (
+                    <div className="mt-4">
+                      <p className="text-xs text-gray-500 uppercase font-medium mb-2">
+                        {t("referenceImage")}
+                      </p>
+                      <a
+                        href={appointment.image_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={appointment.image_url}
+                          alt={t("referenceImage")}
+                          className="w-full max-w-xs h-auto rounded-lg border border-gray-200"
+                        />
+                      </a>
                     </div>
                   )}
                 </div>

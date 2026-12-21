@@ -96,8 +96,12 @@ export default function BarcodeScannerScreen() {
 
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={[styles.topBar, { paddingTop: insets.top + 12 }]}>
-          <Pressable accessibilityRole="button" style={styles.iconButton} onPress={() => router.back()}>
-            <AppIcon name="close" size={20} color="#ffffff" />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isContinuous ? t('barcodeScanner.done') : t('common.close')}
+            style={styles.iconButton}
+            onPress={() => router.back()}>
+            <AppIcon name={isContinuous ? 'check' : 'close'} size={20} color="#ffffff" />
           </Pressable>
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {permissionGranted ? (

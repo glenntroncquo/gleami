@@ -512,7 +512,8 @@
     "grantAccess": "Grant access",
     "openSettings": "Open Settings",
     "hint": "Align the barcode within the frame",
-    "continuousHint": "Keep scanning. Close when you are done."
+    "continuousHint": "Keep scanning. Tap the check when you are done.",
+    "done": "Done scanning"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -549,7 +550,6 @@
     "services": "Services",
     "orders": "Orders",
     "products": "Products",
-    "scanStock": "Scan stock",
     "dashboard": "Dashboard",
     "settings": "Settings",
     "mySchedule": "My schedule"

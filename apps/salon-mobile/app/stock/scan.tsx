@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { FormSkeleton } from '@/components/content-skeletons';
 import { EmptyState } from '@/components/empty-state';
-import { Button, ErrorBanner, Field, FormScreen, ListGroup, ListRow, OptionCard, SectionHeader, TextField } from '@/components/ui';
+import { Button, ErrorBanner, FormScreen, ListGroup, ListRow, SectionHeader, TextField } from '@/components/ui';
 import { Colors, Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
@@ -18,7 +18,6 @@ import {
   loadCountCatalog,
   refreshCountLevels,
   type StocktakeLine,
-  type StocktakeMode,
 } from '@/lib/api/stock';
 
 const STOCK_SCAN_EVENT = 'stock-scan-barcode';
@@ -60,7 +59,6 @@ export default function StockScanScreen() {
   const theme = Colors[colorScheme];
   const styles = createStyles(theme);
 
-  const [mode, setMode] = React.useState<StocktakeMode | null>(null);
   const [sessionOpen, setSessionOpen] = React.useState(false);
   const [lines, setLines] = React.useState<StocktakeLine[]>([]);
   const [reviewing, setReviewing] = React.useState(false);
@@ -69,14 +67,22 @@ export default function StockScanScreen() {
   const [applying, setApplying] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [qtyDrafts, setQtyDrafts] = React.useState<Record<string, string>>({});
-  const [costDrafts, setCostDrafts] = React.useState<Record<string, string>>({});
   const [linkingLineId, setLinkingLineId] = React.useState<string | null>(null);
   const [products, setProducts] = React.useState<ManagedProduct[]>([]);
   const [productSearch, setProductSearch] = React.useState('');
   const pendingUnknownRef = React.useRef<string[]>([]);
   const applyKeyRef = React.useRef<string | null>(null);
+  const openedCameraRef = React.useRef(false);
+  const startedRef = React.useRef(false);
 
-  const start = async (nextMode: StocktakeMode) => {
+  const openCamera = React.useCallback(() => {
+    router.push({
+      pathname: '/barcode-scanner',
+      params: { event: STOCK_SCAN_EVENT, continuous: '1', title: t('stockScan.title') },
+    });
+  }, [router, t]);
+
+  const start = React.useCallback(async () => {
     if (!locationId || !companyId) {
       setErrorMessage(t('stockScan.noLocation'));
       return;
@@ -89,18 +95,28 @@ export default function StockScanScreen() {
         locationId,
         productId: productId ?? null,
       });
-      setMode(nextMode);
       setSessionOpen(true);
       setLines(catalog);
       setQtyDrafts({});
-      setCostDrafts({});
       applyKeyRef.current = `count:${locationId}:${Date.now()}`;
     } catch {
       setErrorMessage(t('stockScan.failedToStart'));
     } finally {
       setStarting(false);
     }
-  };
+  }, [companyId, locationId, productId, t]);
+
+  React.useEffect(() => {
+    if (!locationId || !companyId || sessionOpen || startedRef.current) return;
+    startedRef.current = true;
+    void start();
+  }, [companyId, locationId, sessionOpen, start]);
+
+  React.useEffect(() => {
+    if (!sessionOpen || openedCameraRef.current) return;
+    openedCameraRef.current = true;
+    openCamera();
+  }, [openCamera, sessionOpen]);
 
   const applyCounted = React.useCallback((variantId: string, quantity: number, product?: { product_id: string; name?: string | null }) => {
     setLines((current) => {
@@ -245,10 +261,9 @@ export default function StockScanScreen() {
 
   const saveLine = (line: StocktakeLine) => {
     const quantity = parseDecimal(qtyDrafts[line.id] ?? '') ?? line.counted ?? 0;
-    const unitCost = mode === 'new' ? parseDecimal(costDrafts[line.id] ?? '') : line.unit_cost;
     setLines((current) =>
       current.map((item) =>
-        item.id === line.id ? { ...item, counted: quantity, unit_cost: unitCost ?? item.unit_cost } : item
+        item.id === line.id ? { ...item, counted: quantity } : item
       )
     );
   };
@@ -278,7 +293,7 @@ export default function StockScanScreen() {
   };
 
   const handleApply = async () => {
-    if (!locationId || !mode) return;
+    if (!locationId) return;
     setApplying(true);
     setErrorMessage(null);
     try {
@@ -287,13 +302,12 @@ export default function StockScanScreen() {
         .map((line) => ({
           variant_id: line.variant_id as string,
           counted: parseDecimal(qtyDrafts[line.id] ?? '') ?? line.counted ?? 0,
-          unit_cost: mode === 'new' ? parseDecimal(costDrafts[line.id] ?? '') ?? line.unit_cost : null,
         }));
       await applyStockCount({
         locationId,
-        mode,
+        mode: 'actual',
         lines: countedLines,
-        countUnscannedAsZero: mode === 'actual' && countUnscannedAsZero,
+        countUnscannedAsZero,
         productId: productId ?? null,
         idempotencyKey: applyKeyRef.current,
       });
@@ -325,29 +339,16 @@ export default function StockScanScreen() {
     );
   }
 
-  if (!mode || !sessionOpen) {
+  if (!sessionOpen) {
     return (
       <>
         <Stack.Screen options={{ headerShown: true, title: t('stockScan.title') }} />
         <FormScreen>
           <ErrorBanner message={errorMessage} />
-          <OptionCard
-            title={t('stockScan.modeActual')}
-            icon="inventory"
-            selected={mode === 'actual'}
-            onPress={() => start('actual')}
-            style={styles.modeCard}
-          />
-          <Text style={[styles.hint, { color: theme.muted }]}>{t('stockScan.modeActualHint')}</Text>
-          <OptionCard
-            title={t('stockScan.modeNew')}
-            icon="add"
-            selected={mode === 'new'}
-            onPress={() => start('new')}
-            style={styles.modeCard}
-          />
-          <Text style={[styles.hint, { color: theme.muted }]}>{t('stockScan.modeNewHint')}</Text>
           {starting ? <FormSkeleton /> : null}
+          {errorMessage ? (
+            <Button label={t('stockScan.startScan')} icon="barcode" onPress={() => void start()} />
+          ) : null}
         </FormScreen>
       </>
     );
@@ -375,12 +376,7 @@ export default function StockScanScreen() {
             <Button
               label={scannedRecognized.length > 0 ? t('stockScan.continueScan') : t('stockScan.startScan')}
               icon="barcode"
-              onPress={() =>
-                router.push({
-                  pathname: '/barcode-scanner',
-                  params: { event: STOCK_SCAN_EVENT, continuous: '1', title: t('stockScan.title') },
-                })
-              }
+              onPress={openCamera}
             />
 
             {scannedRecognized.length === 0 && unrecognized.length === 0 ? (
@@ -405,15 +401,6 @@ export default function StockScanScreen() {
                         onBlur={() => saveLine(line)}
                         keyboardType="decimal-pad"
                       />
-                      {mode === 'new' ? (
-                        <TextField
-                          label={t('stockScan.unitCost')}
-                          value={costDrafts[line.id] ?? (line.unit_cost != null ? String(line.unit_cost) : '')}
-                          onChangeText={(value) => setCostDrafts((current) => ({ ...current, [line.id]: value }))}
-                          onBlur={() => saveLine(line)}
-                          keyboardType="decimal-pad"
-                        />
-                      ) : null}
                     </View>
                   </View>
                 ))}
@@ -490,14 +477,12 @@ export default function StockScanScreen() {
           </>
         ) : (
           <>
-            {mode === 'actual' ? (
-              <Text style={[styles.hint, { color: theme.muted }]}>{t('stockScan.unscannedStay')}</Text>
-            ) : null}
+            <Text style={[styles.hint, { color: theme.muted }]}>{t('stockScan.unscannedStay')}</Text>
             <ListGroup>
               {scannedRecognized.map((line) => {
                 const scanned = parseDecimal(qtyDrafts[line.id] ?? '') ?? line.counted ?? 0;
                 const current = line.snapshot_on_hand ?? 0;
-                const delta = mode === 'new' ? scanned : scanned - current;
+                const delta = scanned - current;
                 return (
                   <ListRow
                     key={line.id}
@@ -509,7 +494,7 @@ export default function StockScanScreen() {
                 );
               })}
             </ListGroup>
-            {mode === 'actual' && unscanned.length > 0 ? (
+            {unscanned.length > 0 ? (
               <View style={styles.section}>
                 <SectionHeader title={t('stockScan.unscanned')} />
                 <ListGroup>
@@ -530,18 +515,6 @@ export default function StockScanScreen() {
                 />
               </View>
             ) : null}
-            {mode === 'new'
-              ? scannedRecognized.map((line) => (
-                  <Field key={line.id} label={`${line.product_name || t('products.unnamed')} · ${t('stockScan.unitCost')}`}>
-                    <TextField
-                      value={costDrafts[line.id] ?? (line.unit_cost != null ? String(line.unit_cost) : '')}
-                      onChangeText={(value) => setCostDrafts((current) => ({ ...current, [line.id]: value }))}
-                      onBlur={() => saveLine(line)}
-                      keyboardType="decimal-pad"
-                    />
-                  </Field>
-                ))
-              : null}
           </>
         )}
       </FormScreen>
@@ -554,10 +527,6 @@ const createStyles = (theme: typeof Colors.light) =>
     safeArea: {
       flex: 1,
       backgroundColor: theme.background,
-    },
-    modeCard: {
-      width: '100%',
-      alignItems: 'flex-start',
     },
     section: {
       gap: 10,

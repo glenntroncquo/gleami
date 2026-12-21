@@ -14,13 +14,11 @@ import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import {
-  AdjustStockReason,
   InventoryMovement,
   LocationStock,
   ManagedProduct,
   ProductTaxonomyRow,
   ProductVariant,
-  adjustStock,
   createProductLine,
   deleteProduct,
   fetchDefaultVariant,
@@ -32,16 +30,9 @@ import {
   generateInstoreBarcode,
   updateProduct,
 } from '@/lib/api/products';
+import { applyStockCount } from '@/lib/api/stock';
 
 const BARCODE_SCAN_EVENT = 'product-barcode-scanned';
-const ADJUST_REASONS: AdjustStockReason[] = [
-  'damage',
-  'expiry',
-  'theft',
-  'internal_use',
-  'stock_found',
-  'manual_correction',
-];
 
 function parseDecimal(raw: string): number | null {
   const normalized = raw.trim().replace(',', '.');
@@ -70,7 +61,6 @@ export default function ProductDetailScreen() {
   const [movements, setMovements] = React.useState<InventoryMovement[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [adjusting, setAdjusting] = React.useState(false);
   const [generatingBarcode, setGeneratingBarcode] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -88,10 +78,8 @@ export default function ProductDetailScreen() {
   const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
   const [lines, setLines] = React.useState<ProductTaxonomyRow[]>([]);
 
-  const [adjustReason, setAdjustReason] = React.useState<AdjustStockReason>('manual_correction');
-  const [adjustDirection, setAdjustDirection] = React.useState<'increase' | 'decrease'>('decrease');
-  const [adjustQty, setAdjustQty] = React.useState('1');
-  const [adjustNote, setAdjustNote] = React.useState('');
+  const [stockQty, setStockQty] = React.useState('0');
+  const stockDirtyRef = React.useRef(false);
 
   const loadStock = React.useCallback(async (productId: string) => {
     const defaultVariant = await fetchDefaultVariant(productId);
@@ -106,6 +94,9 @@ export default function ProductDetailScreen() {
       fetchMovements(defaultVariant.id, locationId),
     ]);
     setLocationStock(stock);
+    if (!stockDirtyRef.current) {
+      setStockQty(String(stock?.on_hand ?? 0));
+    }
     setMovements(history);
   }, [locationId]);
 
@@ -165,9 +156,13 @@ export default function ProductDetailScreen() {
     return () => sub.remove();
   }, []);
 
-  const canSave = name.trim().length > 0 && priceInclVat.trim().length > 0 && !saving;
-  const parsedAdjustQty = Math.max(0, Math.trunc(parseDecimal(adjustQty) ?? 0));
-  const canAdjust = !!variant && !!locationId && parsedAdjustQty > 0 && !adjusting;
+  const parsedStockQty = parseDecimal(stockQty);
+  const tracksStock = !!variant?.track_inventory && !!locationId;
+  const canSave =
+    name.trim().length > 0 &&
+    priceInclVat.trim().length > 0 &&
+    !saving &&
+    (!tracksStock || (parsedStockQty != null && parsedStockQty >= 0));
 
   const handleSave = async () => {
     if (!id || !canSave) return;
@@ -177,6 +172,15 @@ export default function ProductDetailScreen() {
       const priceGross = parseDecimal(priceInclVat) ?? 0;
       const vat = parseDecimal(vatRate) ?? 21;
       const priceNet = priceGross / (1 + vat / 100);
+      if (tracksStock && variant && locationId && parsedStockQty != null && parsedStockQty !== (locationStock?.on_hand ?? 0)) {
+        await applyStockCount({
+          locationId,
+          mode: 'actual',
+          lines: [{ variant_id: variant.id, counted: parsedStockQty }],
+          productId: id,
+        });
+        stockDirtyRef.current = false;
+      }
       await updateProduct(id, {
         name: name.trim(),
         sku: sku.trim() || null,
@@ -195,31 +199,6 @@ export default function ProductDetailScreen() {
       setErrorMessage(t('products.failedToSave'));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleAdjust = async () => {
-    if (!variant || !locationId || !canAdjust) return;
-    setAdjusting(true);
-    setErrorMessage(null);
-    try {
-      const quantityDelta = adjustDirection === 'increase' ? parsedAdjustQty : -parsedAdjustQty;
-      const stock = await adjustStock({
-        variantId: variant.id,
-        locationId,
-        quantityDelta,
-        reason: adjustReason,
-        note: adjustNote.trim() || null,
-        unitCost: parseDecimal(costPrice),
-      });
-      setLocationStock(stock);
-      setMovements(await fetchMovements(variant.id, locationId));
-      setAdjustQty('1');
-      setAdjustNote('');
-    } catch {
-      setErrorMessage(t('products.adjust.failed'));
-    } finally {
-      setAdjusting(false);
     }
   };
 
@@ -366,91 +345,17 @@ export default function ProductDetailScreen() {
           keyboardType="decimal-pad"
         />
 
-        <Field label={t('products.form.locationStock')}>
-          <View style={[styles.stockCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <View style={styles.stockStat}>
-              <Text style={[styles.stockLabel, { color: theme.muted }]}>{t('products.form.onHand')}</Text>
-              <Text style={[styles.stockValue, { color: theme.text }]}>{locationStock?.on_hand ?? 0}</Text>
-            </View>
-            <View style={styles.stockStat}>
-              <Text style={[styles.stockLabel, { color: theme.muted }]}>{t('products.form.available')}</Text>
-              <Text style={[styles.stockValue, { color: theme.text }]}>{locationStock?.available ?? 0}</Text>
-            </View>
-            <View style={styles.stockStat}>
-              <Text style={[styles.stockLabel, { color: theme.muted }]}>{t('products.form.committed')}</Text>
-              <Text style={[styles.stockValue, { color: theme.text }]}>{locationStock?.committed ?? 0}</Text>
-            </View>
-          </View>
-        </Field>
-
-        <Button
-          label={t('products.scanStock')}
-          icon="barcode"
-          variant="secondary"
-          onPress={() => router.push({ pathname: '/stock/scan' as never, params: { productId: id } })}
-        />
-
-        <SectionHeader title={t('products.adjustStock')} />
-        <Field label={t('products.adjust.reason')}>
-          <View style={styles.reasonWrap}>
-            {ADJUST_REASONS.map((reason) => {
-              const selected = adjustReason === reason;
-              return (
-                <Pressable
-                  key={reason}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    setAdjustReason(reason);
-                    if (reason === 'stock_found') setAdjustDirection('increase');
-                    if (reason === 'damage' || reason === 'expiry' || reason === 'theft' || reason === 'internal_use') {
-                      setAdjustDirection('decrease');
-                    }
-                  }}
-                  style={[
-                    styles.reasonChip,
-                    {
-                      borderColor: selected ? theme.brandBlue : theme.border,
-                      backgroundColor: selected ? theme.blueTint : theme.card,
-                    },
-                  ]}>
-                  <Text style={[styles.reasonChipText, { color: theme.text }]}>{t(`products.adjust.reasons.${reason}`)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Field>
-        <FieldRow>
-          <Button
-            label={t('products.adjust.decrease')}
-            variant={adjustDirection === 'decrease' ? 'primary' : 'secondary'}
-            onPress={() => setAdjustDirection('decrease')}
+        {tracksStock ? (
+          <TextField
+            label={t('products.form.locationStock')}
+            value={stockQty}
+            onChangeText={(value) => {
+              stockDirtyRef.current = true;
+              setStockQty(value);
+            }}
+            keyboardType="decimal-pad"
           />
-          <Button
-            label={t('products.adjust.increase')}
-            variant={adjustDirection === 'increase' ? 'primary' : 'secondary'}
-            onPress={() => setAdjustDirection('increase')}
-          />
-        </FieldRow>
-        <TextField
-          label={t('products.adjust.quantity')}
-          placeholder="1"
-          value={adjustQty}
-          onChangeText={setAdjustQty}
-          keyboardType="number-pad"
-        />
-        <TextField
-          label={t('products.adjust.note')}
-          placeholder={t('products.adjust.notePlaceholder')}
-          value={adjustNote}
-          onChangeText={setAdjustNote}
-        />
-        <Button
-          label={t('products.adjust.apply')}
-          onPress={handleAdjust}
-          loading={adjusting}
-          disabled={!canAdjust}
-        />
+        ) : null}
 
         <SectionHeader title={t('products.movements.title')} />
         {movements.length === 0 ? (
@@ -506,41 +411,6 @@ const createStyles = (theme: typeof Colors.light) =>
       backgroundColor: theme.card,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    stockCard: {
-      flexDirection: 'row',
-      borderWidth: 1,
-      borderRadius: Design.controlRadius,
-      paddingVertical: 14,
-      paddingHorizontal: 12,
-    },
-    stockStat: {
-      flex: 1,
-      alignItems: 'center',
-      gap: 4,
-    },
-    stockLabel: {
-      fontSize: 12,
-      fontWeight: '600',
-    },
-    stockValue: {
-      fontSize: 20,
-      fontWeight: '700',
-    },
-    reasonWrap: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-    },
-    reasonChip: {
-      borderWidth: 1,
-      borderRadius: 16,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-    },
-    reasonChipText: {
-      fontSize: 13,
-      fontWeight: '600',
     },
     emptyMovements: {
       fontSize: 13,

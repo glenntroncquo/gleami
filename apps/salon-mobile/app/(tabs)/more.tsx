@@ -31,12 +31,11 @@ const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
 };
 const THEME_OPTIONS: ThemePreference[] = ['light', 'dark', 'system'];
 
-const MANAGE_ITEMS: { permission: PermissionKey; href: '/staff' | '/services' | '/orders' | '/products' | '/stock/scan' | '/dashboard' | '/settings'; icon: AppIconName; labelKey: string }[] = [
+const MANAGE_ITEMS: { permission: PermissionKey; href: '/staff' | '/services' | '/orders' | '/products' | '/dashboard' | '/settings'; icon: AppIconName; labelKey: string }[] = [
   { permission: 'staff:manage', href: '/staff', icon: 'groups', labelKey: 'more.staff' },
   { permission: 'treatments:manage', href: '/services', icon: 'cut', labelKey: 'more.services' },
   { permission: 'orders:manage', href: '/orders', icon: 'orders', labelKey: 'more.orders' },
   { permission: 'products:manage', href: '/products', icon: 'inventory', labelKey: 'more.products' },
-  { permission: 'products:manage', href: '/stock/scan', icon: 'barcode', labelKey: 'more.scanStock' },
   { permission: 'dashboard:read', href: '/dashboard', icon: 'dashboard', labelKey: 'more.dashboard' },
   { permission: 'settings:manage', href: '/settings', icon: 'settings', labelKey: 'more.settings' },
 ];

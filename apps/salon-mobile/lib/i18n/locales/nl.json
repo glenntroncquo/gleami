@@ -512,7 +512,8 @@
     "grantAccess": "Toegang geven",
     "openSettings": "Instellingen openen",
     "hint": "Plaats de barcode binnen het kader",
-    "continuousHint": "Blijf scannen. Sluit wanneer u klaar bent."
+    "continuousHint": "Blijf scannen. Tik op het vinkje wanneer u klaar bent.",
+    "done": "Klaar met scannen"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -549,7 +550,6 @@
     "services": "Diensten",
     "orders": "Bestellingen",
     "products": "Producten",
-    "scanStock": "Voorraad scannen",
     "dashboard": "Dashboard",
     "settings": "Instellingen",
     "mySchedule": "Mijn rooster"

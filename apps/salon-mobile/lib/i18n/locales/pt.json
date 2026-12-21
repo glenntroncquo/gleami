@@ -1,5 +1,6 @@
 {
   "common": {
+    "close": "Fechar",
     "delete": "Excluir",
     "cancel": "Cancelar"
   },
@@ -508,7 +509,8 @@
     "grantAccess": "Conceder acesso",
     "openSettings": "Abrir Configurações",
     "hint": "Alinhe o código de barras dentro do quadro",
-    "continuousHint": "Continue a ler. Feche quando terminar."
+    "continuousHint": "Continue a ler. Toque no visto quando terminar.",
+    "done": "Concluir leitura"
   },
   "dashboard": {
     "title": "Painel",
@@ -545,7 +547,6 @@
     "services": "Serviços",
     "orders": "Pedidos",
     "products": "Produtos",
-    "scanStock": "Ler estoque",
     "dashboard": "Painel",
     "settings": "Configurações",
     "mySchedule": "O meu horário"

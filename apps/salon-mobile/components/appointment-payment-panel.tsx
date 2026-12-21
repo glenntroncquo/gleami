@@ -20,7 +20,14 @@ import {
   type CheckoutProductLine,
 } from '@/lib/api/checkout';
 import { fetchAppointmentPaymentItems } from '@/lib/api/orders';
-import { fetchProducts, findProductByBarcode, type ManagedProduct } from '@/lib/api/products';
+import {
+  fetchDefaultVariant,
+  fetchLocationStock,
+  fetchOversellPolicy,
+  fetchProducts,
+  findProductByBarcode,
+  type ManagedProduct,
+} from '@/lib/api/products';
 import { checkoutBalance, ordersForAppointment, publishPayments, type LinkedOrder } from '@/lib/appointment-payment-state';
 import type { AppointmentRow } from '@/lib/api/calendar';
 
@@ -113,6 +120,8 @@ export function AppointmentPaymentPanel({
   const [amountDraft, setAmountDraft] = React.useState('');
   const [processing, setProcessing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [oversellPolicy, setOversellPolicy] = React.useState<'allow' | 'warn' | 'block' | null>(null);
+  const [availableByProduct, setAvailableByProduct] = React.useState<Record<string, number>>({});
 
   const reloadOrders = React.useCallback(async () => {
     if (!companyId) return;
@@ -138,19 +147,55 @@ export function AppointmentPaymentPanel({
         if (active) setAllProducts(products);
       })
       .catch(() => {});
+    fetchOversellPolicy(companyId)
+      .then((policy) => {
+        if (active) setOversellPolicy(policy);
+      })
+      .catch(() => {
+        if (active) setOversellPolicy(null);
+      });
     return () => {
       active = false;
     };
   }, [companyId]);
 
+  React.useEffect(() => {
+    setAvailableByProduct({});
+  }, [locationId]);
+
+  const resolveAvailable = React.useCallback(
+    async (productId: string) => {
+      if (!locationId) return productLines.find((line) => line.productId === productId)?.stockQty ?? 0;
+      if (availableByProduct[productId] != null) return availableByProduct[productId];
+      const variant = await fetchDefaultVariant(productId);
+      if (!variant) return 0;
+      const stock = await fetchLocationStock(variant.id, locationId);
+      setAvailableByProduct((current) => ({ ...current, [productId]: stock.available }));
+      return stock.available;
+    },
+    [availableByProduct, locationId, productLines]
+  );
+
   const addProduct = React.useCallback(
-    (product: ManagedProduct) => {
+    async (product: ManagedProduct) => {
       const price = Math.round((product.price_gross ?? 0) * 100) / 100;
+      let available = product.stock_qty ?? 0;
+      try {
+        available = await resolveAvailable(product.id);
+      } catch {
+        available = product.stock_qty ?? 0;
+      }
+      const existing = productLines.find((line) => line.productId === product.id);
+      const nextQty = (existing?.quantity ?? 0) + 1;
+      if (oversellPolicy === 'block' && nextQty > available) {
+        setError(t('checkout.oversellBlocked'));
+        return;
+      }
       setProductLines((current) => {
         const index = current.findIndex((line) => line.productId === product.id);
         if (index >= 0) {
           return current.map((line, lineIndex) =>
-            lineIndex === index ? { ...line, quantity: line.quantity + 1 } : line
+            lineIndex === index ? { ...line, quantity: line.quantity + 1, stockQty: available } : line
           );
         }
         return [
@@ -161,7 +206,7 @@ export function AppointmentPaymentPanel({
             price,
             quantity: 1,
             vatRate: product.vat_rate ?? 21,
-            stockQty: product.stock_qty,
+            stockQty: available,
             discountType: 'percentage',
             discountPercentage: 0,
             discountAmount: 0,
@@ -170,8 +215,9 @@ export function AppointmentPaymentPanel({
       });
       setShowProductPicker(false);
       setProductSearchTerm('');
+      setError(nextQty > available ? t('checkout.exceedsAvailable') : null);
     },
-    [t]
+    [oversellPolicy, productLines, resolveAvailable, t]
   );
 
   React.useEffect(() => {
@@ -179,7 +225,7 @@ export function AppointmentPaymentPanel({
       if (!companyId) return;
       try {
         const product = await findProductByBarcode(companyId, code);
-        if (product) addProduct(product);
+        if (product) await addProduct(product);
         else setError(t('checkout.noProductFound'));
       } catch {
         setError(t('checkout.noProductFound'));
@@ -276,9 +322,18 @@ export function AppointmentPaymentPanel({
     setServiceLines((lines) => lines.map((line) => line.appointmentSegmentId === key
       ? { ...line, quantity: Math.max(locked ? 1 : 0, line.quantity + delta) }
       : line).filter((line) => line.quantity > 0));
-    setProductLines((lines) => lines.map((line) => line.productId === key
-      ? { ...line, quantity: Math.max(0, line.quantity + delta) }
-      : line).filter((line) => line.quantity > 0));
+    setProductLines((lines) => lines.map((line) => {
+      if (line.productId !== key) return line;
+      const nextQty = Math.max(0, line.quantity + delta);
+      const available = line.stockQty ?? availableByProduct[line.productId] ?? 0;
+      if (delta > 0 && oversellPolicy === 'block' && nextQty > available) {
+        setError(t('checkout.oversellBlocked'));
+        return line;
+      }
+      if (delta > 0 && nextQty > available) setError(t('checkout.exceedsAvailable'));
+      else if (nextQty <= available) setError(null);
+      return { ...line, quantity: nextQty };
+    }).filter((line) => line.quantity > 0));
   };
 
   const openLine = (key: string, line: EditableLine | EditableProductLine) => {
@@ -378,6 +433,14 @@ export function AppointmentPaymentPanel({
             onPress={() => openLine(key, line)}
             style={styles.lineText}>
             <Text style={[styles.lineName, { color: theme.text }]} numberOfLines={2}>{line.name}</Text>
+            {line.stockQty != null ? (
+              <Text style={[styles.lineMeta, { color: line.quantity > (line.stockQty ?? 0) ? theme.warning : theme.muted }]}>
+                {t('checkout.availableStock', { count: line.stockQty })}
+              </Text>
+            ) : null}
+            {line.quantity > (line.stockQty ?? Number.POSITIVE_INFINITY) ? (
+              <Text style={[styles.lineMeta, { color: theme.warning }]}>{t('checkout.exceedsAvailable')}</Text>
+            ) : null}
             {discounted ? <Text style={[styles.lineMeta, { color: theme.muted }]}>{t('checkout.discount')} {discountLabel(line)}</Text> : null}
           </Pressable>
           <View style={styles.qtyStepper}>
@@ -516,7 +579,9 @@ export function AppointmentPaymentPanel({
                       title={product.name || t('products.unnamed')}
                       value={money(product.price_gross ?? 0)}
                       chevron={false}
-                      onPress={() => addProduct(product)}
+                      onPress={() => {
+                        void addProduct(product);
+                      }}
                     />
                   ))}
                 </ListGroup>

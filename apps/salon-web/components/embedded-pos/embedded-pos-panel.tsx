@@ -35,6 +35,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CartItem as CartItemComponent } from "@/app/[locale]/pos/components/cart-item";
 import { PaymentSection } from "@/app/[locale]/pos/components/payment-section";
+import { PaymentDateField } from "@/components/payment-date-field";
+import { todayBusinessDate } from "@/lib/day-book/payment-date";
 import { FILTER_NO_PRODUCT_LINE } from "@/lib/product-taxonomy";
 import type { EmbeddedPosState } from "./use-embedded-pos";
 
@@ -72,8 +74,6 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
     setSelectedPaymentMethod,
     splitPayments,
     setSplitPayments,
-    orderDateTime,
-    setOrderDateTime,
     handleCompleteSale,
     handleProcessPayment,
     handleSimulatePayment,
@@ -102,6 +102,12 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
     setNewPaymentMethod,
     newPaymentAmount,
     setNewPaymentAmount,
+    newPaymentDate,
+    setNewPaymentDate,
+    checkoutPaymentDate,
+    setCheckoutPaymentDate,
+    timeZone,
+    locationId,
     handleEditOrderPayment,
     handleSaveOrderPayment,
     handleDeleteOrder,
@@ -134,9 +140,9 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
           <>
             <div
               ref={inlinePickerContainerRef}
-              className="p-4 sm:p-6 border-b bg-white flex-shrink-0 relative z-10"
+              className="relative z-10 flex h-20 flex-shrink-0 flex-col justify-center border-b border-gray-200 bg-white px-6"
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex w-full items-center justify-between gap-3">
                 <div className="relative w-[260px]">
                   <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground size-4" />
                   <Input
@@ -223,7 +229,10 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                                     {pickerRecentProducts.map((p) => {
                                       const grossPrice =
                                         Math.round((p.price_gross || 0) * 100) / 100;
-                                      const stockQty = p.stock_qty || 0;
+                                      const stockQty =
+                                        typeof p.available === "number"
+                                          ? p.available
+                                          : p.stock_qty || 0;
                                       return (
                                         <button
                                           key={`recent-${p.id}`}
@@ -301,7 +310,10 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                                         {group.items.map((p) => {
                                           const grossPrice =
                                             Math.round((p.price_gross || 0) * 100) / 100;
-                                          const stockQty = p.stock_qty || 0;
+                                          const stockQty =
+                                        typeof p.available === "number"
+                                          ? p.available
+                                          : p.stock_qty || 0;
                                           return (
                                             <button
                                               key={p.id}
@@ -474,8 +486,6 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                 onPaymentMethodChange={setSelectedPaymentMethod}
                 splitPayments={splitPayments}
                 onSplitPaymentsChange={setSplitPayments}
-                orderDateTime={orderDateTime}
-                onOrderDateTimeChange={setOrderDateTime}
                 enableSplitPayments
                 onCompleteSale={handleCompleteSale}
                 onProcessPayment={handleProcessPayment}
@@ -489,13 +499,17 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                 getDiscount={getDiscount}
                 getTotal={getTotal}
                 cartLength={cartLength}
+                paymentDate={checkoutPaymentDate}
+                onPaymentDateChange={setCheckoutPaymentDate}
+                timeZone={timeZone}
+                locationId={locationId}
               />
             </div>
           </>
         ) : (
           <>
-            <div className="p-6 border-b bg-white flex-shrink-0">
-              <div className="flex items-center justify-between">
+            <div className="flex h-20 flex-shrink-0 items-center border-b border-gray-200 bg-white px-6">
+              <div className="flex w-full items-center justify-between">
                 <h2 className="text-sm font-semibold text-gray-700">
                   {selectedOrderDetail?.order_number
                     ? selectedOrderDetail.order_number
@@ -653,8 +667,8 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                                   : tPos("common.notAvailable")}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                {payment.created_at
-                                  ? new Date(payment.created_at).toLocaleString()
+                                {payment.paid_at || payment.created_at
+                                  ? new Date(payment.paid_at || payment.created_at || "").toLocaleString()
                                   : ""}
                               </div>
                             </div>
@@ -671,6 +685,10 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                                   onClick={(e) => (e.target as HTMLInputElement).select()}
                                   autoFocus
                                 />
+                              ) : payment.locked_at ? (
+                                <span className="text-sm font-semibold">
+                                  €{(payment.amount_gross || 0).toFixed(2)}
+                                </span>
                               ) : (
                                 <button
                                   type="button"
@@ -680,6 +698,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                                   €{(payment.amount_gross || 0).toFixed(2)}
                                 </button>
                               )}
+                              {payment.locked_at ? null : (
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -701,6 +720,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                                   <RiDeleteBinLine size={14} />
                                 )}
                               </Button>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -710,6 +730,14 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
 
                   <div className="space-y-3 rounded-md border p-3">
                     <h4 className="text-sm font-semibold">{t("orderPanel.addPayment")}</h4>
+                    <PaymentDateField
+                      id="embedded-payment-date"
+                      value={newPaymentDate || todayBusinessDate(timeZone)}
+                      onChange={setNewPaymentDate}
+                      timeZone={timeZone}
+                      locationId={locationId}
+                      disabled={isSavingOrderPayment}
+                    />
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
                         <Label>{t("orderPanel.fields.method")}</Label>
@@ -759,8 +787,8 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
               )}
             </div>
 
-            <div className="flex-shrink-0 p-6 border-t bg-white">
-              <div className="flex justify-end gap-2">
+            <div className="flex h-20 flex-shrink-0 items-center border-t border-gray-200 bg-white px-6">
+              <div className="flex w-full justify-end gap-2">
                 {editingPaymentId && (
                   <Button
                     type="button"

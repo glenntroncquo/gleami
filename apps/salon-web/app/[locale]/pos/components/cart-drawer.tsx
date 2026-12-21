@@ -42,8 +42,6 @@ interface CartDrawerProps {
   onPaymentMethodChange: (method: PaymentMethod) => void;
   splitPayments: SplitPayment[];
   onSplitPaymentsChange: (payments: SplitPayment[]) => void;
-  orderDateTime: string;
-  onOrderDateTimeChange: (value: string) => void;
   onCompleteSale: () => void;
   onProcessPayment: () => void;
   onSimulatePayment: () => void;
@@ -56,6 +54,10 @@ interface CartDrawerProps {
   getTax: () => number;
   getDiscount: () => number;
   getTotal: () => number;
+  paymentDate: string;
+  onPaymentDateChange: (value: string) => void;
+  timeZone: string;
+  locationId: string | null;
 }
 
 export function CartDrawer({
@@ -81,8 +83,6 @@ export function CartDrawer({
   onPaymentMethodChange,
   splitPayments,
   onSplitPaymentsChange,
-  orderDateTime,
-  onOrderDateTimeChange,
   onCompleteSale,
   onProcessPayment,
   onSimulatePayment,
@@ -95,6 +95,10 @@ export function CartDrawer({
   getTax,
   getDiscount,
   getTotal,
+  paymentDate,
+  onPaymentDateChange,
+  timeZone,
+  locationId,
 }: CartDrawerProps) {
   const t = useTranslations();
 
@@ -170,8 +174,6 @@ export function CartDrawer({
               onPaymentMethodChange={onPaymentMethodChange}
               splitPayments={splitPayments}
               onSplitPaymentsChange={onSplitPaymentsChange}
-              orderDateTime={orderDateTime}
-              onOrderDateTimeChange={onOrderDateTimeChange}
               enableSplitPayments
               onCompleteSale={onCompleteSale}
               onProcessPayment={onProcessPayment}
@@ -186,6 +188,10 @@ export function CartDrawer({
               getTotal={getTotal}
               cartLength={cart.length}
               isMobile={true}
+              paymentDate={paymentDate}
+              onPaymentDateChange={onPaymentDateChange}
+              timeZone={timeZone}
+              locationId={locationId}
             />
           )}
         </div>

@@ -38,6 +38,8 @@ Deno.serve(async (req) => {
         return new BadResponse("Invalid image data format", 400);
       case "image_upload_failed":
         return new BadResponse("Image upload failed", 500);
+      case "policy_required":
+        return new BadResponse("POLICY_REQUIRED", 409, "Accept the booking payment policy before booking");
       case "booking_failed":
         return bookingFailedResponse(result.errorKey);
     }

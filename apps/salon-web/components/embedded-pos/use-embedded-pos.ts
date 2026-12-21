@@ -5,10 +5,24 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { useConnectCharges } from "@/lib/api/billing/use-connect-charges";
 import { createClient } from "@/lib/supabase/client";
-import { useLocationId } from "@/lib/company-util";
-import { asLocationClient, offeredServiceIdsForLocation } from "@/lib/location";
+import { useCurrentLocation, useLocationId } from "@/lib/company-util";
+import {
+  paymentDateErrorKey,
+  resolveManualPaymentPaidAt,
+  todayBusinessDate,
+} from "@/lib/day-book/payment-date";
+import { asLocationClient, DEFAULT_LOCATION_TIMEZONE, offeredServiceIdsForLocation } from "@/lib/location";
+import {
+  attachLocationStock,
+  decideStockAdd,
+  fetchOversellPolicy,
+  findVariantByCode,
+  productAvailable,
+  useBarcodeWedge,
+  inventoryClient,
+  type OversellPolicy,
+} from "@/lib/inventory";
 import type { CartItem as CartItemType, Product as POSProduct, Service as POSService } from "@/app/[locale]/pos/components/types";
-import { getDefaultOrderDateTime } from "@/app/[locale]/pos/components/payment-section";
 import {
   buildOrderCreatePayments,
   splitHasCardAmount,
@@ -79,9 +93,12 @@ export function useEmbeddedPos({
   const tPos = useTranslations();
   const locale = useLocale();
   const locationId = useLocationId();
+  const currentLocation = useCurrentLocation();
+  const timeZone = currentLocation?.timezone || DEFAULT_LOCATION_TIMEZONE;
   const { chargesEnabled } = useConnectCharges(companyId);
 
   const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [oversellPolicy, setOversellPolicy] = useState<OversellPolicy>("warn");
   const [rightPanelMode, setRightPanelMode] = useState<"cart" | "order">("cart");
   const [checkoutAppointmentId, setCheckoutAppointmentId] = useState<string | null>(null);
   const [checkoutTreatments, setCheckoutTreatments] = useState<EmbeddedPosServiceInput[]>([]);
@@ -99,7 +116,6 @@ export function useEmbeddedPos({
   const [splitPayments, setSplitPayments] = useState<SplitPayment[]>([
     { id: "payment-1", method: "bank_transfer", amount: 0 },
   ]);
-  const [orderDateTime, setOrderDateTime] = useState("");
   const [processing, setProcessing] = useState(false);
   const [showProcessButton, setShowProcessButton] = useState(false);
   const [showSimulateButton, setShowSimulateButton] = useState(false);
@@ -124,6 +140,8 @@ export function useEmbeddedPos({
   const [newPaymentMethod, setNewPaymentMethod] =
     useState<PaymentMethod>("cash");
   const [newPaymentAmount, setNewPaymentAmount] = useState("");
+  const [newPaymentDate, setNewPaymentDate] = useState("");
+  const [checkoutPaymentDate, setCheckoutPaymentDate] = useState("");
 
   const [posProducts, setPosProducts] = useState<PickerProduct[]>([]);
   const [posServices, setPosServices] = useState<POSService[]>([]);
@@ -148,7 +166,9 @@ export function useEmbeddedPos({
     setEditingPaymentAmount("");
     setNewPaymentMethod("cash");
     setNewPaymentAmount("");
-  }, []);
+    setNewPaymentDate(todayBusinessDate(timeZone));
+    setCheckoutPaymentDate(todayBusinessDate(timeZone));
+  }, [timeZone]);
 
   const resetPanelState = useCallback(() => {
     setCart([]);
@@ -164,8 +184,9 @@ export function useEmbeddedPos({
     setCheckoutTreatments([]);
     setShowInlineProductPicker(false);
     setProductSearchQuery("");
+    setCheckoutPaymentDate(todayBusinessDate(timeZone));
     resetOrderPaymentForm();
-  }, [resetOrderPaymentForm]);
+  }, [resetOrderPaymentForm, timeZone]);
 
   const terminate = useCallback(() => {
     hydrationGenerationRef.current += 1;
@@ -178,10 +199,10 @@ export function useEmbeddedPos({
   const loadOrderPayments = useCallback(async (orderId: string) => {
     setIsLoadingOrderPayments(true);
     try {
-      const supabase = createClient();
+      const supabase = inventoryClient();
       const { data, error } = await supabase
         .from("payment")
-        .select("id, payment_method, amount, amount_gross, status, payment_status, created_at")
+        .select("id, payment_method, amount, amount_gross, status, payment_status, locked_at, paid_at, created_at")
         .eq("order_id", orderId)
         .order("created_at", { ascending: true });
 
@@ -421,11 +442,31 @@ export function useEmbeddedPos({
         return prev.filter((_, i) => i !== index);
       });
     } else {
-      setCart((prev) =>
-        prev.map((item, i) => (i === index ? { ...item, quantity: newQuantity } : item)),
-      );
+      setCart((prev) => {
+        const target = prev[index];
+        if (target?.type === "product") {
+          const available = target.stockQty ?? 0;
+          const decision = decideStockAdd(
+            newQuantity,
+            available,
+            oversellPolicy,
+          );
+          if (decision.warn) {
+            toast.warning(
+              tPos("pos.stockExceeded", {
+                available,
+                name: target.name,
+              }),
+            );
+          }
+          if (!decision.allowed) return prev;
+        }
+        return prev.map((item, i) =>
+          i === index ? { ...item, quantity: newQuantity } : item,
+        );
+      });
     }
-  }, []);
+  }, [oversellPolicy, tPos]);
 
   const updatePrice = useCallback((index: number, newPrice: number) => {
     if (newPrice < 0) return;
@@ -513,7 +554,12 @@ export function useEmbeddedPos({
             : servicesQuery,
       ]);
 
-      setPosProducts((productsRes.data || []) as PickerProduct[]);
+      const withStock = await attachLocationStock(
+        (productsRes.data || []) as PickerProduct[],
+        companyId,
+        locationId,
+      );
+      setPosProducts(withStock);
       setPosServices(
         ((treatmentsRes.data || []) as Array<{
           id: string;
@@ -545,12 +591,30 @@ export function useEmbeddedPos({
     }
   }, [companyId, locationId]);
 
+  useEffect(() => {
+    if (!companyId) return;
+    void fetchOversellPolicy(companyId).then(setOversellPolicy);
+  }, [companyId]);
+
   const handleAddProductToCart = useCallback(
     (product: PickerProduct) => {
-      const grossPrice = Math.round((product.price_gross || 0) * 100) / 100;
+      const available = productAvailable(product);
       const existingItem = cart.find(
         (item) => item.id === product.id && item.type === "product",
       );
+      const nextQty = (existingItem?.quantity || 0) + 1;
+      const decision = decideStockAdd(nextQty, available, oversellPolicy);
+      if (decision.warn) {
+        toast.warning(
+          tPos("pos.stockExceeded", {
+            available,
+            name: product.name || "",
+          }),
+        );
+      }
+      if (!decision.allowed) return;
+
+      const grossPrice = Math.round((product.price_gross || 0) * 100) / 100;
 
       if (existingItem) {
         const index = cart.findIndex(
@@ -566,7 +630,7 @@ export function useEmbeddedPos({
             price: grossPrice,
             quantity: 1,
             type: "product",
-            stockQty: product.stock_qty || 0,
+            stockQty: available,
             vatRate: product.vat_rate || 21,
           },
         ]);
@@ -580,8 +644,26 @@ export function useEmbeddedPos({
         productSearchInputRef.current?.focus();
       });
     },
-    [cart, updateQuantity, t],
+    [cart, updateQuantity, t, tPos, oversellPolicy],
   );
+
+  const handleBarcodeScan = useCallback(
+    async (code: string) => {
+      if (!companyId) return;
+      const variant = await findVariantByCode(companyId, code);
+      const product = variant
+        ? posProducts.find((row) => row.id === variant.product_id)
+        : undefined;
+      if (!product) {
+        toast.error(tPos("pos.barcodeNotFound"));
+        return;
+      }
+      handleAddProductToCart(product);
+    },
+    [companyId, posProducts, handleAddProductToCart, tPos],
+  );
+
+  useBarcodeWedge(handleBarcodeScan, isPanelOpen);
 
   const handleAddServiceToCart = useCallback(
     (
@@ -734,10 +816,20 @@ export function useEmbeddedPos({
         return;
       }
 
+      const resolved = await resolveManualPaymentPaidAt({
+        date: checkoutPaymentDate || todayBusinessDate(timeZone),
+        timeZone,
+        locationId,
+      });
+      if ("error" in resolved) {
+        toast.error(tPos(`orderPanel.errors.${paymentDateErrorKey(resolved.error)}`));
+        return;
+      }
+
       const result = await createOrderWithPaymentV3({
         company_id: companyId,
         ...(locationId ? { location_id: locationId } : {}),
-        date: orderDateTime || getDefaultOrderDateTime(),
+        date: resolved.paidAt,
         appointment_id: activeAppointmentId || undefined,
         client_id: clientId || undefined,
         treatments: treatments.length > 0 ? treatments : undefined,
@@ -813,12 +905,14 @@ export function useEmbeddedPos({
     activeAppointmentId,
     clientId,
     clientEmail,
-    orderDateTime,
     splitPayments,
     chargesEnabled,
     locale,
+    t,
     tPos,
     finishSale,
+    checkoutPaymentDate,
+    timeZone,
   ]);
 
   const handleProcessPayment = useCallback(async () => {
@@ -955,6 +1049,7 @@ export function useEmbeddedPos({
   ]);
 
   const handleEditOrderPayment = useCallback((payment: OrderPaymentEntry) => {
+    if (payment.locked_at) return;
     setEditingPaymentId(payment.id);
     setEditingPaymentAmount((payment.amount_gross || 0).toFixed(2));
   }, []);
@@ -996,7 +1091,7 @@ export function useEmbeddedPos({
 
         const { error: updateError } = await supabase
           .from("payment")
-          .update({ amount_gross: amount })
+          .update({ amount, amount_gross: amount })
           .eq("id", editingPaymentId)
           .eq("order_id", selectedOrderDetail.id)
           .eq("company_id", companyId);
@@ -1016,13 +1111,26 @@ export function useEmbeddedPos({
           return;
         }
 
+        const resolved = await resolveManualPaymentPaidAt({
+          date: newPaymentDate || todayBusinessDate(timeZone),
+          timeZone,
+          locationId,
+        });
+        if ("error" in resolved) {
+          toast.error(t(`orderPanel.errors.${paymentDateErrorKey(resolved.error)}`));
+          return;
+        }
+
         const { error: insertError } = await supabase.from("payment").insert({
           order_id: selectedOrderDetail.id,
           company_id: companyId,
+          location_id: locationId,
           payment_method: newPaymentMethod,
+          amount,
           amount_gross: amount,
-          status: "completed",
-          payment_status: "completed",
+          status: "succeeded",
+          payment_status: "paid",
+          paid_at: resolved.paidAt,
           created_at: new Date().toISOString(),
         } as never);
 
@@ -1066,6 +1174,7 @@ export function useEmbeddedPos({
     companyId,
     editingPaymentAmount,
     newPaymentAmount,
+    newPaymentDate,
     editingPaymentId,
     newPaymentMethod,
     orderPayments,
@@ -1075,6 +1184,8 @@ export function useEmbeddedPos({
     loadOrderPayments,
     resetOrderPaymentForm,
     onHistoryRefresh,
+    locationId,
+    timeZone,
   ]);
 
   const handleDeleteOrderPayment = useCallback(
@@ -1384,8 +1495,6 @@ export function useEmbeddedPos({
     setSelectedPaymentMethod,
     splitPayments,
     setSplitPayments,
-    orderDateTime,
-    setOrderDateTime,
     handleCompleteSale,
     handleProcessPayment,
     handleSimulatePayment,
@@ -1413,6 +1522,12 @@ export function useEmbeddedPos({
     setNewPaymentMethod,
     newPaymentAmount,
     setNewPaymentAmount,
+    newPaymentDate,
+    setNewPaymentDate,
+    checkoutPaymentDate,
+    setCheckoutPaymentDate,
+    timeZone,
+    locationId,
     handleEditOrderPayment,
     handleSaveOrderPayment,
     handleDeleteOrder,

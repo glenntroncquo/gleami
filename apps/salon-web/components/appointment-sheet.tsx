@@ -18,10 +18,12 @@ import {
 } from "@remixicon/react";
 import { format, isBefore } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
+import { inventoryClient } from "@/lib/inventory";
 import type { TablesInsert } from "@/lib/types/supabase-types";
 import { loadResolvedOrderItems } from "@/lib/api/orders/load-resolved-order-items";
 import { toast } from "sonner";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
+import { useAuth } from "@/providers/auth-provider";
 import {
   asLocationClient,
   fetchServiceIdsForLocation,
@@ -47,6 +49,8 @@ import {
 } from "@/components/ui/popover";
 import { useDateFnsLocale } from "@/lib/date-utils";
 import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/time-field";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -162,6 +166,39 @@ interface Staff {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  image_path: string | null;
+  user_id: string | null;
+}
+
+function staffFullName(staff: Pick<Staff, "first_name" | "last_name">) {
+  return `${staff.first_name || ""} ${staff.last_name || ""}`.trim();
+}
+
+function staffInitials(staff: Pick<Staff, "first_name" | "last_name">) {
+  return `${staff.first_name?.[0] ?? ""}${staff.last_name?.[0] ?? ""}`.toUpperCase();
+}
+
+function staffPhotoUrl(imagePath: string | null) {
+  if (!imagePath) return undefined;
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${imagePath}`;
+}
+
+function StaffSelectAvatar({ staff }: { staff: Staff }) {
+  const name = staffFullName(staff);
+  return (
+    <Avatar className="size-6 shrink-0 ring-1 ring-border">
+      {staff.image_path ? (
+        <AvatarImage
+          src={staffPhotoUrl(staff.image_path)}
+          alt=""
+          className="outline outline-1 outline-black/10 dark:outline-white/10"
+        />
+      ) : null}
+      <AvatarFallback className="bg-accent text-[10px] font-semibold text-foreground">
+        {staffInitials(staff) || name.slice(0, 1).toUpperCase()}
+      </AvatarFallback>
+    </Avatar>
+  );
 }
 
 interface ServiceVariant {
@@ -197,6 +234,7 @@ interface OrderPaymentEntry {
   amount_gross: number | null;
   status: string | null;
   payment_status: string | null;
+  locked_at?: string | null;
   created_at: string | null;
 }
 
@@ -251,6 +289,7 @@ export function AppointmentSheet({
   const isMobile = useIsMobile();
   const companyId = useCompanyId();
   const locationId = useLocationId();
+  const { user } = useAuth();
   const appointmentRecordId = event?.appointmentId || "";
 
   const [startDate, setStartDate] = useState<Date>(new Date());
@@ -258,6 +297,13 @@ export function AppointmentSheet({
   const [startTime, setStartTime] = useState(`${DefaultStartHour}:00`);
   const [endTime, setEndTime] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    treatment?: string;
+    variant?: string;
+    staff?: string;
+    startTime?: string;
+    endTime?: string;
+  }>({});
   const [startDateOpen, setStartDateOpen] = useState(false);
   const dateFnsLocale = useDateFnsLocale();
   const [staffList, setStaffList] = useState<Staff[]>([]);
@@ -329,6 +375,11 @@ export function AppointmentSheet({
     id: string;
     email: string | null;
   } | null>(null);
+  // Existing clients keep the name on the client record. Booking never
+  // overwrites it; staff edit the name on the client page.
+  const clientNamesLocked =
+    Boolean(appointmentRecordId) ||
+    Boolean(pickedClientId(pickedClient, clientEmail));
 
   type PosSessionState =
     | { mode: "checkout"; services: EmbeddedPosServiceInput[] }
@@ -361,7 +412,6 @@ export function AppointmentSheet({
   const [splitPayments, setSplitPayments] = useState<SplitPayment[]>([
     { id: "payment-1", method: "bank_transfer", amount: 0 },
   ]);
-  const [orderDateTime, setOrderDateTime] = useState<string>("");
   const [processing, setProcessing] = useState(false);
   const [showProcessButton, setShowProcessButton] = useState(false);
   const [showSimulateButton, setShowSimulateButton] = useState(false);
@@ -456,7 +506,7 @@ export function AppointmentSheet({
 
   const staffDisplayName = (staffId: string) => {
     const staff = staffList.find((s) => s.id === staffId);
-    if (staff) return `${staff.first_name || ""} ${staff.last_name || ""}`.trim();
+    if (staff) return staffFullName(staff);
     return event?.services?.find((s) => s.staffId === staffId)?.staffName || "";
   };
 
@@ -470,19 +520,16 @@ export function AppointmentSheet({
   ];
   const isMultiStaffVisit = assignedStaffIds.length > 1;
 
-  // Check if all required fields are filled and not loading (email, name, last name are optional)
-  const isFormValid = useMemo(() => {
-    const hasValidTreatments =
-      appointmentServices.length > 0 &&
-      appointmentServices.every((t) => t.serviceId && t.serviceVariantId && (t.staffId || selectedStaffId));
-
-    return (
-      !isLoading &&
-      hasValidTreatments &&
-      startTime &&
-      endTime
-    );
-  }, [isLoading, selectedStaffId, appointmentServices, startTime, endTime]);
+  const clearFieldError = (
+    field: "treatment" | "variant" | "staff" | "startTime" | "endTime",
+  ) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   // Debug log to check what event is being passed
   useEffect(() => {
@@ -702,11 +749,11 @@ export function AppointmentSheet({
   const loadOrderPayments = useCallback(async (orderId: string) => {
     setIsLoadingOrderPayments(true);
     try {
-      const supabase = createClient();
+      const supabase = inventoryClient();
       const { data, error } = await supabase
         .from("payment")
         .select(
-          "id, payment_method, amount_gross, status, payment_status, created_at",
+          "id, payment_method, amount, amount_gross, status, payment_status, locked_at, created_at",
         )
         .eq("order_id", orderId)
         .order("created_at", { ascending: false });
@@ -756,6 +803,7 @@ export function AppointmentSheet({
   );
 
   const handleEditOrderPayment = useCallback((payment: OrderPaymentEntry) => {
+    if (payment.locked_at) return;
     setEditingPaymentId(payment.id);
     setEditingPaymentAmount((payment.amount_gross || 0).toFixed(2));
   }, []);
@@ -846,6 +894,7 @@ export function AppointmentSheet({
         const { data: updatedPayment, error: updateError } = await supabase
           .from("payment")
           .update({
+            amount,
             amount_gross: amount,
           })
           .eq("id", editingPaymentId)
@@ -884,9 +933,11 @@ export function AppointmentSheet({
             order_id: selectedOrderDetail.id,
             company_id: companyId,
             payment_method: newPaymentMethod,
+            amount,
             amount_gross: amount,
-            status: "completed",
-            payment_status: "completed",
+            status: "succeeded",
+            payment_status: "paid",
+            paid_at: new Date().toISOString(),
             created_at: new Date().toISOString(),
           } as TablesInsert<"payment">);
 
@@ -1489,7 +1540,7 @@ export function AppointmentSheet({
       const result = await createOrderWithPaymentV3({
         company_id: companyId,
         ...(locationId ? { location_id: locationId } : {}),
-        date: orderDateTime || getDefaultOrderDateTime(),
+        date: getDefaultOrderDateTime(),
         appointment_id: appointmentRecordId || undefined,
         treatments: treatments.length > 0 ? treatments : undefined,
         products: products.length > 0 ? products : undefined,
@@ -1580,7 +1631,6 @@ export function AppointmentSheet({
     cart,
     companyId,
     event?.id,
-    orderDateTime,
     splitPayments,
     clientEmail,
     locationId,
@@ -1745,6 +1795,7 @@ export function AppointmentSheet({
     setStartTime(`${DefaultStartHour}:00`);
     setEndTime("");
     setError(null);
+    setFieldErrors({});
     setSelectedStaffId("");
     setAppointmentServices([
       {
@@ -2025,19 +2076,61 @@ export function AppointmentSheet({
   };
 
   const handleSave = async () => {
-    // Validate that all treatments have both treatment and price option selected
+    if (isLoading) return;
+
     const validServices = appointmentServices.filter(
       (t) => t.serviceId && t.serviceVariantId && t.service && t.serviceVariant,
     );
-
-    const missingStaff = validServices.some(
-      (t) => !(t.staffId || selectedStaffId),
+    const missingTreatment = appointmentServices.some((t) => !t.serviceId);
+    const missingVariant = appointmentServices.some(
+      (t) => t.serviceId && !t.serviceVariantId,
     );
+    const missingStaff =
+      !selectedStaffId ||
+      appointmentServices.some((t) => !(t.staffId || selectedStaffId));
+    const nextFieldErrors: typeof fieldErrors = {};
 
-    if (validServices.length === 0 || missingStaff) {
-      setError(t("error.missingFields"));
+    if (appointmentServices.length === 0 || missingTreatment) {
+      nextFieldErrors.treatment = t("error.selectTreatment");
+    } else if (missingVariant) {
+      nextFieldErrors.variant = t("error.selectVariant");
+    }
+    if (missingStaff) {
+      nextFieldErrors.staff = t("error.selectStaff");
+    }
+    if (!startTime || !validateTimeFormat(startTime)) {
+      nextFieldErrors.startTime = t("error.enterStartTime");
+    }
+    if (endTime && !validateTimeFormat(endTime)) {
+      nextFieldErrors.endTime = t("error.enterEndTime");
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(null);
+      const incompleteIndex = appointmentServices.findIndex(
+        (item) => !item.serviceId || !item.serviceVariantId,
+      );
+      if (incompleteIndex >= 0) {
+        setEditingIndex(incompleteIndex);
+        setIsTreatmentEditorOpen(true);
+      }
+      const focusId = nextFieldErrors.treatment
+        ? "appointment-treatment"
+        : nextFieldErrors.variant
+          ? "appointment-variant"
+          : nextFieldErrors.staff
+            ? "appointment-staff"
+            : nextFieldErrors.startTime
+              ? "start-time"
+              : "end-time";
+      requestAnimationFrame(() => {
+        document.getElementById(focusId)?.focus();
+      });
       return;
     }
+
+    setFieldErrors({});
 
     // Prevent rapid successive saves (debounce)
     const now = Date.now();
@@ -2383,7 +2476,7 @@ export function AppointmentSheet({
 
       let staffQuery = supabase
         .from("staff")
-        .select("id, first_name, last_name");
+        .select("id, first_name, last_name, image_path, user_id");
       let skipStaffQuery = false;
       if (locationId) {
         const scopedIds = await resolveLocationScopeIds(
@@ -2480,6 +2573,23 @@ export function AppointmentSheet({
       void fetchData();
     }
   }, [isOpen, locationId]);
+
+  // New visits start on the signed-in staff member when they belong to this salon.
+  useEffect(() => {
+    if (!isOpen || appointmentRecordId || selectedStaffId || !user?.id) return;
+    const mine = staffList.find((staff) => staff.user_id === user.id);
+    if (!mine) return;
+    setSelectedStaffId(mine.id);
+    setAppointmentServices((prev) =>
+      prev.map((item) => (item.staffId ? item : { ...item, staffId: mine.id })),
+    );
+  }, [
+    isOpen,
+    appointmentRecordId,
+    selectedStaffId,
+    user?.id,
+    staffList,
+  ]);
 
   // The form always needs a row to pick into; events without (resolvable)
   // services would otherwise leave only the "add treatment" button.
@@ -2692,14 +2802,24 @@ export function AppointmentSheet({
               isMobile ? "w-full" : "w-full sm:w-[480px]",
             )}
           >
-            <div className="border-b-1">
+            <div
+              className={cn(
+                "shrink-0 border-b border-gray-200",
+                !isMobile && "h-20",
+              )}
+            >
               {isMobile && (
                 <div className="flex justify-center pt-3 pb-2">
                   <div className="w-12 h-1 bg-gray-300 rounded-full"></div>
                 </div>
               )}
-              <SheetHeader>
-                <div className="flex justify-between items-center w-full p-2 pb-3">
+              <SheetHeader
+                className={cn(
+                  "gap-0 p-0",
+                  isMobile ? "px-4 py-3" : "h-full justify-center px-6",
+                )}
+              >
+                <div className="flex w-full items-center justify-between">
                   <SheetTitle className="text-xl font-semibold text-gray-900">
                     {appointmentRecordId && !isEditMode
                       ? t("sheet.titleDetails")
@@ -3590,11 +3710,20 @@ export function AppointmentSheet({
                                 value={selectedServiceId}
                                 onValueChange={(value) => {
                                   updateCurrentTreatment(value, ""); // Clear price option when treatment changes
+                                  clearFieldError("treatment");
+                                  clearFieldError("variant");
                                 }}
                               >
                                 <SelectTrigger
+                                  id="appointment-treatment"
                                   className="w-full max-w-full min-w-0"
                                   aria-label={t("form.treatment")}
+                                  aria-invalid={Boolean(fieldErrors.treatment)}
+                                  aria-describedby={
+                                    fieldErrors.treatment
+                                      ? "appointment-treatment-error"
+                                      : undefined
+                                  }
                                 >
                                   <SelectValue
                                     placeholder={t("form.selectTreatment")}
@@ -3625,9 +3754,19 @@ export function AppointmentSheet({
                                 onValueChange={(value) => {
                                   updateCurrentTreatment(undefined, value);
                                   setIsTreatmentEditorOpen(false);
+                                  clearFieldError("variant");
                                 }}
                               >
-                                <SelectTrigger aria-label={t("form.service")}>
+                                <SelectTrigger
+                                  id="appointment-variant"
+                                  aria-label={t("form.service")}
+                                  aria-invalid={Boolean(fieldErrors.variant)}
+                                  aria-describedby={
+                                    fieldErrors.variant
+                                      ? "appointment-variant-error"
+                                      : undefined
+                                  }
+                                >
                                   <SelectValue
                                     placeholder={t("form.selectService")}
                                   />
@@ -3733,6 +3872,22 @@ export function AppointmentSheet({
                         {t("sheet.actions.addTreatment")}
                       </button>
                     )}
+                    {fieldErrors.treatment && (
+                      <p
+                        id="appointment-treatment-error"
+                        className="text-sm text-destructive"
+                      >
+                        {fieldErrors.treatment}
+                      </p>
+                    )}
+                    {fieldErrors.variant && (
+                      <p
+                        id="appointment-variant-error"
+                        className="text-sm text-destructive"
+                      >
+                        {fieldErrors.variant}
+                      </p>
+                    )}
                   </div>
 
                   <div className="*:not-first:mt-1.5 relative">
@@ -3797,23 +3952,33 @@ export function AppointmentSheet({
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="*:not-first:mt-1.5">
-                      <Label>{t("form.clientFirstName")}</Label>
+                      <Label htmlFor="appointment-client-first-name">
+                        {t("form.clientFirstName")}
+                      </Label>
                       <Input
+                        id="appointment-client-first-name"
                         type="text"
+                        autoComplete="given-name"
                         placeholder={t("form.firstNamePlaceholder")}
                         value={clientFirstName}
                         onChange={(e) => setClientFirstName(e.target.value)}
-                        className="text-base"
+                        readOnly={clientNamesLocked}
+                        className="text-base read-only:cursor-default"
                       />
                     </div>
                     <div className="*:not-first:mt-1.5">
-                      <Label>{t("form.clientLastName")}</Label>
+                      <Label htmlFor="appointment-client-last-name">
+                        {t("form.clientLastName")}
+                      </Label>
                       <Input
+                        id="appointment-client-last-name"
                         type="text"
+                        autoComplete="family-name"
                         placeholder={t("form.lastNamePlaceholder")}
                         value={clientLastName}
                         onChange={(e) => setClientLastName(e.target.value)}
-                        className="text-base"
+                        readOnly={clientNamesLocked}
+                        className="text-base read-only:cursor-default"
                       />
                     </div>
                   </div>
@@ -3836,7 +4001,7 @@ export function AppointmentSheet({
                   )}
 
                   <div className="*:not-first:mt-1.5">
-                    <Label>{t("form.staff")}</Label>
+                    <Label htmlFor="appointment-staff">{t("form.staff")}</Label>
                     <Select
                       value={selectedStaffId || undefined}
                       onValueChange={(value) => {
@@ -3844,19 +4009,46 @@ export function AppointmentSheet({
                         setAppointmentServices((prev) =>
                           prev.map((item) => ({ ...item, staffId: value })),
                         );
+                        clearFieldError("staff");
                       }}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger
+                        id="appointment-staff"
+                        className="h-10 [&>span]:line-clamp-none"
+                        aria-invalid={Boolean(fieldErrors.staff)}
+                        aria-describedby={
+                          fieldErrors.staff
+                            ? "appointment-staff-error"
+                            : undefined
+                        }
+                      >
                         <SelectValue placeholder={t("form.selectStaff")} />
                       </SelectTrigger>
                       <SelectContent>
                         {visitStaffOptions.map((staff) => (
-                          <SelectItem key={staff.id} value={staff.id}>
-                            {staff.first_name || ""} {staff.last_name || ""}
+                          <SelectItem
+                            key={staff.id}
+                            value={staff.id}
+                            className="py-2"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <StaffSelectAvatar staff={staff} />
+                              <span className="truncate">
+                                {staffFullName(staff)}
+                              </span>
+                            </span>
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    {fieldErrors.staff && (
+                      <p
+                        id="appointment-staff-error"
+                        className="text-sm text-destructive"
+                      >
+                        {fieldErrors.staff}
+                      </p>
+                    )}
                   </div>
 
                   <div className="*:not-first:mt-1.5">
@@ -3906,77 +4098,55 @@ export function AppointmentSheet({
                       <Label htmlFor="start-time" className="px-1">
                         {t("form.startTime")}
                       </Label>
-                      <Input
+                      <TimeField
                         id="start-time"
-                        type="text"
-                        placeholder="HH:MM"
                         value={startTime}
-                        onChange={(e) => {
-                          let value = e.target.value.replace(/[^\d]/g, "");
-
-                          if (value.length >= 2) {
-                            const hours = value.slice(0, 2);
-                            const minutes = value.slice(2, 4);
-
-                            if (Number.parseInt(hours) > 23) {
-                              value = "23" + minutes;
-                            }
-
-                            if (minutes && Number.parseInt(minutes) > 59) {
-                              value = hours + "59";
-                            }
-
-                            if (value.length > 2) {
-                              value =
-                                value.slice(0, 2) + ":" + value.slice(2, 4);
-                            }
-                          }
-
-                          if (value.length <= 5) {
-                            setStartTime(value);
-                          }
+                        onChange={(value) => {
+                          setStartTime(value);
+                          clearFieldError("startTime");
                         }}
-                        className="font-mono text-base"
-                        maxLength={5}
+                        invalid={Boolean(fieldErrors.startTime)}
+                        describedBy={
+                          fieldErrors.startTime
+                            ? "appointment-start-time-error"
+                            : undefined
+                        }
                       />
+                      {fieldErrors.startTime && (
+                        <p
+                          id="appointment-start-time-error"
+                          className="text-sm text-destructive"
+                        >
+                          {fieldErrors.startTime}
+                        </p>
+                      )}
                     </div>
                     <div className="*:not-first:mt-1.5">
                       <Label htmlFor="end-time" className="px-1">
                         {t("form.endTime")}
                       </Label>
-                      <Input
+                      <TimeField
                         id="end-time"
-                        type="text"
-                        placeholder="HH:MM"
                         value={endTime}
-                        onChange={(e) => {
-                          let value = e.target.value.replace(/[^\d]/g, "");
-
-                          if (value.length >= 2) {
-                            const hours = value.slice(0, 2);
-                            const minutes = value.slice(2, 4);
-
-                            if (Number.parseInt(hours) > 23) {
-                              value = "23" + minutes;
-                            }
-
-                            if (minutes && Number.parseInt(minutes) > 59) {
-                              value = hours + "59";
-                            }
-
-                            if (value.length > 2) {
-                              value =
-                                value.slice(0, 2) + ":" + value.slice(2, 4);
-                            }
-                          }
-
-                          if (value.length <= 5) {
-                            setEndTime(value);
-                          }
+                        onChange={(value) => {
+                          setEndTime(value);
+                          clearFieldError("endTime");
                         }}
-                        className="font-mono text-base"
-                        maxLength={5}
+                        invalid={Boolean(fieldErrors.endTime)}
+                        describedBy={
+                          fieldErrors.endTime
+                            ? "appointment-end-time-error"
+                            : undefined
+                        }
                       />
+                      {fieldErrors.endTime && (
+                        <p
+                          id="appointment-end-time-error"
+                          className="text-sm text-destructive"
+                        >
+                          {fieldErrors.endTime}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -4000,7 +4170,8 @@ export function AppointmentSheet({
                     />
                   </div>
 
-                  {/* Result Image Upload */}
+                  {/* Result photos belong on an existing visit, after the work. */}
+                  {appointmentRecordId && (
                   <div className="*:not-first:mt-1.5">
                     <Label>{t("form.resultImage")}</Label>
                     <div className="space-y-2">
@@ -4122,6 +4293,7 @@ export function AppointmentSheet({
                       )}
                     </div>
                   </div>
+                  )}
                 </div>
               )}
             </div>
@@ -4129,8 +4301,8 @@ export function AppointmentSheet({
             {isEditMode || !appointmentRecordId ? (
               <SheetFooter
                 className={cn(
-                  "flex-row sm:justify-between flex-shrink-0 border-t border-gray-200",
-                  isMobile ? "px-4 py-4" : "px-6 py-4",
+                  "flex-row items-center sm:justify-between flex-shrink-0 border-t border-gray-200",
+                  isMobile ? "px-4 py-4" : "h-20 px-6 py-0",
                 )}
               >
                 {appointmentRecordId && (
@@ -4173,7 +4345,7 @@ export function AppointmentSheet({
                   <Button
                     variant="default"
                     onClick={handleSave}
-                    disabled={!isFormValid}
+                    aria-disabled={isLoading || undefined}
                     className="min-w-20"
                   >
                     {isLoading ? (
@@ -4187,8 +4359,8 @@ export function AppointmentSheet({
               // View Mode Footer
               <SheetFooter
                 className={cn(
-                  "flex-row sm:justify-between flex-shrink-0 border-t border-gray-200",
-                  isMobile ? "px-4 py-4" : "px-6 py-4",
+                  "flex-row items-center sm:justify-between flex-shrink-0 border-t border-gray-200",
+                  isMobile ? "px-4 py-4" : "h-20 px-6 py-0",
                 )}
               >
                 <div className="flex items-center gap-2">

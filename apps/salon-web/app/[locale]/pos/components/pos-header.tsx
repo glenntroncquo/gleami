@@ -2,13 +2,19 @@ import { SearchIcon, FilterIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PosVoucherDialog } from "@/components/pos-voucher-dialog";
 
 interface POSHeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
+  companyId: string | null;
 }
 
-export function POSHeader({ searchQuery, onSearchChange }: POSHeaderProps) {
+export function POSHeader({
+  searchQuery,
+  onSearchChange,
+  companyId,
+}: POSHeaderProps) {
   const t = useTranslations();
 
   return (
@@ -31,6 +37,7 @@ export function POSHeader({ searchQuery, onSearchChange }: POSHeaderProps) {
             className="pl-10 w-full sm:w-80"
           />
         </div>
+        <PosVoucherDialog companyId={companyId} />
         <Button variant="outline" size="icon" className="shrink-0">
           <FilterIcon size={20} />
         </Button>

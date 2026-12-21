@@ -106,7 +106,11 @@ export async function createOrderWithPayment(payload: CreateOrderPayload): Promi
         vat_rate: item.vatRate,
         discount_amount: checkoutItemDiscountAmount(item),
       })),
-      payments: [{ payment_type: payload.paymentType, amount: payload.amount, paid: true }],
+      payments: [{
+        payment_type: payload.paymentType,
+        amount: payload.amount,
+        paid: payload.paymentType !== 'card',
+      }],
       date: new Date().toISOString(),
       currency: 'eur',
     },

@@ -115,6 +115,7 @@ type ServiceVariant = {
   id: string;
   name: string;
   price: number;
+  vat_rate?: number | null;
   max_price: number | null;
   duration_in_minutes: number;
   actual_duration_in_minutes: number | null;
@@ -626,6 +627,7 @@ export default function TreatmentPage() {
             id,
             name,
             price,
+            vat_rate,
             max_price,
             client_duration_minutes,
             staff_duration_minutes,
@@ -704,6 +706,7 @@ export default function TreatmentPage() {
               id: option.id,
               name: option.name,
               price: Number(option.price),
+              vat_rate: option.vat_rate,
               max_price: option.max_price,
               duration_in_minutes: Number(option.client_duration_minutes),
               actual_duration_in_minutes: option.staff_duration_minutes,

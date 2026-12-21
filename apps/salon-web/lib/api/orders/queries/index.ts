@@ -1,5 +1,6 @@
 export {
   fetchOrders,
+  fetchDayBookOrders,
   type Order,
   type OrderItem,
   type OrderPayment,

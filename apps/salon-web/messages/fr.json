@@ -52,10 +52,13 @@
     "client": "Clients",
     "pos": "Caisse",
     "products": "Produits",
-    "orders": "Commandes",
+    "orders": "Recettes du jour",
     "billing": "Facturation",
     "marketing": "Marketing",
-    "more": "Plus"
+    "more": "Plus",
+    "kasboek": "Livre de caisse",
+    "dagontvangsten": "Recettes du jour",
+    "purchasing": "Achats"
   },
   "locations": {
     "switcherLabel": "Établissement",
@@ -101,7 +104,10 @@
       "refreshNeeded": "Le lien d’onboarding a expiré. Un nouveau lien est en cours de création.",
       "noAccess": "Vous avez besoin d’un accès facturation pour gérer les versements.",
       "noCompany": "Aucune entreprise sélectionnée.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "reonboardTitle": "Reconnecter Stripe",
+      "reonboardBody": "Ce compte de paiement doit être reconnecté avant de pouvoir continuer à encaisser.",
+      "reonboardCta": "Reconnecter Stripe"
     }
   },
   "settings": {
@@ -143,7 +149,11 @@
         "vatPercentage": "Pourcentage de TVA",
         "paymentMethodMapping": "Correspondance des moyens de paiement",
         "paymentMethodMappingHint": "Associez chaque moyen de paiement à son ID de moyen de paiement Scrada",
-        "saveScrada": "Enregistrer les paramètres Scrada"
+        "saveScrada": "Enregistrer les paramètres Scrada",
+        "testConnection": "Tester la connexion",
+        "testSuccess": "Connexion Scrada réussie.",
+        "testFailed": "Impossible de se connecter à Scrada.",
+        "receiptsGuide": "Activez Scrada, enregistrez l'identifiant d'entreprise et les identifiants API, puis activez l'intégration. Les tickets finalisés sont mis en file et envoyés automatiquement. Utilisez Rattraper les tickets sur la page Recettes du jour si d'anciens tickets doivent encore être envoyés."
       },
       "timetree": {
         "title": "TimeTree",
@@ -358,6 +368,37 @@
       "desktopHint": "Recevez des notifications de bureau pour les mises à jour importantes",
       "appointments": "Alertes de nouveaux rendez-vous",
       "appointmentsHint": "Soyez notifié lorsqu'un nouveau rendez-vous est réservé"
+    },
+    "paymentRules": {
+      "title": "Booking payment rules",
+      "description": "Choose when a booking needs a deposit or full payment, and the cancellation window.",
+      "condition": "Condition",
+      "always": "Always",
+      "firstTime": "First-time client",
+      "recentCancellation": "Recent cancellation or no-show",
+      "minPrice": "Minimum price",
+      "action": "Action",
+      "none": "No payment",
+      "deposit": "Deposit",
+      "full": "Full payment",
+      "amount": "Amount",
+      "amountType": "Amount type",
+      "percentage": "Percentage",
+      "fixed": "Fixed amount",
+      "window": "Cancellation window (hours)",
+      "refundPercent": "Refund percent",
+      "lookback": "Lookback days",
+      "minPriceValue": "Minimum price",
+      "policyText": "Policy text shown at booking",
+      "cardGuarantee": "Card guarantee",
+      "save": "Save rule",
+      "saved": "Payment rule saved."
+    },
+    "mollie": {
+      "title": "Mollie",
+      "description": "Connect the salon's own Mollie account. Gleami does not hold the funds.",
+      "connect": "Connect Mollie",
+      "failed": "Could not start Mollie Connect."
     }
   },
   "auth": {
@@ -771,7 +812,8 @@
       "filterByProductLine": "Filtrer par gamme",
       "filterByCategory": "Filtrer par catégorie",
       "noLine": "Sans gamme",
-      "noCategory": "Sans catégorie"
+      "noCategory": "Sans catégorie",
+      "lowStock": "Stock bas"
     },
     "addLine": {
       "trigger": "Nouvelle gamme",
@@ -803,7 +845,9 @@
       "productCategoryPlaceholder": "Choisir une catégorie",
       "productLine": "Gamme produit",
       "productLinePlaceholder": "Choisir une gamme",
-      "noneOption": "Aucune"
+      "noneOption": "Aucune",
+      "locationStock": "Stock du lieu",
+      "openingBalance": "Stock d'ouverture"
     },
     "success": {
       "productCreated": "Produit créé avec succès !",
@@ -814,6 +858,58 @@
       "productCreateFailed": "Échec de la création du produit. Veuillez réessayer.",
       "productUpdateFailed": "Échec de la mise à jour du produit. Veuillez réessayer.",
       "productDeleteFailed": "Échec de la suppression du produit. Veuillez réessayer."
+    },
+    "filterByNameSkuOrBarcode": "Filtrer par nom, SKU ou code-barres...",
+    "barcode": {
+      "generate": "Générer",
+      "generated": "Code-barres interne généré.",
+      "generateFailed": "Impossible de générer un code-barres.",
+      "saveFirst": "Saisissez d'abord le nom et le prix du produit."
+    },
+    "adjust": {
+      "open": "Ajuster le stock",
+      "title": "Ajuster le stock",
+      "reason": "Motif",
+      "delta": "Variation de quantité",
+      "note": "Note",
+      "success": "Stock ajusté.",
+      "failed": "Impossible d'ajuster le stock.",
+      "needLocation": "Sélectionnez un lieu pour ajuster le stock.",
+      "invalidDelta": "Saisissez une variation différente de zéro.",
+      "reasons": {
+        "damage": "Casse",
+        "expiry": "Péremption",
+        "theft": "Vol",
+        "internal_use": "Usage interne",
+        "stock_found": "Stock retrouvé",
+        "manual_correction": "Correction manuelle",
+        "receive_scan": "Scan de réception"
+      }
+    },
+    "receive": {
+      "open": "Ajouter du stock",
+      "title": "Ajouter du stock",
+      "supplierPlaceholder": "Choisissez un fournisseur",
+      "quantity": "Quantité",
+      "addLine": "Ajouter un produit",
+      "removeLine": "Supprimer la ligne",
+      "save": "Ajouter du stock",
+      "success": "Stock ajouté.",
+      "required": "Choisissez un fournisseur, un produit et une quantité.",
+      "needLocation": "Sélectionnez un lieu pour ajouter du stock."
+    },
+    "backbar": {
+      "open": "Consommation cabine",
+      "title": "Consommation cabine",
+      "description": "Notez la quantité de {name} utilisée dans le salon.",
+      "quantity": "Quantité",
+      "currentStock": "Stock actuel",
+      "save": "Enregistrer la consommation",
+      "success": "Consommation enregistrée.",
+      "invalidQty": "Saisissez une quantité supérieure à zéro.",
+      "needLocation": "Sélectionnez un lieu pour enregistrer la consommation.",
+      "failed": "Impossible d'enregistrer la consommation.",
+      "missingVariant": "Ce produit n'a pas de fiche de stock."
     }
   },
   "marketing": {
@@ -990,13 +1086,26 @@
       "menu": "Menu",
       "searchPlaceholder": "Rechercher"
     },
+    "voucher": {
+      "sell": "Vendre un bon cadeau",
+      "title": "Vendre un bon cadeau",
+      "code": "Code",
+      "amount": "Montant",
+      "kind": "Type",
+      "multi": "Pour plusieurs soins ou produits",
+      "single": "Pour un soin ou un produit",
+      "sold": "Bon cadeau vendu.",
+      "failed": "Impossible de vendre le bon cadeau.",
+      "codeRequired": "Saisissez un code."
+    },
     "paymentMethods": {
       "cash": "Espèces",
       "card": "Carte de Crédit/Débit",
       "terminal": "Terminal carte",
       "payLink": "Lien de paiement",
       "invoice": "Facture",
-      "bankTransfer": "Virement Bancaire"
+      "bankTransfer": "Virement Bancaire",
+      "voucher": "Bon cadeau"
     },
     "payLink": {
       "emailRequired": "L'e-mail du client est requis pour envoyer un lien de paiement.",
@@ -1015,7 +1124,10 @@
       "cardUnavailable": "Les paiements par carte sont indisponibles tant que cette entreprise ne peut pas accepter les paiements. Terminez la configuration Stripe dans Facturation.",
       "goToBilling": "Ouvrir Facturation",
       "chargesNotEnabled": "Les paiements par carte ne sont pas activés. Terminez la configuration Stripe dans Facturation."
-    }
+    },
+    "availableStock": "{count} disponible",
+    "stockExceeded": "{name} : seulement {available} disponible sur ce lieu.",
+    "barcodeNotFound": "Aucun produit trouvé pour ce code-barres."
   },
   "clients": {
     "title": "Clients",
@@ -1045,7 +1157,14 @@
     "checkout": "Encaisser",
     "checkoutGeneral": "Encaisser des produits ou traitements pour ce client",
     "checkoutAppointment": "Encaisser ce rendez-vous",
-    "checkoutMobileUnavailable": "L'encaissement est disponible uniquement sur ordinateur. Utilisez un écran plus grand ou la page caisse."
+    "checkoutMobileUnavailable": "L'encaissement est disponible uniquement sur ordinateur. Utilisez un écran plus grand ou la page caisse.",
+    "business": "Business client",
+    "companyName": "Company name",
+    "vatNumber": "VAT number",
+    "billingStreet": "Billing street",
+    "billingPostal": "Postal code",
+    "billingCity": "City",
+    "peppolId": "Peppol ID"
   },
   "treatments": {
     "title": "Traitements",
@@ -1083,6 +1202,7 @@
       "colorPlaceholder": "Entrez la couleur (ex: bleu, rouge, vert)",
       "optionNamePlaceholder": "Entrez le nom de l'option",
       "optionPrice": "Prix (€)",
+      "vatRate": "TVA %",
       "optionDuration": "Durée pour le client (minutes)",
       "optionActualDuration": "Durée pour le personnel (minutes)",
       "priceOption": "Option de Prix",
@@ -1272,6 +1392,11 @@
     "error": {
       "companyIdNotFound": "ID de l'entreprise introuvable. Veuillez vérifier les paramètres de votre compte.",
       "missingFields": "Veuillez remplir tous les champs obligatoires",
+      "selectTreatment": "Sélectionnez un traitement",
+      "selectVariant": "Sélectionnez une variante",
+      "selectStaff": "Sélectionnez un membre du personnel",
+      "enterStartTime": "Saisissez une heure de début au format HH:MM",
+      "enterEndTime": "Saisissez une heure de fin au format HH:MM",
       "timeError": "L'heure doit être comprise entre {start}:00 et {end}:59",
       "dateError": "La date de fin ne peut pas être antérieure à la date de début",
       "createFailed": "Échec de la création du rendez-vous. Veuillez réessayer.",
@@ -1380,8 +1505,8 @@
     "today": "Aujourd'hui"
   },
   "orders": {
-    "title": "Commandes",
-    "description": "Voir et gérer toutes les commandes",
+    "title": "Recettes du jour",
+    "description": "Paiements groupés par jour. Clôturez un jour pour le figer et l'envoyer à Scrada.",
     "date": "Date",
     "price": "Prix",
     "vat": "TVA",
@@ -1452,7 +1577,83 @@
       "total": "Total",
       "totalExclVat": "Total (hors TVA)",
       "filterByPaymentType": "Filtrer par type de paiement",
-      "allPaymentTypes": "Tous les types de paiement"
+      "allPaymentTypes": "Tous les types de paiement",
+      "backfillReceipts": "Rattraper les tickets",
+      "backfillFailed": "Impossible de rattraper les tickets Scrada.",
+      "backfillSuccess": "Rattrapage des tickets Scrada lancé."
+    },
+    "receiptNumber": "Ticket",
+    "receiptStatus": "Statut du ticket",
+    "return": {
+      "action": "Retour",
+      "success": "Commande de retour créée.",
+      "failed": "Impossible de créer un retour."
+    },
+    "outbox": {
+      "status": "Scrada",
+      "resend": "Renvoyer",
+      "resent": "Ticket remis en file.",
+      "resendFailed": "Impossible de renvoyer le ticket.",
+      "missing": "Aucune ligne Scrada pour cette commande."
+    },
+    "dayBook": {
+      "empty": "Aucune recette ce jour.",
+      "closeDay": "Clôturer le jour",
+      "closed": "Jour clôturé.",
+      "closeFailed": "Impossible de clôturer le jour.",
+      "closeConfirmTitle": "Clôturer des jours",
+      "closeConfirmDescription": "Cette action clôture {count} jours. Vérifiez la liste avant de continuer.",
+      "closedState": "Clôturé",
+      "openState": "Ouvert",
+      "unpaid": "Impayé",
+      "lock": "Verrouiller",
+      "locked": "Paiement verrouillé.",
+      "lockFailed": "Impossible de verrouiller le paiement.",
+      "lockedState": "Verrouillé",
+      "refund": "Remboursement",
+      "correction": "Correction",
+      "correctionReason": "Pourquoi cette correction est-elle nécessaire ?",
+      "correctionAmount": "Montant de correction, négatif pour réduire",
+      "correctionFailed": "Impossible d'enregistrer la correction.",
+      "corrected": "Correction enregistrée.",
+      "invoiceNumber": "Numéro de facture",
+      "invoiceRequired": "Saisissez le numéro de facture.",
+      "invoiceFailed": "Impossible de convertir ce ticket en facture.",
+      "invoiced": "Ticket converti en facture.",
+      "convertInvoice": "Convertir en facture",
+      "views": {
+        "board": "Aperçu",
+        "table": "Tableau",
+        "legacy": "Liste"
+      },
+      "monthTotal": "Total reçu",
+      "toClose": "Encore à clôturer",
+      "toCloseCount": "{count} jours",
+      "oldestOpen": "Plus ancien : {date}",
+      "outstanding": "En cours",
+      "outstandingCount": "{count} tickets",
+      "outstandingHint": "Impayé ou partiel",
+      "transactions": "Transactions",
+      "averagePayment": "Paiement moyen",
+      "averageHint": "Par transaction",
+      "noAverage": "—",
+      "vsLastMonth": "vs mois précédent",
+      "previousValue": "Mois précédent {value}",
+      "dailySeries": "Recettes cumulées ce mois",
+      "closedSection": "Clôturé",
+      "tickets": "tickets",
+      "noTickets": "Aucun ticket",
+      "incomplete": "pas entièrement payé",
+      "time": "Heure",
+      "paid": "Payé",
+      "closeEarlier": "Clôturez d'abord le plus ancien jour ouvert.",
+      "futureDay": "Jours à venir"
+    },
+    "refund": {
+      "action": "Refund",
+      "success": "Refund started.",
+      "failed": "Could not refund this payment.",
+      "missing": "No paid payment on this receipt."
     }
   },
   "orderPanel": {
@@ -1469,7 +1670,8 @@
     },
     "fields": {
       "method": "Méthode",
-      "amount": "Montant"
+      "amount": "Montant",
+      "date": "Date"
     },
     "actions": {
       "openOrder": "Ouvrir les détails de la commande",
@@ -1499,7 +1701,11 @@
       "deleteOrderFailed": "Échec de la suppression de la commande",
       "deletePaymentFailed": "Échec de la suppression du paiement",
       "updateItemFailed": "Échec de la mise à jour de l'article",
-      "deleteItemFailed": "Échec de la suppression de l'article"
+      "deleteItemFailed": "Échec de la suppression de l'article",
+      "paymentDateFuture": "Les paiements ne peuvent pas être enregistrés sur un jour futur",
+      "paymentDateClosed": "Ce jour est clôturé. Utilisez une correction pour modifier un jour clôturé",
+      "paymentDateInvalid": "Choisissez une date de paiement valide",
+      "paymentDateYear": "Les paiements ne peuvent être enregistrés que dans l'année en cours"
     },
     "success": {
       "paymentUpdated": "Paiement mis à jour",
@@ -1542,5 +1748,170 @@
     "resetPasswordTitle": "Choisissez un nouveau mot de passe",
     "resetPasswordBody": "Choisissez un nouveau mot de passe pour {email}.",
     "savePassword": "Enregistrer le mot de passe"
+  },
+  "stock": {
+    "title": "Stock",
+    "description": "Stock du lieu, mouvements et session de caisse",
+    "needLocation": "Sélectionnez un lieu pour voir le stock.",
+    "empty": "Aucune ligne de stock",
+    "noLowStock": "Aucun article en stock faible",
+    "valuationTotal": "Valorisation",
+    "tabs": {
+      "valuation": "Valorisation",
+      "lowStock": "Stock faible",
+      "movements": "Mouvements",
+      "vouchers": "Vouchers"
+    },
+    "columns": {
+      "onHand": "En stock",
+      "available": "Disponible",
+      "avgCost": "Coût moy.",
+      "valuation": "Valeur",
+      "when": "Quand",
+      "delta": "Variation",
+      "reason": "Motif"
+    },
+    "cash": {
+      "title": "Session de caisse",
+      "description": "Une seule caisse est utilisée automatiquement pour ce lieu.",
+      "open": "Ouverte",
+      "closedStatus": "Fermée",
+      "openAction": "Ouvrir la session",
+      "close": "Fermer la session",
+      "opened": "Session de caisse ouverte.",
+      "closed": "Session de caisse fermée.",
+      "openFailed": "Impossible d'ouvrir la session de caisse.",
+      "closeFailed": "Impossible de fermer la session de caisse.",
+      "counted": "Espèces comptées",
+      "countedRequired": "Saisissez le montant d'espèces compté.",
+      "note": "Note",
+      "float": "Fond de caisse",
+      "openedAt": "Ouverte"
+    },
+    "voucher": {
+      "code": "Code",
+      "kind": "Kind",
+      "balance": "Balance",
+      "sell": "Sell voucher",
+      "sold": "Voucher sold.",
+      "failed": "Could not sell the voucher.",
+      "empty": "No vouchers yet",
+      "multi": "Multi-purpose",
+      "single": "Single-purpose"
+    }
+  },
+  "purchasing": {
+    "title": "Achats",
+    "description": "Achats reçus pour ce lieu",
+    "tabs": {
+      "orders": "Achats",
+      "suppliers": "Fournisseurs"
+    },
+    "addSupplier": "Ajouter un fournisseur",
+    "addPo": "Nouveau bon de commande",
+    "supplier": "Fournisseur",
+    "product": "Produit",
+    "quantity": "Quantité",
+    "supplierCreated": "Fournisseur créé.",
+    "poCreated": "Achat enregistré. Le stock est mis à jour.",
+    "saveFailed": "Impossible d'enregistrer.",
+    "sendFailed": "Impossible d'envoyer le bon de commande.",
+    "receiveFailed": "Impossible de réceptionner cette ligne.",
+    "supplierNameRequired": "Saisissez un nom de fournisseur.",
+    "poRequired": "Choisissez un fournisseur, un produit et une quantité.",
+    "receiveQtyRequired": "Saisissez une quantité à réceptionner.",
+    "noSuppliers": "Aucun fournisseur",
+    "noOrders": "Aucun bon de commande pour ce lieu",
+    "transferTitle": "Transfer",
+    "toLocation": "To location",
+    "sendTransfer": "Send transfer",
+    "transferSent": "Transfer sent.",
+    "transferRequired": "Choose a product, destination and quantity.",
+    "countTitle": "Inventaire",
+    "startCount": "Démarrer le comptage",
+    "countStarted": "Comptage démarré.",
+    "scanCode": "Code-barres",
+    "scan": "Scanner",
+    "counted": "Compté.",
+    "reviewCount": "Vérifier le comptage",
+    "backToCount": "Retour au comptage",
+    "applyCount": "Appliquer le comptage",
+    "countApplied": "Comptage appliqué.",
+    "scannedQty": "Compté",
+    "currentStock": "Stock actuel",
+    "delta": "Écart",
+    "unscanned": "Non scanné",
+    "unchanged": "Inchangé",
+    "unscannedStay": "Les produits non scannés restent inchangés, sauf si vous les comptez à zéro.",
+    "countUnscannedAsZero": "Compter les non scannés à zéro",
+    "unknownCode": "Code-barres inconnu",
+    "backbarTitle": "Consommation cabine",
+    "recordBackbar": "Enregistrer la consommation",
+    "backbarSaved": "Consommation enregistrée."
+  },
+  "kasboek": {
+    "title": "Livre de caisse",
+    "description": "Notez chaque mouvement d'espèces de ce lieu. Le solde continue.",
+    "needLocation": "Choisissez un lieu pour voir le livre de caisse.",
+    "loading": "Chargement...",
+    "loadFailed": "Impossible de charger le livre de caisse.",
+    "startTitle": "Démarrer le livre de caisse",
+    "startHint": "Saisissez la date de début et le solde d'ouverture. Ensuite, chaque écriture reste visible.",
+    "startDate": "Date de début",
+    "openingBalance": "Solde d'ouverture",
+    "openingRequired": "Saisissez un solde d'ouverture.",
+    "start": "Démarrer le livre de caisse",
+    "started": "Livre de caisse démarré.",
+    "startFailed": "Impossible de démarrer le livre de caisse.",
+    "addTitle": "Ajouter une transaction au livre de caisse",
+    "balance": "Solde",
+    "lastDate": "Dernière écriture",
+    "date": "Date",
+    "type": "Type",
+    "income": "Recette",
+    "expense": "Dépense",
+    "amountInOut": "Recette/dépense",
+    "newBalance": "Nouveau solde après saisie",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Ajoutez une description",
+    "add": "Ajouter",
+    "amount": "Montant",
+    "amountRequired": "Saisissez un montant.",
+    "balanceBelowZero": "Le solde ne peut pas passer sous zéro.",
+    "dateBeforeLast": "La date ne peut pas précéder la dernière écriture.",
+    "dateInFuture": "La date ne peut pas être dans le futur.",
+    "notStarted": "Démarrez d'abord le livre de caisse.",
+    "lineSaved": "Ligne de caisse ajoutée.",
+    "lineFailed": "Impossible d'ajouter la ligne de caisse.",
+    "overview": "Aperçu",
+    "types": {
+      "opening": "Solde d'ouverture",
+      "customer_cash": "Paiement en espèces client",
+      "supplier_cash": "Paiement en espèces fournisseur",
+      "correction": "Correctif",
+      "cash_takings": "Recettes du jour payées en espèces",
+      "private_withdrawal": "Retrait d'espèces privé",
+      "bank_to_cash": "Transfert de la banque vers le livre de caisse",
+      "cash_to_bank": "Transfert du livre de caisse vers la banque",
+      "private_deposit": "Dépôt d'espèces privé"
+    }
+  },
+  "dagontvangsten": {
+    "title": "Recettes du jour",
+    "description": "Ce qui est entré ce jour-là, par mode de paiement.",
+    "date": "Date",
+    "needLocation": "Choisissez un lieu pour voir les recettes du jour.",
+    "loading": "Chargement...",
+    "loadFailed": "Impossible de charger les recettes du jour.",
+    "total": "Total",
+    "when": "Heure",
+    "receipt": "Ticket",
+    "client": "Client",
+    "method": "Mode de paiement",
+    "amount": "Montant",
+    "empty": "Aucune recette ce jour-là.",
+    "bancontact": "Bancontact",
+    "voucher": "Bon cadeau",
+    "unknownMethod": "Autre"
   }
 }

@@ -254,6 +254,7 @@ export async function invokeAppointmentCreate(
     cancelUrl?: string;
     success_url?: string;
     cancel_url?: string;
+    policyAccepted?: boolean;
   }
 ) {
   return supabase.functions.invoke("appointment-create", { body });

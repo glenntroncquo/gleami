@@ -1,7 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useConnectCharges } from "@/lib/api/billing/use-connect-charges";
+import { useCurrentLocation } from "@/lib/company-util";
+import {
+  paymentDateErrorKey,
+  resolveManualPaymentPaidAt,
+  todayBusinessDate,
+} from "@/lib/day-book/payment-date";
+import { DEFAULT_LOCATION_TIMEZONE } from "@/lib/location";
 import { resolveCardSaleFollowup } from "@/lib/api/pos/card-checkout";
 import {
   createOrderWithPaymentV3,
@@ -17,7 +24,6 @@ import {
   readClientEmail,
 } from "@/lib/api/pos/mutations/payment-create-checkout";
 import type { Appointment, CartItem } from "../types";
-import { getDefaultOrderDateTime } from "../payment-section";
 import {
   buildOrderCreatePayments,
   splitHasCardAmount,
@@ -51,8 +57,12 @@ export function usePaymentProcessing(
   onAppointmentsRemoved?: (appointmentIds: string[]) => void
 ) {
   const t = useTranslations("pos");
+  const tOrder = useTranslations("orderPanel");
   const locale = useLocale();
+  const currentLocation = useCurrentLocation();
+  const timeZone = currentLocation?.timezone || DEFAULT_LOCATION_TIMEZONE;
   const { chargesEnabled } = useConnectCharges(companyId);
+  const [paymentDate, setPaymentDate] = useState("");
   const [processing, setProcessing] = useState(false);
   const [orderResult, setOrderResult] =
     useState<CreateOrderWithPaymentV3Response | null>(null);
@@ -62,6 +72,10 @@ export function usePaymentProcessing(
   const [pendingCardIntentIds, setPendingCardIntentIds] = useState<string[]>(
     []
   );
+
+  useEffect(() => {
+    setPaymentDate(todayBusinessDate(timeZone));
+  }, [timeZone]);
 
   const finishSale = () => {
     if (onAppointmentsRemoved) {
@@ -74,6 +88,7 @@ export function usePaymentProcessing(
     setShowProcessButton(false);
     setShowSimulateButton(false);
     setReaderId("");
+    setPaymentDate(todayBusinessDate(timeZone));
   };
 
   const getItemDiscountAmount = (item: CartItem): number => {
@@ -91,10 +106,7 @@ export function usePaymentProcessing(
     return Math.round(clamped * 100) / 100;
   };
 
-  const completeSale = async (
-    splitPayments: SplitPayment[],
-    orderDateTime?: string
-  ) => {
+  const completeSale = async (splitPayments: SplitPayment[]) => {
     if (!companyId) {
       toast.error("Company ID not found. Please try refreshing the page.");
       return;
@@ -145,7 +157,17 @@ export function usePaymentProcessing(
           ? selectedAppointmentIds[0]
           : undefined;
 
-      const payments = buildOrderCreatePayments(splitPayments);
+      const payments = buildOrderCreatePayments(
+        splitPayments.map((payment) => {
+          if (payment.method !== "voucher" || payment.voucherCode) return payment;
+          const code = window.prompt(t("voucher.code")) || "";
+          return { ...payment, voucherCode: code.trim() };
+        }),
+      );
+      if (payments.some((payment) => payment.payment_type === "voucher" && !payment.voucher_code)) {
+        toast.error(t("voucher.codeRequired"));
+        return;
+      }
 
       if (payments.length === 0) {
         toast.error("Please add at least one payment amount greater than 0.");
@@ -158,10 +180,20 @@ export function usePaymentProcessing(
         return;
       }
 
+      const resolved = await resolveManualPaymentPaidAt({
+        date: paymentDate || todayBusinessDate(timeZone),
+        timeZone,
+        locationId,
+      });
+      if ("error" in resolved) {
+        toast.error(tOrder(`errors.${paymentDateErrorKey(resolved.error)}`));
+        return;
+      }
+
       const result = await createOrderWithPaymentV3({
         company_id: companyId,
         ...(locationId ? { location_id: locationId } : {}),
-        date: orderDateTime || getDefaultOrderDateTime(),
+        date: resolved.paidAt,
         appointment_id: primaryAppointmentId,
         ...(client.clientId ? { client_id: client.clientId } : {}),
         treatments: treatments.length > 0 ? treatments : undefined,
@@ -347,5 +379,8 @@ export function usePaymentProcessing(
     completeSale,
     handleProcessPayment,
     handleSimulatePayment,
+    paymentDate,
+    setPaymentDate,
+    timeZone,
   };
 }

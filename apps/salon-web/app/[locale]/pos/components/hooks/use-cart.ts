@@ -39,7 +39,10 @@ export function useCart() {
             price: grossPrice,
             quantity: 1,
             type: "product",
-            stockQty: product.stock_qty || 0,
+            stockQty:
+              typeof product.available === "number"
+                ? product.available
+                : product.stock_qty || 0,
             vatRate: product.vat_rate || 21,
           },
         ]);

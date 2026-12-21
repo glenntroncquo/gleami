@@ -17,11 +17,11 @@ Deno.serve(async (req) => {
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: account } = await supabase
     .from("company_payment_account")
-    .select("provider_account_id, account_kind, charges_enabled, needs_reonboarding")
+    .select("provider_account_id, charges_enabled")
     .eq("company_id", companyId)
     .eq("provider", "stripe")
     .maybeSingle();
-  if (!account?.provider_account_id || !account.charges_enabled || account.needs_reonboarding || account.account_kind !== "full") {
+  if (!account?.provider_account_id || !account.charges_enabled) {
     return new BadResponse("CHARGES_NOT_ENABLED", 409, "Card payments are not enabled");
   }
 

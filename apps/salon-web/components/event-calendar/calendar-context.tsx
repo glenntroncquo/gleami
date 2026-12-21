@@ -43,10 +43,18 @@ export function useCalendarContext() {
 
 interface CalendarProviderProps {
   children: ReactNode;
+  currentDate?: Date;
+  onCurrentDateChange?: (date: Date) => void;
 }
 
-export function CalendarProvider({ children }: CalendarProviderProps) {
-  const [currentDate, setCurrentDate] = useState<Date>(new Date());
+export function CalendarProvider({
+  children,
+  currentDate: controlledDate,
+  onCurrentDateChange,
+}: CalendarProviderProps) {
+  const [uncontrolledDate, setUncontrolledDate] = useState<Date>(new Date());
+  const currentDate = controlledDate ?? uncontrolledDate;
+  const setCurrentDate = onCurrentDateChange ?? setUncontrolledDate;
 
   // Initialize with all staff visible by default - will be populated when staff data loads
   const [visibleStaff, setVisibleStaff] = useState<string[]>([]);
@@ -111,6 +119,7 @@ export function CalendarProvider({ children }: CalendarProviderProps) {
     }),
     [
       currentDate,
+      setCurrentDate,
       visibleStaff,
       staff,
       staffReady,

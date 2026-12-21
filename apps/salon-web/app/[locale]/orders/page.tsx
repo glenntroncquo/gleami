@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useState,
   useEffect,
   useMemo,
@@ -9,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useUrlDateSelection } from "@/hooks/use-url-date-selection";
 import {
   ColumnDef,
   ColumnFiltersState,
@@ -31,6 +33,7 @@ import {
   CreditCardIcon,
   FileTextIcon,
   ReceiptIcon,
+  GiftIcon,
   Link2Icon,
   Loader2Icon,
   Trash2Icon,
@@ -53,7 +56,6 @@ import {
   endOfMonth,
   addMonths,
   subMonths,
-  isSameMonth,
 } from "date-fns";
 
 import { cn } from "@/lib/utils";
@@ -117,13 +119,40 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { createClient } from "@/lib/supabase/client";
+import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
+import { inventoryClient } from "@/lib/inventory";
 import type { TablesInsert } from "@/lib/types/supabase-types";
-import { useCompanyId, useLocationId } from "@/lib/company-util";
-import { asLocationClient, offeredServiceIdsForLocation } from "@/lib/location";
+import { useCompanyId, useCurrentLocation, useLocationId } from "@/lib/company-util";
+import { DayBookTable } from "@/components/day-book-table";
+import { DayBookBoard } from "@/components/day-book-board";
+import { DayBookSummary, monthDelta } from "@/components/day-book-summary";
+import { NAV_PERMISSION, type PermissionKey } from "@/lib/auth";
+import { useAuth } from "@/providers/auth-provider";
+import { formatWithLocale } from "@/lib/date-utils";
+import {
+  businessDate,
+  dayBookVat,
+  dayGroupAmount,
+  dayGroupMethods,
+  groupDayBook,
+  otherTicketPaymentDates,
+  ticketPayments,
+  type DayBookCorrection,
+  type DayBookOrderGroup,
+  type DayBookRefund,
+} from "@/lib/day-book/group";
+import {
+  paymentDateErrorKey,
+  resolveManualPaymentPaidAt,
+  todayBusinessDate,
+} from "@/lib/day-book/payment-date";
+import { PaymentDateField } from "@/components/payment-date-field";
+import { DEFAULT_LOCATION_TIMEZONE } from "@/lib/location";
+import { asLocationClient, asRangeQuery, offeredServiceIdsForLocation } from "@/lib/location";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { useConnectCharges } from "@/lib/api/billing/use-connect-charges";
-import { fetchOrders, type Order } from "@/lib/api/orders/queries";
+import { fetchDayBookOrders, type Order } from "@/lib/api/orders/queries";
 import {
   buildPayLinkReturnUrls,
   createPaymentCheckout,
@@ -184,18 +213,27 @@ const formatOrderDate = (order: Order): string => {
   return format(parsedDate, "MMM dd, yyyy");
 };
 
-export default function OrdersPage() {
+function OrdersPage() {
   const t = useTranslations();
   const tAppt = useTranslations("appointments");
   const locale = useLocale();
+  const { hasAnyPermission, membershipReady, permissionKeys } = useAuth();
+  const canSee = (perms: readonly PermissionKey[]) =>
+    !membershipReady || permissionKeys.length === 0 || hasAnyPermission(perms);
   const isMobile = useIsMobile();
   const companyId = useCompanyId();
   const locationId = useLocationId();
+  const currentLocation = useCurrentLocation();
+  const timeZone = currentLocation?.timezone || DEFAULT_LOCATION_TIMEZONE;
   const { chargesEnabled } = useConnectCharges(companyId);
-  const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
+  const { selectedDate: currentMonth, setSelectedDate: setCurrentMonth } =
+    useUrlDateSelection();
   const [data, setData] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
+  const [returningOrder, setReturningOrder] = useState(false);
+  const [refundingOrder, setRefundingOrder] = useState(false);
+  const [disputes, setDisputes] = useState<Array<{ id: string; status: string; amount: number | null; reason: string | null }>>([]);
   const [orderItems, setOrderItems] = useState<OrderItemEntry[]>([]);
   const [orderPayments, setOrderPayments] = useState<OrderPaymentEntry[]>([]);
   const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
@@ -204,6 +242,7 @@ export default function OrdersPage() {
   const [isSavingOrderPayment, setIsSavingOrderPayment] = useState(false);
   const [newPaymentMethod, setNewPaymentMethod] = useState<string>("cash");
   const [newPaymentAmount, setNewPaymentAmount] = useState("");
+  const [newPaymentDate, setNewPaymentDate] = useState("");
   const [showAddPaymentForm, setShowAddPaymentForm] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [adjustingQtyItemId, setAdjustingQtyItemId] = useState<string | null>(
@@ -246,7 +285,23 @@ export default function OrdersPage() {
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
-  const paymentTypes = ["cash", "card", "invoice", "bank_transfer"] as const;
+  const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
+  const showDayBookViews = false;
+  const [layout, setLayout] = useState<"board" | "table" | "legacy">("table");
+  const [closedDates, setClosedDates] = useState<string[]>([]);
+  const [refunds, setRefunds] = useState<DayBookRefund[]>([]);
+  const [corrections, setCorrections] = useState<DayBookCorrection[]>([]);
+  const [previousMonthSummary, setPreviousMonthSummary] = useState<{
+    monthTotal: number;
+    paymentCount: number;
+    average: number | null;
+    outstandingAmount: number;
+  } | null>(null);
+  const [closingDate, setClosingDate] = useState<string | null>(null);
+  const [pendingCloseDate, setPendingCloseDate] = useState<string | null>(null);
+  const [pendingCloseDays, setPendingCloseDays] = useState<string[]>([]);
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const paymentTypes = ["cash", "card", "invoice", "bank_transfer", "voucher"] as const;
   const [selectedPaymentTypes, setSelectedPaymentTypes] = useState<string[]>([
     ...paymentTypes,
   ]);
@@ -327,7 +382,7 @@ export default function OrdersPage() {
       const monthEnd = endOfMonth(currentMonth);
 
       const { data: ordersData, error } = await withTimeout(
-        fetchOrders(
+        fetchDayBookOrders(
           companyId,
           format(monthStart, "yyyy-MM-dd"),
           format(monthEnd, "yyyy-MM-dd"),
@@ -347,15 +402,46 @@ export default function OrdersPage() {
         return [];
       }
 
-      const monthScopedOrders = (ordersData || []).filter((order) => {
-        const parsedDate = new Date(getOrderDisplayDate(order));
-        if (Number.isNaN(parsedDate.getTime())) {
-          return false;
-        }
-        return isSameMonth(parsedDate, currentMonth);
-      });
+      const monthScopedOrders = ordersData || [];
 
       setData(monthScopedOrders);
+      if (locationId) {
+        const monthStartIso = `${format(monthStart, "yyyy-MM-dd")}T00:00:00`;
+        const monthEndIso = `${format(monthEnd, "yyyy-MM-dd")}T23:59:59`;
+        const db = inventoryClient();
+        const [{ data: closeRows }, { data: refundRows }, { data: correctionRows }] =
+          await Promise.all([
+            asRangeQuery(
+              db
+                .from("day_book_close")
+                .select("business_date")
+                .eq("location_id", locationId),
+            )
+              .gte("business_date", format(monthStart, "yyyy-MM-dd"))
+              .lte("business_date", format(monthEnd, "yyyy-MM-dd")),
+            asRangeQuery(
+              db
+                .from("refund")
+                .select("id, payment_id, order_id, amount, refunded_at, status, locked_at")
+                .eq("location_id", locationId),
+            )
+              .gte("refunded_at", monthStartIso)
+              .lte("refunded_at", monthEndIso),
+            asRangeQuery(
+              db
+                .from("day_book_correction")
+                .select(
+                  "id, original_payment_id, original_business_date, correction_date, reason, amount_delta, payment_method, invoice_number, vat_split",
+                )
+                .eq("location_id", locationId),
+            )
+              .gte("correction_date", format(monthStart, "yyyy-MM-dd"))
+              .lte("correction_date", format(monthEnd, "yyyy-MM-dd")),
+          ]);
+        setClosedDates(((closeRows || []) as Array<{ business_date: string }>).map((row) => row.business_date));
+        setRefunds((refundRows || []) as DayBookRefund[]);
+        setCorrections((correctionRows || []) as DayBookCorrection[]);
+      }
       return monthScopedOrders;
     } catch (error) {
       if (!isMountedRef.current) {
@@ -390,6 +476,99 @@ export default function OrdersPage() {
       setIsMounted(false);
     };
   }, [loadOrders]);
+
+  useEffect(() => {
+    if (!showDayBookViews) {
+      setLayout("table");
+      return;
+    }
+    const stored = localStorage.getItem("gleami.dayBook.layout");
+    if (stored === "board" || stored === "table" || stored === "legacy") {
+      setLayout(stored);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!companyId) {
+      setPreviousMonthSummary(null);
+      return;
+    }
+    let cancelled = false;
+    const previousMonth = subMonths(currentMonth, 1);
+    const monthStart = startOfMonth(previousMonth);
+    const monthEnd = endOfMonth(previousMonth);
+    const start = format(monthStart, "yyyy-MM-dd");
+    const end = format(monthEnd, "yyyy-MM-dd");
+
+    void (async () => {
+      const { data: ordersData, error } = await fetchDayBookOrders(
+        companyId,
+        start,
+        end,
+        locationId,
+      );
+      if (cancelled || error) {
+        if (!cancelled) setPreviousMonthSummary(null);
+        return;
+      }
+      let refundRows: DayBookRefund[] = [];
+      let correctionRows: DayBookCorrection[] = [];
+      if (locationId) {
+        const db = inventoryClient();
+        const [{ data: refundsData }, { data: correctionsData }] = await Promise.all([
+          asRangeQuery(
+            db
+              .from("refund")
+              .select("id, payment_id, order_id, amount, refunded_at, status, locked_at")
+              .eq("location_id", locationId),
+          )
+            .gte("refunded_at", `${start}T00:00:00`)
+            .lte("refunded_at", `${end}T23:59:59`),
+          asRangeQuery(
+            db
+              .from("day_book_correction")
+              .select(
+                "id, original_payment_id, original_business_date, correction_date, reason, amount_delta, payment_method, invoice_number",
+              )
+              .eq("location_id", locationId),
+          )
+            .gte("correction_date", start)
+            .lte("correction_date", end),
+        ]);
+        refundRows = (refundsData || []) as DayBookRefund[];
+        correctionRows = (correctionsData || []) as DayBookCorrection[];
+      }
+      if (cancelled) return;
+      const orders = ordersData || [];
+      const groups = groupDayBook({
+        month: previousMonth,
+        timeZone,
+        orders,
+        refunds: refundRows,
+        corrections: correctionRows,
+      });
+      const monthTotal = groups.reduce((sum, day) => sum + day.total, 0);
+      const paymentCount = groups.reduce(
+        (sum, day) =>
+          sum + day.orders.reduce((inner, group) => inner + group.payments.length, 0),
+        0,
+      );
+      const outstandingAmount = orders.reduce((sum, order) => {
+        const remaining = getOrderTotalAmount(order) - getTotalPaid(order);
+        return sum + Math.max(remaining, 0);
+      }, 0);
+      setPreviousMonthSummary({
+        monthTotal,
+        paymentCount,
+        average: paymentCount > 0 ? monthTotal / paymentCount : null,
+        outstandingAmount,
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, currentMonth, locationId, timeZone]);
 
   const getTotalPaid = (
     order: Order,
@@ -444,11 +623,11 @@ export default function OrdersPage() {
     async (orderId: string) => {
       setIsLoadingOrderPayments(true);
       try {
-        const supabase = createClient();
+        const supabase = inventoryClient();
         const { data: payments, error } = await supabase
           .from("payment")
           .select(
-            "id, payment_method, amount_gross, status, paid_at, payment_status, created_at",
+            "id, payment_method, amount, amount_gross, status, paid_at, payment_status, locked_at, created_at",
           )
           .eq("order_id", orderId)
           .order("created_at", { ascending: false });
@@ -641,10 +820,16 @@ export default function OrdersPage() {
   const resetPaymentForm = () => {
     setNewPaymentMethod("cash");
     setNewPaymentAmount("");
+    setNewPaymentDate(todayBusinessDate(timeZone));
     setShowAddPaymentForm(false);
   };
 
   const resetItemForm = () => {};
+
+  const formatDayTitle = (date: string) => {
+    const label = formatWithLocale(`${date}T12:00:00`, "EEEE d MMMM", locale);
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
 
   // Get client name
   const getClientName = (order: Order): string => {
@@ -677,6 +862,8 @@ export default function OrdersPage() {
         return <FileTextIcon className="h-4 w-4" />;
       case "bank_transfer":
         return <ReceiptIcon className="h-4 w-4" />;
+      case "voucher":
+        return <GiftIcon className="h-4 w-4" />;
       default:
         return null;
     }
@@ -686,18 +873,12 @@ export default function OrdersPage() {
     return t(`pos.paymentMethods.${paymentMethodMessageKey(method)}`);
   };
 
-  // Get payment methods
-  const getPaymentMethods = (order: Order): ReactNode => {
-    const methods =
-      order.payment
-        ?.map((p) => p.payment_method)
-        .filter((m): m is string => !!m) || [];
+  const renderPaymentMethods = (methods: string[]): ReactNode => {
     if (methods.length === 0) return <span>{t("common.notAvailable")}</span>;
 
-    const uniqueMethods = [...new Set(methods)];
     return (
       <div className="flex items-center gap-2">
-        {uniqueMethods.map((method) => (
+        {methods.map((method) => (
           <Tooltip key={method}>
             <TooltipTrigger asChild>
               <span
@@ -714,26 +895,60 @@ export default function OrdersPage() {
     );
   };
 
-  // Get payment status badge
-  const getPaymentStatusBadge = (order: Order) => {
-    const totalPaid = getTotalPaid(order);
-    const status = order.payment_status || "unpaid";
+  // Get payment methods
+  const getPaymentMethods = (order: Order): ReactNode => {
+    const methods =
+      order.payment
+        ?.map((p) => p.payment_method)
+        .filter((m): m is string => !!m) || [];
+    return renderPaymentMethods([...new Set(methods)]);
+  };
 
+  const renderPaymentStatusBadge = (status: "paid" | "partial" | "unpaid") => {
     if (status === "paid") {
       return (
         <Badge className="bg-green-500">{t("orders.statusLabels.paid")}</Badge>
       );
-    } else if (totalPaid > 0) {
+    }
+    if (status === "partial") {
       return (
         <Badge className="bg-yellow-500">
           {t("orders.statusLabels.partial")}
         </Badge>
       );
-    } else {
-      return (
-        <Badge variant="destructive">{t("orders.statusLabels.unpaid")}</Badge>
-      );
     }
+    return (
+      <Badge variant="destructive">{t("orders.statusLabels.unpaid")}</Badge>
+    );
+  };
+
+  // Get payment status badge
+  const getPaymentStatusBadge = (order: Order) => {
+    const totalPaid = getTotalPaid(order);
+    const status = order.payment_status || "unpaid";
+
+    if (status === "paid") return renderPaymentStatusBadge("paid");
+    if (totalPaid > 0) return renderPaymentStatusBadge("partial");
+    return renderPaymentStatusBadge("unpaid");
+  };
+
+  const getDayAmountPaid = (group: DayBookOrderGroup) => dayGroupAmount(group);
+
+  const getDayPaymentMethods = (group: DayBookOrderGroup) =>
+    renderPaymentMethods(dayGroupMethods(group));
+
+  const getDayPaymentStatusBadge = (group: DayBookOrderGroup) =>
+    getPaymentStatusBadge(group.order);
+
+  const getSplitPaymentLines = (group: DayBookOrderGroup, dayDate: string) => {
+    if (otherTicketPaymentDates(group.order, dayDate, timeZone).length === 0) return [];
+    return ticketPayments(group.order, timeZone)
+      .filter((payment) => payment.date !== dayDate)
+      .map((payment) => ({
+        key: payment.id,
+        current: false,
+        label: `€${payment.amount.toFixed(2)} · ${formatWithLocale(`${payment.date}T12:00:00`, "d MMMM", locale)}`,
+      }));
   };
 
   const createColumns = (): ColumnDef<Order>[] => [
@@ -869,10 +1084,17 @@ export default function OrdersPage() {
   const columns = useMemo(() => createColumns(), [t]);
 
   // Filter data by payment type
+  const searchTerm = String(columnFilters.find((filter) => filter.id === "client")?.value ?? "")
+    .trim()
+    .toLowerCase();
+
   const filteredData = useMemo(() => {
     if (selectedPaymentTypes.length === 0) return [];
-    if (selectedPaymentTypes.length === paymentTypes.length) return data;
-    return data.filter((order) => {
+    const searched = searchTerm
+      ? data.filter((order) => multiColumnFilterFn({ original: order } as Row<Order>, "client", searchTerm, () => undefined))
+      : data;
+    if (selectedPaymentTypes.length === paymentTypes.length) return searched;
+    return searched.filter((order) => {
       const methods =
         order.payment
           ?.map((p) => p.payment_method)
@@ -880,7 +1102,63 @@ export default function OrdersPage() {
       return methods.some((method) => selectedPaymentTypes.includes(method));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, selectedPaymentTypes]);
+  }, [data, selectedPaymentTypes, searchTerm]);
+
+  const dayGroups = useMemo(
+    () =>
+      groupDayBook({
+        month: currentMonth,
+        timeZone,
+        orders: filteredData,
+        refunds,
+        corrections,
+        paymentMethods:
+          selectedPaymentTypes.length === paymentTypes.length
+            ? undefined
+            : selectedPaymentTypes,
+      }),
+    [currentMonth, timeZone, filteredData, refunds, corrections, selectedPaymentTypes],
+  );
+  const closedDateSet = useMemo(() => new Set(closedDates), [closedDates]);
+  const boardSummary = useMemo(() => {
+    const monthTotal = dayGroups.reduce((sum, day) => sum + day.total, 0);
+    const paymentCount = dayGroups.reduce(
+      (sum, day) =>
+        sum + day.orders.reduce((inner, group) => inner + group.payments.length, 0),
+      0,
+    );
+    const ticketCount = dayGroups.reduce((sum, day) => sum + day.orders.length, 0);
+    const outstandingOrders = filteredData.filter(
+      (order) => getOrderTotalAmount(order) - getTotalPaid(order) > 0.009,
+    );
+    const outstandingAmount = outstandingOrders.reduce(
+      (sum, order) =>
+        sum + Math.max(getOrderTotalAmount(order) - getTotalPaid(order), 0),
+      0,
+    );
+    const today = businessDate(new Date().toISOString(), timeZone) || "";
+    const viewingPastMonth = Boolean(today) && format(currentMonth, "yyyy-MM") < today.slice(0, 7);
+    const dailyTotals = dayGroups
+      .filter((day) => viewingPastMonth || !today || day.date <= today)
+      .map((day) => day.total);
+    const seriesSource = dailyTotals.length > 0 ? dailyTotals : dayGroups.map((day) => day.total);
+    let runningTotal = 0;
+    const series = seriesSource.map((amount) => {
+      runningTotal += amount;
+      return runningTotal;
+    });
+    const monthTax = dayBookVat(dayGroups);
+    return {
+      monthTotal,
+      monthTax,
+      paymentCount,
+      ticketCount,
+      average: paymentCount > 0 ? monthTotal / paymentCount : null,
+      outstandingAmount,
+      outstandingCount: outstandingOrders.length,
+      series,
+    };
+  }, [currentMonth, dayGroups, filteredData, timeZone]);
 
   // Only initialize table after mount to prevent state updates during render
   const table = useReactTable({
@@ -912,34 +1190,25 @@ export default function OrdersPage() {
   let totalTaxAmount = 0;
   if (isMounted && isMountedRef.current) {
     try {
-      const rowModel = table.getRowModel();
-      const displayed = rowModel.rows;
-      const rowsById = rowModel.rowsById;
-      const selection = table.getState().rowSelection ?? {};
-      const selectedIds = Object.keys(selection).filter((id) => selection[id]);
-      const resolvedSelected: Row<Order>[] =
-        selectedIds.length > 0
-          ? selectedIds.map((id) => rowsById[id]).filter(Boolean)
-          : [];
-
-      if (resolvedSelected.length > 0) {
-        selectedRows = resolvedSelected;
-        totalAmount = resolvedSelected.reduce(
-          (sum, row) => sum + getOrderTotalAmount(row.original),
+      const selectedOrders = filteredData.filter((order) => rowSelection[order.id]);
+      if (selectedOrders.length > 0) {
+        selectedRows = selectedOrders.map((order) => ({ original: order }) as Row<Order>);
+        totalAmount = selectedOrders.reduce(
+          (sum, order) => sum + getOrderTotalAmount(order),
           0,
         );
-        totalTaxAmount = resolvedSelected.reduce(
-          (sum, row) => sum + getOrderTaxAmount(row.original),
+        totalTaxAmount = selectedOrders.reduce(
+          (sum, order) => sum + getOrderTaxAmount(order),
           0,
         );
       } else {
         selectedRows = [];
-        totalAmount = displayed.reduce(
-          (sum, row) => sum + getOrderTotalAmount(row.original),
+        totalAmount = filteredData.reduce(
+          (sum, order) => sum + getOrderTotalAmount(order),
           0,
         );
-        totalTaxAmount = displayed.reduce(
-          (sum, row) => sum + getOrderTaxAmount(row.original),
+        totalTaxAmount = filteredData.reduce(
+          (sum, order) => sum + getOrderTaxAmount(order),
           0,
         );
       }
@@ -958,73 +1227,144 @@ export default function OrdersPage() {
     toast.info(`Exporting ${rowsToExport.length} orders to Excel...`);
   };
 
-  const handleExportToDagontvangsten = async () => {
-    const rowsToExport =
-      selectedRows.length > 0 ? selectedRows : table.getFilteredRowModel().rows;
-    const currentMonthLabel = format(currentMonth, "MMMM yyyy");
-
-    if (!companyId) {
-      toast.error(t("orderPanel.errors.missingOrderOrCompany"));
-      return;
-    }
-
-    const paymentIds = rowsToExport
-      .flatMap((row) => row.original.payment || [])
-      .filter((payment) => {
-        return payment.payment_status === "paid";
-      })
-      .map((payment) => payment.id);
-
-    if (paymentIds.length === 0) {
-      toast.info(
-        `${t("orders.export.noEligibleCashPayments")} (${currentMonthLabel})`,
-      );
-      return;
-    }
-
+  const handleCreateReturn = async () => {
+    if (!detailOrder) return;
+    setReturningOrder(true);
     try {
       const supabase = createClient();
-      const { data: result, error } = await supabase.functions.invoke(
-        "scrada-sync-dagontvangsten",
-        {
-          body: {
-            company_id: companyId,
-            payment_ids: paymentIds,
-          },
-        },
-      );
-
+      const { error } = await callUntypedRpc(supabase, "create_return_order", {
+        p_order_id: detailOrder.id,
+        p_restock: true,
+      });
       if (error) {
-        toast.error(error.message || t("orders.export.scradaSyncFailed"));
+        toast.error(error.message || t("orders.return.failed"));
         return;
       }
-
-      const response = result as {
-        success?: boolean;
-        error?: string;
-        message?: string;
-        data?: { synced?: number };
-      } | null;
-
-      if (!response?.success) {
-        toast.error(
-          response?.message ||
-            response?.error ||
-            t("orders.export.scradaSyncFailed"),
-        );
-        return;
-      }
-
-      toast.success(
-        `${t("orders.export.scradaSyncSuccess", {
-          count: response.data?.synced || paymentIds.length,
-        })} (${currentMonthLabel})`,
-      );
+      toast.success(t("orders.return.success"));
       await loadOrders();
-    } catch (error) {
-      console.error("Error syncing Scrada cashbook lines:", error);
-      toast.error(t("orders.export.scradaSyncFailed"));
+    } finally {
+      setReturningOrder(false);
     }
+  };
+
+  const handleRefund = async () => {
+    if (!detailOrder || !companyId) return;
+    const payment = orderPayments.find((row) => row.status === "succeeded" || row.payment_status === "paid");
+    if (!payment) {
+      toast.error(t("orders.refund.missing"));
+      return;
+    }
+    setRefundingOrder(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.functions.invoke("payment-refund", {
+        body: {
+          company_id: companyId,
+          payment_id: payment.id,
+          amount: payment.amount_gross,
+          restock: true,
+        },
+      });
+      if (error) {
+        toast.error(error.message || t("orders.refund.failed"));
+        return;
+      }
+      toast.success(t("orders.refund.success"));
+      await loadOrders();
+    } finally {
+      setRefundingOrder(false);
+    }
+  };
+
+  const handleConvertToInvoice = async () => {
+    if (!detailOrder) return;
+    if (!invoiceNumber.trim()) {
+      toast.error(t("orders.dayBook.invoiceRequired"));
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await callUntypedRpc(supabase, "convert_order_to_invoice", {
+      p_order_id: detailOrder.id,
+      p_invoice_number: invoiceNumber.trim(),
+    });
+    if (error) {
+      toast.error(error.message || t("orders.dayBook.invoiceFailed"));
+      return;
+    }
+    toast.success(t("orders.dayBook.invoiced"));
+    setInvoiceNumber("");
+    await loadOrders();
+  };
+
+  const handleCloseDay = async (date: string) => {
+    if (!locationId) return;
+    setClosingDate(date);
+    try {
+      const supabase = createClient();
+      const { error } = await callUntypedRpc(supabase, "close_day_book", {
+        p_location_id: locationId,
+        p_business_date: date,
+      });
+      if (error) {
+        toast.error(error.message || t("orders.dayBook.closeFailed"));
+        return;
+      }
+      toast.success(t("orders.dayBook.closed"));
+      await loadOrders();
+    } finally {
+      setClosingDate(null);
+    }
+  };
+
+  const requestCloseDay = async (date: string) => {
+    if (!locationId) return;
+    const supabase = createClient();
+    const { data, error } = await callUntypedRpc(supabase, "day_book_close_preview", {
+      p_location_id: locationId,
+      p_business_date: date,
+    });
+    if (error) {
+      toast.error(error.message || t("orders.dayBook.closeFailed"));
+      return;
+    }
+    const days = Array.isArray(data)
+      ? data
+          .map((row) =>
+            typeof row === "string"
+              ? row
+              : row && typeof row === "object" && "business_date" in row
+                ? String((row as { business_date: string }).business_date)
+                : "",
+          )
+          .filter(Boolean)
+      : [];
+    setPendingCloseDays(days.length > 0 ? days : [date]);
+    setPendingCloseDate(date);
+  };
+
+  const handleCorrectPayment = async (paymentId: string) => {
+    if (!locationId) return;
+    const reason = window.prompt(t("orders.dayBook.correctionReason"));
+    if (!reason) return;
+    const amountRaw = window.prompt(t("orders.dayBook.correctionAmount"));
+    const amount = Number((amountRaw || "").replace(",", "."));
+    if (!Number.isFinite(amount) || amount === 0) {
+      toast.error(t("orders.dayBook.correctionAmount"));
+      return;
+    }
+    const supabase = createClient();
+    const { error } = await callUntypedRpc(supabase, "add_day_book_correction", {
+      p_location_id: locationId,
+      p_original_payment_id: paymentId,
+      p_reason: reason,
+      p_amount_delta: amount,
+    });
+    if (error) {
+      toast.error(error.message || t("orders.dayBook.correctionFailed"));
+      return;
+    }
+    toast.success(t("orders.dayBook.corrected"));
+    await loadOrders();
   };
 
   const openOrderDetail = useCallback(
@@ -1069,7 +1409,7 @@ export default function OrdersPage() {
         const supabase = createClient();
         const { data: updatedPayment, error } = await supabase
           .from("payment")
-          .update({ amount_gross: amount })
+          .update({ amount, amount_gross: amount })
           .eq("id", payment.id)
           .eq("order_id", detailOrder.id)
           .eq("company_id", companyId)
@@ -1124,15 +1464,27 @@ export default function OrdersPage() {
 
     setIsSavingOrderPayment(true);
     try {
+      const resolved = await resolveManualPaymentPaidAt({
+        date: newPaymentDate || todayBusinessDate(timeZone),
+        timeZone,
+        locationId,
+      });
+      if ("error" in resolved) {
+        toast.error(t(`orderPanel.errors.${paymentDateErrorKey(resolved.error)}`));
+        return;
+      }
+
       const supabase = createClient();
-      // location_id falls back to the salon's primary location (sync_company_id_from_location).
       const { error } = await supabase.from("payment").insert({
         order_id: detailOrder.id,
         company_id: companyId,
+        location_id: locationId,
         payment_method: newPaymentMethod,
+        amount,
         amount_gross: amount,
-        status: "completed",
-        payment_status: "completed",
+        status: "succeeded",
+        payment_status: "paid",
+        paid_at: resolved.paidAt,
         created_at: new Date().toISOString(),
       } as TablesInsert<"payment">);
 
@@ -1154,12 +1506,15 @@ export default function OrdersPage() {
   }, [
     companyId,
     detailOrder,
+    locationId,
     newPaymentAmount,
+    newPaymentDate,
     newPaymentMethod,
     parseMoneyInput,
     reconcileOrderTotals,
     refreshDetailOrder,
     t,
+    timeZone,
   ]);
 
   const handleDeletePayment = useCallback(
@@ -1654,20 +2009,102 @@ export default function OrdersPage() {
   return (
     <ProtectedRoute>
       <AppSidebar />
-      <SidebarInset>
-        <div className="flex flex-1 flex-col gap-6 p-6">
-          <div className="flex justify-between items-center">
+      <SidebarInset className="h-svh overflow-hidden lg:h-[calc(100svh-1rem)]">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4 md:gap-6 md:p-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div>
-              <h1 className="text-3xl font-bold">{t("orders.title")}</h1>
-              <p className="text-muted-foreground">
-                {format(currentMonth, "MMMM yyyy")}
+              <h1 className="text-2xl font-bold md:text-3xl">{t("orders.title")}</h1>
+              <p className="mt-1 text-sm capitalize text-muted-foreground">
+                {formatWithLocale(currentMonth, "MMMM yyyy", locale)}
               </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {showDayBookViews ? (
+                <Tabs
+                  value={layout}
+                  onValueChange={(value) => {
+                    const next = value as "board" | "table" | "legacy";
+                    setLayout(next);
+                    localStorage.setItem("gleami.dayBook.layout", next);
+                  }}
+                >
+                  <TabsList>
+                    <TabsTrigger value="board">{t("orders.dayBook.views.board")}</TabsTrigger>
+                    <TabsTrigger value="table">{t("orders.dayBook.views.table")}</TabsTrigger>
+                    <TabsTrigger value="legacy">{t("orders.dayBook.views.legacy")}</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              ) : null}
             </div>
           </div>
 
-          <div className="rounded-md border">
-            <div className="flex items-center justify-between p-4">
-              <div className="flex flex-1 items-center space-x-2 gap-2">
+          {layout === "board" || layout === "table" ? (
+            <DayBookSummary
+              items={[
+                {
+                  icon: "total",
+                  label: t("orders.dayBook.monthTotal"),
+                  value: `€${boardSummary.monthTotal.toFixed(2)}`,
+                  series: boardSummary.series,
+                  seriesLabel: t("orders.dayBook.dailySeries"),
+                  delta: monthDelta(
+                    boardSummary.monthTotal,
+                    previousMonthSummary?.monthTotal ?? null,
+                    t("orders.dayBook.previousValue", {
+                      value: `€${(previousMonthSummary?.monthTotal ?? 0).toFixed(2)}`,
+                    }),
+                    true,
+                  ),
+                },
+                {
+                  icon: "outstanding",
+                  label: t("orders.dayBook.outstanding"),
+                  value: `€${boardSummary.outstandingAmount.toFixed(2)}`,
+                  delta: monthDelta(
+                    boardSummary.outstandingAmount,
+                    previousMonthSummary?.outstandingAmount ?? null,
+                    t("orders.dayBook.previousValue", {
+                      value: `€${(previousMonthSummary?.outstandingAmount ?? 0).toFixed(2)}`,
+                    }),
+                    false,
+                  ),
+                },
+                {
+                  icon: "average",
+                  label: t("orders.dayBook.averagePayment"),
+                  value:
+                    boardSummary.average == null
+                      ? t("orders.dayBook.noAverage")
+                      : `€${boardSummary.average.toFixed(2)}`,
+                  series: boardSummary.series,
+                  seriesLabel: t("orders.dayBook.dailySeries"),
+                  delta:
+                    boardSummary.average == null || previousMonthSummary == null
+                      ? null
+                      : previousMonthSummary.average == null
+                        ? {
+                            percent: null,
+                            previousLabel: t("orders.dayBook.previousValue", {
+                              value: t("orders.dayBook.noAverage"),
+                            }),
+                            intent: "neutral" as const,
+                          }
+                        : monthDelta(
+                            boardSummary.average,
+                            previousMonthSummary.average,
+                            t("orders.dayBook.previousValue", {
+                              value: `€${previousMonthSummary.average.toFixed(2)}`,
+                            }),
+                            true,
+                          ),
+                },
+              ]}
+            />
+          ) : null}
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border">
+            <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <div className="relative">
                   <SearchIcon className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -1682,7 +2119,7 @@ export default function OrdersPage() {
                         ?.setFilterValue(event.target.value)
                     }
                     className={cn(
-                      "peer min-w-60 ps-9",
+                      "peer w-full min-w-0 ps-9 sm:min-w-60 sm:w-auto",
                       Boolean(table.getColumn("client")?.getFilterValue()) &&
                         "pe-9",
                     )}
@@ -1791,118 +2228,104 @@ export default function OrdersPage() {
                     >
                       {t("pos.paymentMethods.bankTransfer")}
                     </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={selectedPaymentTypes.includes("voucher")}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedPaymentTypes([
+                            ...selectedPaymentTypes,
+                            "voucher",
+                          ]);
+                        } else {
+                          setSelectedPaymentTypes(
+                            selectedPaymentTypes.filter((t) => t !== "voucher"),
+                          );
+                        }
+                      }}
+                      onSelect={(e) => e.preventDefault()}
+                    >
+                      {t("pos.paymentMethods.voucher")}
+                    </DropdownMenuCheckboxItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-0">
-                  <Button
-                    variant="default"
-                    onClick={() => void handleExportToDagontvangsten()}
-                    className="rounded-r-none"
-                  >
-                    <DownloadIcon className="h-4 w-4 mr-2" />
-                    {t("orders.export.exportToDagontvangsten")}
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="default"
-                        size="icon"
-                        className="rounded-l-none border-l border-l-primary-foreground/20"
-                      >
-                        <ChevronDownIcon className="h-4 w-4" />
-                        <span className="sr-only">
-                          {t("orders.export.moreExportOptions")}
-                        </span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={handleExportToExcel}>
-                        {t("orders.export.exportToExcel")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                <Button
+                  variant="default"
+                  onClick={handleExportToExcel}
+                >
+                  <DownloadIcon className="h-4 w-4 mr-2" />
+                  {t("orders.export.exportToExcel")}
+                </Button>
               </div>
             </div>
-            <div
-              className="border-t overflow-hidden flex flex-col"
-              style={{ height: "calc(100vh - 300px)", minHeight: "400px" }}
-            >
-              <div className="overflow-y-auto overflow-x-hidden flex-1">
-                {isMobile ? (
-                  <div className="p-3 space-y-3">
-                    {loading ? (
-                      Array.from({ length: 5 }).map((_, index) => (
-                        <div
-                          key={`mobile-skeleton-${index}`}
-                          className="rounded-md border p-3 space-y-2"
-                        >
-                          <Skeleton className="h-4 w-2/3" />
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-1/2" />
-                        </div>
-                      ))
-                    ) : table.getRowModel().rows?.length ? (
-                      table.getRowModel().rows.map((row) => {
-                        const order = row.original;
-                        return (
-                          <div
-                            key={row.id}
-                            className="rounded-md border p-3 space-y-2 cursor-pointer"
-                            onClick={() => {
-                              void openOrderDetail(order);
-                            }}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="text-sm font-medium">
-                                {getClientName(order)}
-                              </div>
-                              <div
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                }}
-                              >
-                                <Checkbox
-                                  checked={row.getIsSelected()}
-                                  onCheckedChange={(value) =>
-                                    row.toggleSelected(!!value)
-                                  }
-                                  aria-label={t("orders.export.selected")}
-                                />
-                              </div>
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {formatOrderDate(order)}
-                            </div>
-                            <div className="flex items-center justify-between">
-                              {getPaymentStatusBadge(order)}
-                              <div className="text-sm font-medium">
-                                €{(order.total_amount || 0).toFixed(2)}
-                              </div>
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {t("orders.amountPaid")}: €
-                              {getTotalPaid(order).toFixed(2)}
-                            </div>
-                            <div>{getPaymentMethods(order)}</div>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="h-24 flex items-center justify-center text-sm">
-                        {t("orders.noOrdersFound")}
-                      </div>
-                    )}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t">
+              <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
+                {loading ? (
+                  <div className="p-6 text-sm text-muted-foreground">
+                    {t("common.loading")}
                   </div>
-                ) : (
-                  <Table className="table-fixed">
-                    <TableHeader className="sticky top-0 bg-background z-10">
-                      {table.getHeaderGroups().map((headerGroup) => (
-                        <TableRow key={headerGroup.id}>
-                          {headerGroup.headers.map((header) => {
-                            return (
+                ) : layout === "legacy" ? (
+                  isMobile ? (
+                    <div className="space-y-3 p-3">
+                      {table.getRowModel().rows?.length ? (
+                        table.getRowModel().rows.map((row) => {
+                          const order = row.original;
+                          return (
+                            <div
+                              key={row.id}
+                              className="cursor-pointer space-y-2 rounded-md border p-3"
+                              onClick={() => {
+                                void openOrderDetail(order);
+                              }}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="text-sm font-medium">
+                                  {getClientName(order)}
+                                </div>
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                  }}
+                                >
+                                  <Checkbox
+                                    checked={row.getIsSelected()}
+                                    onCheckedChange={(value) =>
+                                      row.toggleSelected(!!value)
+                                    }
+                                    aria-label={t("orders.export.selected")}
+                                  />
+                                </div>
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {formatOrderDate(order)}
+                              </div>
+                              <div className="flex items-center justify-between">
+                                {getPaymentStatusBadge(order)}
+                                <div className="text-sm font-medium">
+                                  €{getOrderTotalAmount(order).toFixed(2)}
+                                </div>
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {t("orders.amountPaid")}: €
+                                {getTotalPaid(order).toFixed(2)}
+                              </div>
+                              <div>{getPaymentMethods(order)}</div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="flex h-24 items-center justify-center text-sm">
+                          {t("orders.noOrdersFound")}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Table className="table-fixed">
+                      <TableHeader className="sticky top-0 z-10 bg-background">
+                        {table.getHeaderGroups().map((headerGroup) => (
+                          <TableRow key={headerGroup.id}>
+                            {headerGroup.headers.map((header) => (
                               <TableHead
                                 key={header.id}
                                 className={cn(
@@ -1917,87 +2340,198 @@ export default function OrdersPage() {
                                       header.getContext(),
                                     )}
                               </TableHead>
-                            );
-                          })}
-                        </TableRow>
-                      ))}
-                    </TableHeader>
-                    <TableBody>
-                      {loading ? (
-                        // Show skeleton loaders while loading
-                        Array.from({ length: 5 }).map((_, index) => (
-                          <TableRow key={`skeleton-${index}`}>
-                            {columns.map((_, colIndex) => (
-                              <TableCell
-                                key={`skeleton-${index}-${colIndex}`}
-                                className={cn(colIndex === 0 && "w-11 px-2")}
-                              >
-                                <Skeleton className="h-4 w-full" />
-                              </TableCell>
                             ))}
                           </TableRow>
-                        ))
-                      ) : table.getRowModel().rows?.length ? (
-                        table.getRowModel().rows.map((row) => (
-                          <TableRow
-                            key={row.id}
-                            data-state={row.getIsSelected() && "selected"}
-                            onClick={(e) => {
-                              // Keep checkbox selection separate from row click.
-                              const target = e.target as HTMLElement;
-                              if (
-                                target.closest('input[type="checkbox"]') ||
-                                target.closest('[role="checkbox"]') ||
-                                target.closest("button") ||
-                                target.closest('[role="menuitem"]')
-                              ) {
-                                return;
-                              }
-                              void openOrderDetail(row.original);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            {row.getVisibleCells().map((cell) => (
-                              <TableCell
-                                key={cell.id}
-                                className={cn(
-                                  cell.column.id === "select" &&
-                                    "w-11 px-2 text-center",
-                                )}
-                              >
-                                {flexRender(
-                                  cell.column.columnDef.cell,
-                                  cell.getContext(),
-                                )}
-                              </TableCell>
-                            ))}
+                        ))}
+                      </TableHeader>
+                      <TableBody>
+                        {table.getRowModel().rows?.length ? (
+                          table.getRowModel().rows.map((row) => (
+                            <TableRow
+                              key={row.id}
+                              data-state={row.getIsSelected() && "selected"}
+                              onClick={(e) => {
+                                const target = e.target as HTMLElement;
+                                if (
+                                  target.closest('input[type="checkbox"]') ||
+                                  target.closest('[role="checkbox"]') ||
+                                  target.closest("button") ||
+                                  target.closest('[role="menuitem"]')
+                                ) {
+                                  return;
+                                }
+                                void openOrderDetail(row.original);
+                              }}
+                              className="cursor-pointer"
+                            >
+                              {row.getVisibleCells().map((cell) => (
+                                <TableCell
+                                  key={cell.id}
+                                  className={cn(
+                                    cell.column.id === "select" &&
+                                      "w-11 px-2 text-center",
+                                  )}
+                                >
+                                  {flexRender(
+                                    cell.column.columnDef.cell,
+                                    cell.getContext(),
+                                  )}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell
+                              colSpan={columns.length}
+                              className="h-24 text-center"
+                            >
+                              {t("orders.noOrdersFound")}
+                            </TableCell>
                           </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell
-                            colSpan={columns.length}
-                            className="h-24 text-center"
-                          >
-                            {t("orders.noOrdersFound")}
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
+                        )}
+                      </TableBody>
+                    </Table>
+                  )
+                ) : layout === "board" ? (
+                  <DayBookBoard
+                    days={dayGroups}
+                    closedDates={closedDateSet}
+                    today={businessDate(new Date().toISOString(), timeZone) || ""}
+                    closingDate={closingDate}
+                    onOpenOrder={(order) => {
+                      void openOrderDetail(order);
+                    }}
+                    onCloseDay={(date) => {
+                      void requestCloseDay(date);
+                    }}
+                    labels={{
+                      empty: t("orders.dayBook.empty"),
+                      closeDay: t("orders.dayBook.closeDay"),
+                      closed: t("orders.dayBook.closedState"),
+                      open: t("orders.dayBook.openState"),
+                      unpaid: t("orders.dayBook.unpaid"),
+                      lock: t("orders.dayBook.lock"),
+                      locked: t("orders.dayBook.lockedState"),
+                      refund: t("orders.dayBook.refund"),
+                      correction: t("orders.dayBook.correction"),
+                      date: t("orders.date"),
+                      client: t("orders.client"),
+                      status: t("orders.status"),
+                      price: t("orders.price"),
+                      amountPaid: t("orders.amountPaid"),
+                      method: t("orders.paymentType"),
+                      items: t("orders.items"),
+                      noItems: t("orders.noItems"),
+                      time: t("orders.dayBook.time"),
+                      paid: t("orders.dayBook.paid"),
+                    }}
+                    clientName={getClientName}
+                    formatDayTitle={formatDayTitle}
+                    formatTime={(iso) => {
+                      if (!iso) return "—";
+                      return new Intl.DateTimeFormat(locale, {
+                        timeZone,
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false,
+                      }).format(new Date(iso));
+                    }}
+                    statusBadge={getDayPaymentStatusBadge}
+                    paymentMethods={getDayPaymentMethods}
+                    amountPaid={getDayAmountPaid}
+                    paymentLines={getSplitPaymentLines}
+                    itemName={resolveItemName}
+                  />
+                ) : (
+                  <DayBookTable
+                    days={dayGroups}
+                    closedDates={closedDateSet}
+                    collapsedDays={collapsedDays}
+                    selectedOrderIds={rowSelection}
+                    onToggleDay={(date) =>
+                      setCollapsedDays((prev) => {
+                        const day = dayGroups.find((group) => group.date === date);
+                        const empty = !day || (day.orders.length === 0 && day.corrections.length === 0);
+                        const currentlyCollapsed = prev[date] ?? empty;
+                        return { ...prev, [date]: !currentlyCollapsed };
+                      })
+                    }
+                    onToggleOrderSelection={(orderId, checked) =>
+                      setRowSelection((prev) => {
+                        const next = { ...prev };
+                        if (checked) next[orderId] = true;
+                        else delete next[orderId];
+                        return next;
+                      })
+                    }
+                    onToggleDayOrders={(orderIds, checked) =>
+                      setRowSelection((prev) => {
+                        const next = { ...prev };
+                        for (const id of orderIds) {
+                          if (checked) next[id] = true;
+                          else delete next[id];
+                        }
+                        return next;
+                      })
+                    }
+                    onOpenOrder={(order) => {
+                      void openOrderDetail(order);
+                    }}
+                    onCloseDay={(date) => {
+                      void requestCloseDay(date);
+                    }}
+                    closingDate={closingDate}
+                    today={businessDate(new Date().toISOString(), timeZone) || ""}
+                    labels={{
+                      empty: t("orders.dayBook.empty"),
+                      closeDay: t("orders.dayBook.closeDay"),
+                      closed: t("orders.dayBook.closedState"),
+                      open: t("orders.dayBook.openState"),
+                      unpaid: t("orders.dayBook.unpaid"),
+                      lock: t("orders.dayBook.lock"),
+                      locked: t("orders.dayBook.lockedState"),
+                      refund: t("orders.dayBook.refund"),
+                      correction: t("orders.dayBook.correction"),
+                      date: t("orders.date"),
+                      client: t("orders.client"),
+                      status: t("orders.status"),
+                      price: t("orders.price"),
+                      amountPaid: t("orders.amountPaid"),
+                      method: t("orders.paymentType"),
+                      items: t("orders.items"),
+                      noItems: t("orders.noItems"),
+                    }}
+                    clientName={getClientName}
+                    methodLabel={(method) =>
+                      method ? getPaymentMethodLabel(method) : t("common.notAvailable")
+                    }
+                    formatDayTitle={formatDayTitle}
+                    statusBadge={getDayPaymentStatusBadge}
+                    paymentMethods={getDayPaymentMethods}
+                    orderTotal={getOrderTotalAmount}
+                    amountPaid={getDayAmountPaid}
+                    paymentLines={getSplitPaymentLines}
+                    itemName={resolveItemName}
+                  />
                 )}
               </div>
             </div>
-            <div className="flex items-center justify-between border-t p-4">
+            <div className="flex shrink-0 items-center justify-between border-t p-4">
               <div className="flex items-center gap-4">
                 <div className="text-sm font-medium">
                   {t("orders.export.total")}:{" "}
-                  <span className="font-bold">€{totalAmount.toFixed(2)}</span>
+                  <span className="font-bold">
+                    €{(layout === "legacy" ? totalAmount : boardSummary.monthTotal).toFixed(2)}
+                  </span>
                   <span className="mx-2 text-muted-foreground">|</span>
                   <span className="text-xs text-muted-foreground">
                     {t("orders.export.totalExclVat")}:{" "}
                     <span className="font-medium tabular-nums">
-                      €{Math.max(totalAmount - totalTaxAmount, 0).toFixed(2)}
+                      €{(layout === "legacy"
+                        ? Math.max(totalAmount - totalTaxAmount, 0)
+                        : boardSummary.monthTotal - boardSummary.monthTax
+                      ).toFixed(2)}
                     </span>
                   </span>
                 </div>
@@ -2121,6 +2655,17 @@ export default function OrdersPage() {
                             </h3>
                             <div className="flex flex-wrap items-center justify-end gap-2">
                               {getPaymentStatusBadge(detailOrder)}
+                              {detailOrder.receipt_number ? (
+                                <Badge variant="outline">
+                                  {t("orders.receiptNumber")}{" "}
+                                  {detailOrder.receipt_number}
+                                </Badge>
+                              ) : null}
+                              {detailOrder.receipt_status ? (
+                                <Badge variant="secondary">
+                                  {detailOrder.receipt_status}
+                                </Badge>
+                              ) : null}
                               {isEditMode ? (
                                 <Button
                                   type="button"
@@ -2600,6 +3145,7 @@ export default function OrdersPage() {
                           size="sm"
                           className="h-8 px-2 text-sm text-muted-foreground hover:text-foreground"
                           onClick={() => {
+                            setNewPaymentDate(todayBusinessDate(timeZone));
                             setShowAddPaymentForm(true);
                           }}
                         >
@@ -2634,16 +3180,16 @@ export default function OrdersPage() {
                                     : t("common.notAvailable")}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                  {payment.created_at
+                                  {payment.paid_at || payment.created_at
                                     ? new Date(
-                                        payment.created_at,
+                                        payment.paid_at || payment.created_at || "",
                                       ).toLocaleString()
                                     : ""}
                                 </div>
                               </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              {isEditMode ? (
+                              {isEditMode && !payment.locked_at ? (
                                 <div className="flex items-center gap-1.5">
                                   <Input
                                     key={`pay-${payment.id}-${payment.amount_gross}`}
@@ -2680,7 +3226,16 @@ export default function OrdersPage() {
                                   €{(payment.amount_gross || 0).toFixed(2)}
                                 </span>
                               )}
-                              {isEditMode ? (
+                              {payment.locked_at ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => void handleCorrectPayment(payment.id)}
+                                >
+                                  {t("orders.dayBook.correction")}
+                                </Button>
+                              ) : isEditMode ? (
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -2719,6 +3274,16 @@ export default function OrdersPage() {
 
                     {showAddPaymentForm ? (
                       <div className="mt-4 border-t pt-4">
+                        <div className="mb-3">
+                          <PaymentDateField
+                            id="order-payment-date"
+                            value={newPaymentDate || todayBusinessDate(timeZone)}
+                            onChange={setNewPaymentDate}
+                            timeZone={timeZone}
+                            locationId={locationId}
+                            disabled={isSavingOrderPayment}
+                          />
+                        </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1.5">
                             <Label>{t("orderPanel.fields.method")}</Label>
@@ -2783,6 +3348,8 @@ export default function OrdersPage() {
                     )}
                   >
                     <div className="flex items-center gap-2">
+                      {detailOrder.receipt_status === "finalized" ? null : (
+                        <>
                       <Button
                         type="button"
                         variant="outline"
@@ -2812,6 +3379,47 @@ export default function OrdersPage() {
                       >
                         <RiEditLine size={16} aria-hidden />
                       </Button>
+                        </>
+                      )}
+                      {detailOrder.receipt_status === "finalized" &&
+                      !detailOrder.return_of_order_id ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleCreateReturn()}
+                          disabled={returningOrder}
+                        >
+                          {t("orders.return.action")}
+                        </Button>
+                      ) : null}
+                      {detailOrder.receipt_status === "finalized" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleRefund()}
+                          disabled={refundingOrder}
+                        >
+                          {t("orders.refund.action")}
+                        </Button>
+                      ) : null}
+                      {detailOrder.receipt_status === "finalized" &&
+                      !detailOrder.convert_to_invoice ? (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={invoiceNumber}
+                            onChange={(event) => setInvoiceNumber(event.target.value)}
+                            placeholder={t("orders.dayBook.invoiceNumber")}
+                            className="h-9 w-36"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void handleConvertToInvoice()}
+                          >
+                            {t("orders.dayBook.convertInvoice")}
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                     <Button
                       type="button"
@@ -3072,6 +3680,50 @@ export default function OrdersPage() {
       </Dialog>
 
       <AlertDialog
+        open={pendingCloseDate !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingCloseDate(null);
+            setPendingCloseDays([]);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("orders.dayBook.closeConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("orders.dayBook.closeConfirmDescription", {
+                count: pendingCloseDays.length,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">
+            {pendingCloseDays.map((date) => {
+              const label = formatWithLocale(`${date}T12:00:00`, "EEEE d MMMM yyyy", locale);
+              return (
+                <li key={date} className="rounded-md border px-2 py-1.5">
+                  {label.charAt(0).toUpperCase() + label.slice(1)}
+                </li>
+              );
+            })}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const date = pendingCloseDate;
+                setPendingCloseDate(null);
+                setPendingCloseDays([]);
+                if (date) void handleCloseDay(date);
+              }}
+            >
+              {t("orders.dayBook.closeDay")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
         open={pendingDeleteTarget !== null}
         onOpenChange={(open) => {
           if (!open) {
@@ -3120,5 +3772,13 @@ export default function OrdersPage() {
         </AlertDialogContent>
       </AlertDialog>
     </ProtectedRoute>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <OrdersPage />
+    </Suspense>
   );
 }

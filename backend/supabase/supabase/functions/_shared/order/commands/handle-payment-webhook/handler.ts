@@ -27,15 +27,20 @@ async function findPayment(target: PaymentTarget): Promise<PaymentRef | null> {
 }
 
 /** Card details are a nice-to-have; a Stripe lookup failure must not block the status update. */
-async function loadCharge(chargeId: string | null, paymentIntentId: string | null): Promise<Stripe.Charge | null> {
+async function loadCharge(
+  chargeId: string | null,
+  paymentIntentId: string | null,
+  connectedAccountId?: string | null,
+): Promise<Stripe.Charge | null> {
+  const opts = connectedAccountId ? { stripeAccount: connectedAccountId } : undefined;
   try {
     if (chargeId) {
-      return await stripe.charges.retrieve(chargeId);
+      return await stripe.charges.retrieve(chargeId, {}, opts);
     }
     if (paymentIntentId) {
       const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
         expand: ["latest_charge"],
-      });
+      }, opts);
       const latest = paymentIntent.latest_charge;
       return latest && typeof latest !== "string" ? latest : null;
     }
@@ -66,7 +71,7 @@ export async function handlePaymentWebhookEvent(event: Stripe.Event): Promise<Pa
 
   let applied: boolean;
   if (action.kind === "succeeded") {
-    const charge = await loadCharge(action.chargeId, action.paymentIntentId);
+    const charge = await loadCharge(action.chargeId, action.paymentIntentId, event.account ?? null);
     const cardDetails = cardDetailsFromCharge(charge);
     const paidAt = charge?.created
       ? new Date(charge.created * 1000).toISOString()
@@ -96,5 +101,56 @@ export async function handlePaymentWebhookEvent(event: Stripe.Event): Promise<Pa
     };
   }
 
+  if (action.kind === "succeeded") {
+    await issueDepositReceipt(payment.id);
+  }
+
   return { outcome: "updated", paymentId: payment.id, orderId: payment.orderId, status: action.kind };
+}
+
+/** A paid booking deposit is its own finalized receipt. */
+async function issueDepositReceipt(paymentId: string): Promise<void> {
+  const { supabaseAdmin } = await import("../../../infrastructure/supabase/client.ts");
+  const { data: payment } = await supabaseAdmin
+    .from("payment")
+    .select("id, company_id, location_id, appointment_id, order_id, amount, payment_method")
+    .eq("id", paymentId)
+    .maybeSingle();
+  if (!payment || payment.payment_method !== "deposit" || payment.order_id || !payment.appointment_id) {
+    return;
+  }
+
+  const amount = Number(payment.amount ?? 0);
+  const { data: order, error } = await supabaseAdmin
+    .from("order")
+    .insert({
+      company_id: payment.company_id,
+      location_id: payment.location_id,
+      status: "pending",
+      payment_status: "unpaid",
+      total_amount: amount,
+      subtotal: amount,
+      amount_paid: 0,
+    })
+    .select("id")
+    .single();
+  if (error || !order) {
+    console.error("Could not create deposit receipt", error);
+    return;
+  }
+
+  await supabaseAdmin.from("order_item").insert({
+    order_id: order.id,
+    company_id: payment.company_id,
+    location_id: payment.location_id,
+    appointment_id: payment.appointment_id,
+    quantity: 1,
+    unit_price: amount,
+    total: amount,
+    vat_rate: 21,
+    item_type: "deposit",
+    item_name: "Voorschot",
+  });
+  await supabaseAdmin.from("payment").update({ order_id: order.id }).eq("id", payment.id);
+  await supabaseAdmin.rpc("finalize_order", { p_order_id: order.id });
 }

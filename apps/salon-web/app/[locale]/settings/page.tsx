@@ -48,6 +48,7 @@ import { IntegrationsSettings } from "@/components/integrations/integrations-set
 import { LocationsSettings } from "@/components/locations/locations-settings";
 import { MarketplaceSettings } from "@/components/marketplace/marketplace-settings";
 import { ConnectAccountCard } from "@/components/billing/connect-account-card";
+import { BookingPaymentRules } from "@/components/booking-payment-rules";
 import { useAuth } from "@/providers/auth-provider";
 import {
   PAGE_FETCH_TIMEOUT_MS,
@@ -610,6 +611,7 @@ function SettingsScreen() {
                       description={t("booking.description")}
                     >
                       <BookingWidgetSettings />
+                      <BookingPaymentRules />
                     </SettingsSection>
                   )}
 

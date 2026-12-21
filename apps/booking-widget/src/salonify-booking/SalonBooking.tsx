@@ -131,6 +131,9 @@ export function SalonBooking({
 
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  const [policyText, setPolicyText] = useState<string | null>(null);
+  const [policyRequired, setPolicyRequired] = useState(false);
+  const [policyAccepted, setPolicyAccepted] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [confirmedBookingData, setConfirmedBookingData] =
     useState<BookingData | null>(null);
@@ -632,8 +635,30 @@ export function SalonBooking({
     return true;
   };
 
+  useEffect(() => {
+    if (!companyId) return;
+    void supabase
+      .rpc("evaluate_booking_payment", {
+        p_company_id: companyId,
+        p_client_id: null,
+        p_service_id: bookingState.selectedServices[0]?.service.id ?? null,
+        p_price: calculateTotalPrice(bookingState.selectedServices),
+      })
+      .then(({ data }) => {
+        const rule = data as { action?: string; policy_text?: string } | null;
+        const required = Boolean(rule?.action && rule.action !== "none");
+        setPolicyRequired(required);
+        setPolicyText(rule?.policy_text ?? null);
+        if (!required) setPolicyAccepted(false);
+      });
+  }, [companyId, bookingState.selectedServices, supabase]);
+
   const handleSubmit = async () => {
     if (!validateForm()) {
+      return;
+    }
+    if (policyRequired && !policyAccepted) {
+      toast.error("Bevestig het annulerings- en betalingsbeleid om te boeken.");
       return;
     }
 
@@ -840,6 +865,7 @@ export function SalonBooking({
           : {}),
         success_url,
         cancel_url,
+        policyAccepted,
       });
 
       const hasReferralCode = referralCodeTrimmed.length > 0;
@@ -1301,6 +1327,20 @@ export function SalonBooking({
                 onImageUpload={imageUpload.handleImageUpload}
                 onRemoveImage={imageUpload.removeImage}
               />
+            )}
+
+            {bookingState.currentStep === 3 && policyRequired && (
+              <label className="mt-4 flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={policyAccepted}
+                  onChange={(event) => setPolicyAccepted(event.target.checked)}
+                />
+                <span>
+                  {policyText ||
+                    "Ik ga akkoord met het voorschot- en annuleringsbeleid van deze salon."}
+                </span>
+              </label>
             )}
               </>
             )}

@@ -16,35 +16,47 @@ const SCANNED_BARCODE_TYPES = [
   'upc_e',
   'code128',
   'code39',
-  'qr',
 ] as const;
+
+const CONTINUOUS_COOLDOWN_MS = 800;
 
 /**
  * Shared full-screen barcode scanner, presented modally (see app/_layout.tsx).
  * Any screen can push this with an `event` name of its own; it emits
  * `{ code }` on the first successful scan and pops itself, mirroring the
  * date-time-picker's DeviceEventEmitter handoff pattern.
+ * Pass `continuous=1` to keep the camera open and emit each scan after a short cooldown.
  */
 export default function BarcodeScannerScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { event, title } = useLocalSearchParams<{ event: string; title?: string }>();
+  const { event, title, continuous } = useLocalSearchParams<{ event: string; title?: string; continuous?: string }>();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [torchOn, setTorchOn] = React.useState(false);
   const hasScannedRef = React.useRef(false);
+  const cooldownUntilRef = React.useRef(0);
+  const isContinuous = continuous === '1';
 
   const handleBarcodeScanned = React.useCallback(
     (result: BarcodeScanningResult) => {
-      if (hasScannedRef.current) return;
       const code = result.data?.trim();
       if (!code) return;
+      if (isContinuous) {
+        const now = Date.now();
+        if (now < cooldownUntilRef.current) return;
+        cooldownUntilRef.current = now + CONTINUOUS_COOLDOWN_MS;
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        DeviceEventEmitter.emit(event, { code });
+        return;
+      }
+      if (hasScannedRef.current) return;
       hasScannedRef.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       DeviceEventEmitter.emit(event, { code });
       router.back();
     },
-    [event, router]
+    [event, isContinuous, router]
   );
 
   const permissionGranted = permission?.granted ?? false;
@@ -103,7 +115,7 @@ export default function BarcodeScannerScreen() {
         {permissionGranted ? (
           <View style={[styles.frameWrap, { paddingBottom: insets.bottom + 60 }]} pointerEvents="none">
             <View style={styles.frame} />
-            <Text style={styles.hint}>{t('barcodeScanner.hint')}</Text>
+            <Text style={styles.hint}>{isContinuous ? t('barcodeScanner.continuousHint') : t('barcodeScanner.hint')}</Text>
           </View>
         ) : null}
       </View>

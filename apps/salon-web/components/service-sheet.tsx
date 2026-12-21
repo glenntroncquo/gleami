@@ -164,6 +164,7 @@ type ServiceVariant = {
   actual_duration_in_minutes: number | null;
   image_path: string | null;
   order: number | null;
+  vat_rate?: number | null;
   is_deleted?: boolean | null;
   phases?: CatalogPhase[];
 };
@@ -207,6 +208,7 @@ const formSchema = z.object({
         name: z.string().min(1, "Name is required"),
         translations: variantTranslationSchema,
         price: z.number(),
+        vat_rate: z.number().min(0).max(100).optional(),
         max_price: z.number().nullable().optional(),
         phases: z
           .array(
@@ -348,6 +350,7 @@ export function ServiceSheet({
                 name: option.name || "",
                 translations: loadedVariants[option.id] ?? emptyVariantTranslations(),
                 price: option.price,
+                vat_rate: option.vat_rate ?? 21,
                 max_price: option.max_price,
                 phases: toFormPhases(
                   phasesFromStored(
@@ -364,6 +367,7 @@ export function ServiceSheet({
                   name: "",
                   translations: emptyVariantTranslations(),
                   price: 0,
+                  vat_rate: 21,
                   max_price: null,
                   phases: toFormPhases(defaultVariantPhases()),
                   order: 0,
@@ -394,6 +398,7 @@ export function ServiceSheet({
             name: "Standard",
             translations: emptyVariantTranslations(),
             price: 0,
+            vat_rate: 21,
             max_price: null,
             phases: toFormPhases(defaultVariantPhases()),
             order: 0,
@@ -563,6 +568,7 @@ export function ServiceSheet({
             .update({
               name: option.name,
               price: option.price,
+              vat_rate: option.vat_rate ?? 21,
               max_price: option.max_price,
               client_duration_minutes: totals.clientMinutes,
               staff_duration_minutes: totals.staffMinutes,
@@ -604,6 +610,7 @@ export function ServiceSheet({
               return {
                 name: option.name,
                 price: option.price,
+                vat_rate: option.vat_rate ?? 21,
                 max_price: option.max_price,
                 client_duration_minutes: totals.clientMinutes,
                 staff_duration_minutes: totals.staffMinutes,
@@ -967,6 +974,7 @@ export function ServiceSheet({
                         name: `Option ${fields.length + 1}`,
                         translations: emptyVariantTranslations(),
                         price: 0,
+                        vat_rate: 21,
                         max_price: null,
                         phases: toFormPhases(defaultVariantPhases()),
                         order: newOrder,
@@ -1063,6 +1071,22 @@ export function ServiceSheet({
                           />
                         </div>
                       ))}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`serviceVariants.${index}.vat_rate`}>
+                        {t("treatments.form.vatRate")}
+                      </Label>
+                      <Input
+                        id={`serviceVariants.${index}.vat_rate`}
+                        type="number"
+                        step="0.01"
+                        {...form.register(`serviceVariants.${index}.vat_rate`, {
+                          valueAsNumber: true,
+                        })}
+                        placeholder="21"
+                        className="text-base"
+                      />
                     </div>
 
                     {/* Row: price + max price */}

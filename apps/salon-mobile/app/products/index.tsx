@@ -15,11 +15,13 @@ import { useTranslation } from 'react-i18next';
 
 import { RowListSkeleton } from '@/components/content-skeletons';
 import { EmptyState } from '@/components/empty-state';
+import { HeaderButton } from '@/components/header-button';
 import { IconTile, ListRow } from '@/components/ui';
 import { Colors, Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
+import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { ManagedProduct, fetchProducts } from '@/lib/api/products';
+import { ManagedProduct, fetchLocationStockByProduct, fetchProducts } from '@/lib/api/products';
 
 function stockTone(stockQty: number | null): 'success' | 'warning' | 'error' {
   const qty = stockQty ?? 0;
@@ -32,11 +34,13 @@ export default function ProductsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { companyId } = useAuth();
+  const { locationId } = useLocation();
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
   const styles = createStyles(theme);
 
   const [products, setProducts] = React.useState<ManagedProduct[]>([]);
+  const [locationStock, setLocationStock] = React.useState<Record<string, number>>({});
   const [searchTerm, setSearchTerm] = React.useState('');
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -50,13 +54,18 @@ export default function ProductsScreen() {
     try {
       const data = await fetchProducts(companyId);
       setProducts(data);
+      if (locationId) {
+        setLocationStock(await fetchLocationStockByProduct(companyId, locationId));
+      } else {
+        setLocationStock({});
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('products.failedToLoad'));
     } finally {
       setLoading(false);
     }
-  }, [companyId, t]);
+  }, [companyId, locationId, t]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -83,7 +92,21 @@ export default function ProductsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ headerShown: true, title: t('products.title') }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: t('products.title'),
+          headerRight: () =>
+            !showNoCompanyState ? (
+              <HeaderButton
+                accessibilityLabel={t('products.scanStock')}
+                onPress={() => router.push('/stock/scan' as never)}
+                hitSlop={8}>
+                <AppIcon name="barcode" size={22} color={theme.text} />
+              </HeaderButton>
+            ) : undefined,
+        }}
+      />
 
       {!showNoCompanyState && !loading ? (
         <View style={styles.searchRow}>
@@ -130,7 +153,8 @@ export default function ProductsScreen() {
             )
           }
           renderItem={({ item }) => {
-            const tone = stockTone(item.stock_qty);
+            const stockQty = locationId ? (locationStock[item.id] ?? 0) : item.stock_qty;
+            const tone = stockTone(stockQty);
             return (
               <ListRow
                 title={item.name || t('products.unnamed')}
@@ -138,7 +162,7 @@ export default function ProductsScreen() {
                 leading={<IconTile name="inventory" />}
                 trailing={
                   <View style={[styles.stockBadge, { backgroundColor: theme[`${tone}Surface`] }]}>
-                    <Text style={[styles.stockBadgeText, { color: theme[tone] }]}>{item.stock_qty ?? 0}</Text>
+                    <Text style={[styles.stockBadgeText, { color: theme[tone] }]}>{stockQty ?? 0}</Text>
                   </View>
                 }
                 onPress={() => router.push({ pathname: '/products/[id]', params: { id: item.id } })}

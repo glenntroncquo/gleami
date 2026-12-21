@@ -360,6 +360,9 @@ verify_jwt = false
 
 [functions.payment-webhook]
 verify_jwt = false
+
+[functions.payment-terminal-connection-token]
+verify_jwt = true
 # Recovered deployed-only source; verify_jwt=true matches live and the
 # function additionally enforces company/location membership itself.
 [functions.payment-create-checkout]

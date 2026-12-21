@@ -5,6 +5,8 @@ export interface OrderPaymentEntry {
   amount_gross: number | null;
   status: string | null;
   payment_status: string | null;
+  locked_at?: string | null;
+  paid_at?: string | null;
   created_at: string | null;
 }
 

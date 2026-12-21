@@ -34,8 +34,6 @@ interface CartSidebarProps {
   onPaymentMethodChange: (method: PaymentMethod) => void;
   splitPayments: SplitPayment[];
   onSplitPaymentsChange: (payments: SplitPayment[]) => void;
-  orderDateTime: string;
-  onOrderDateTimeChange: (value: string) => void;
   onCompleteSale: () => void;
   onProcessPayment: () => void;
   onSimulatePayment: () => void;
@@ -48,6 +46,10 @@ interface CartSidebarProps {
   getTax: () => number;
   getDiscount: () => number;
   getTotal: () => number;
+  paymentDate: string;
+  onPaymentDateChange: (value: string) => void;
+  timeZone: string;
+  locationId: string | null;
 }
 
 export function CartSidebar({
@@ -71,8 +73,6 @@ export function CartSidebar({
   onPaymentMethodChange,
   splitPayments,
   onSplitPaymentsChange,
-  orderDateTime,
-  onOrderDateTimeChange,
   onCompleteSale,
   onProcessPayment,
   onSimulatePayment,
@@ -85,6 +85,10 @@ export function CartSidebar({
   getTax,
   getDiscount,
   getTotal,
+  paymentDate,
+  onPaymentDateChange,
+  timeZone,
+  locationId,
 }: CartSidebarProps) {
   const t = useTranslations();
 
@@ -148,8 +152,6 @@ export function CartSidebar({
           onPaymentMethodChange={onPaymentMethodChange}
           splitPayments={splitPayments}
           onSplitPaymentsChange={onSplitPaymentsChange}
-          orderDateTime={orderDateTime}
-          onOrderDateTimeChange={onOrderDateTimeChange}
           enableSplitPayments
           onCompleteSale={onCompleteSale}
           onProcessPayment={onProcessPayment}
@@ -163,6 +165,10 @@ export function CartSidebar({
           getDiscount={getDiscount}
           getTotal={getTotal}
           cartLength={cart.length}
+          paymentDate={paymentDate}
+          onPaymentDateChange={onPaymentDateChange}
+          timeZone={timeZone}
+          locationId={locationId}
         />
       </div>
     </div>

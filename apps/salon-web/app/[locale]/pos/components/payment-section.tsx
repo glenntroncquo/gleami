@@ -1,16 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { format } from "date-fns";
-import { CalendarIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -20,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { useConnectCharges } from "@/lib/api/billing/use-connect-charges";
 import { useCompanyId } from "@/lib/company-util";
-import { cn } from "@/lib/utils";
+import { PaymentDateField } from "@/components/payment-date-field";
 import {
   isStripeChargeMethod,
   paymentMethodMessageKey,
@@ -41,27 +34,6 @@ export const getDefaultOrderDateTime = (): string => {
   )}T${pad(now.getHours())}:${pad(now.getMinutes())}:00`;
 };
 
-const toDatePart = (dateTime: string): string => {
-  const match = dateTime.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (match?.[1]) return match[1];
-  return getDefaultOrderDateTime().slice(0, 10);
-};
-
-const toTimePart = (dateTime: string): string => {
-  const match = dateTime.match(/T(\d{2}:\d{2})/);
-  if (match?.[1]) return match[1];
-  return getDefaultOrderDateTime().slice(11, 16);
-};
-
-const parseDatePart = (value: string): Date | undefined => {
-  if (!value) return undefined;
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return undefined;
-  const date = new Date(year, month - 1, day);
-  if (Number.isNaN(date.getTime())) return undefined;
-  return date;
-};
-
 interface PaymentSectionProps {
   selectedPaymentMethod: PaymentMethod;
   onPaymentMethodChange: (method: PaymentMethod) => void;
@@ -80,9 +52,11 @@ interface PaymentSectionProps {
   splitPayments?: SplitPayment[];
   onSplitPaymentsChange?: (payments: SplitPayment[]) => void;
   enableSplitPayments?: boolean;
-  orderDateTime?: string;
-  onOrderDateTimeChange?: (value: string) => void;
   terminalAvailable?: boolean;
+  paymentDate: string;
+  onPaymentDateChange: (value: string) => void;
+  timeZone: string;
+  locationId: string | null;
 }
 
 export function PaymentSection({
@@ -103,26 +77,21 @@ export function PaymentSection({
   splitPayments,
   onSplitPaymentsChange,
   enableSplitPayments = false,
-  orderDateTime,
-  onOrderDateTimeChange,
   terminalAvailable = false,
+  paymentDate,
+  onPaymentDateChange,
+  timeZone,
+  locationId,
 }: PaymentSectionProps) {
   const t = useTranslations();
   const companyId = useCompanyId();
   const { chargesEnabled } = useConnectCharges(companyId);
   const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
-  const [dateValue, setDateValue] = useState<string>(() =>
-    toDatePart(orderDateTime || getDefaultOrderDateTime()),
-  );
-  const [timeValue, setTimeValue] = useState<string>(() =>
-    toTimePart(orderDateTime || getDefaultOrderDateTime()),
-  );
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const discount = getDiscount();
   const total = getTotal();
   const paymentMethods: PaymentMethod[] = terminalAvailable
-    ? ["cash", "card", "terminal", "pay_link", "invoice", "bank_transfer"]
-    : ["cash", "card", "pay_link", "invoice", "bank_transfer"];
+    ? ["cash", "card", "terminal", "pay_link", "invoice", "bank_transfer", "voucher"]
+    : ["cash", "card", "pay_link", "invoice", "bank_transfer", "voucher"];
   const splitModeEnabled =
     enableSplitPayments && !!splitPayments && !!onSplitPaymentsChange;
   const allocatedAmount = splitModeEnabled
@@ -140,12 +109,6 @@ export function PaymentSection({
     : isStripeChargeMethod(selectedPaymentMethod);
   const cardBlocked = !chargesEnabled;
   const completeSaleBlocked = hasCardAmount && cardBlocked;
-
-  useEffect(() => {
-    const next = orderDateTime || getDefaultOrderDateTime();
-    setDateValue(toDatePart(next));
-    setTimeValue(toTimePart(next));
-  }, [orderDateTime]);
 
   const getMethodLabel = (method: PaymentMethod) => {
     return t(`pos.paymentMethods.${paymentMethodMessageKey(method)}`);
@@ -205,31 +168,6 @@ export function PaymentSection({
     });
   };
 
-  const emitOrderDateTime = (nextDate: string, nextTime: string) => {
-    if (!onOrderDateTimeChange) return;
-    if (!nextDate || !nextTime) return;
-    onOrderDateTimeChange(`${nextDate}T${nextTime}:00`);
-  };
-
-  const handleDateChange = (value: string) => {
-    setDateValue(value);
-    emitOrderDateTime(value, timeValue);
-  };
-
-  const handleTimeChange = (value: string) => {
-    setTimeValue(value);
-    emitOrderDateTime(dateValue, value);
-  };
-
-  const [hourValue, minuteValue] = timeValue.split(":");
-  const hours = [...Array.from({ length: 23 }, (_, i) => i + 1), 0].map(
-    (hour) => ({
-      value: pad(hour),
-      label: hour === 0 ? "24" : pad(hour),
-    }),
-  );
-  const minutes = Array.from({ length: 60 }, (_, i) => pad(i));
-
   return (
     <div
       className={`space-y-4 ${
@@ -258,6 +196,15 @@ export function PaymentSection({
           <span>€{total.toFixed(2)}</span>
         </div>
       </div>
+
+      <PaymentDateField
+        id="checkout-payment-date"
+        value={paymentDate}
+        onChange={onPaymentDateChange}
+        timeZone={timeZone}
+        locationId={locationId}
+        disabled={processing}
+      />
 
       {splitModeEnabled && (
         <div className="space-y-2 rounded-md border p-3 overflow-x-hidden">
@@ -337,88 +284,6 @@ export function PaymentSection({
           </div>
         </div>
       )}
-
-      {/* Complete Sale Button */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <span className="text-xs text-muted-foreground">{t("pos.date")}</span>
-          <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                type="button"
-                disabled={processing}
-                className={cn(
-                  "h-9 w-full justify-start text-left font-normal",
-                  !dateValue && "text-muted-foreground",
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {dateValue
-                  ? format(parseDatePart(dateValue) || new Date(), "dd/MM/yyyy")
-                  : t("appointments.form.selectDate")}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={parseDatePart(dateValue)}
-                onSelect={(date) => {
-                  if (!date) return;
-                  const nextDate = `${date.getFullYear()}-${pad(
-                    date.getMonth() + 1,
-                  )}-${pad(date.getDate())}`;
-                  handleDateChange(nextDate);
-                  setIsDatePickerOpen(false);
-                }}
-                initialFocus
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div className="space-y-1">
-          <span className="text-xs text-muted-foreground">{t("pos.time")}</span>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-            <Select
-              value={hourValue || "00"}
-              onValueChange={(hour) =>
-                handleTimeChange(`${hour}:${minuteValue || "00"}`)
-              }
-              disabled={processing}
-            >
-              <SelectTrigger className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {hours.map((hour) => (
-                  <SelectItem key={hour.value} value={hour.value}>
-                    {hour.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <span className="text-sm text-muted-foreground">:</span>
-            <Select
-              value={minuteValue || "00"}
-              onValueChange={(minute) =>
-                handleTimeChange(`${hourValue || "00"}:${minute}`)
-              }
-              disabled={processing}
-            >
-              <SelectTrigger className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {minutes.map((minute) => (
-                  <SelectItem key={minute} value={minute}>
-                    {minute}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </div>
 
       <Button
         className="w-full"

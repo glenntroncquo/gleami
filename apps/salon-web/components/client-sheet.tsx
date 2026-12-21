@@ -42,6 +42,13 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [isBusiness, setIsBusiness] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+  const [vatNumber, setVatNumber] = useState("");
+  const [billingStreet, setBillingStreet] = useState("");
+  const [billingPostal, setBillingPostal] = useState("");
+  const [billingCity, setBillingCity] = useState("");
+  const [peppolId, setPeppolId] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -50,6 +57,13 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
       setLastName("");
       setEmail("");
       setPhone("");
+      setIsBusiness(false);
+      setCompanyName("");
+      setVatNumber("");
+      setBillingStreet("");
+      setBillingPostal("");
+      setBillingCity("");
+      setPeppolId("");
       setIsLoading(false);
     }
   }, [isOpen]);
@@ -77,6 +91,13 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
           last_name: lastName.trim(),
           email: email.trim(),
           phone: phone.trim() || null,
+          is_business: isBusiness,
+          company_name: companyName.trim() || null,
+          vat_number: vatNumber.trim() || null,
+          billing_street: billingStreet.trim() || null,
+          billing_postal_code: billingPostal.trim() || null,
+          billing_city: billingCity.trim() || null,
+          peppol_id: peppolId.trim() || null,
         })
         .select("id")
         .single();
@@ -210,6 +231,24 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
                   className="text-base"
                 />
               </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={isBusiness}
+                  onChange={(e) => setIsBusiness(e.target.checked)}
+                />
+                {t("clients.business")}
+              </label>
+              {isBusiness ? (
+                <div className="space-y-3">
+                  <Input placeholder={t("clients.companyName")} value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+                  <Input placeholder={t("clients.vatNumber")} value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} />
+                  <Input placeholder={t("clients.billingStreet")} value={billingStreet} onChange={(e) => setBillingStreet(e.target.value)} />
+                  <Input placeholder={t("clients.billingPostal")} value={billingPostal} onChange={(e) => setBillingPostal(e.target.value)} />
+                  <Input placeholder={t("clients.billingCity")} value={billingCity} onChange={(e) => setBillingCity(e.target.value)} />
+                  <Input placeholder={t("clients.peppolId")} value={peppolId} onChange={(e) => setPeppolId(e.target.value)} />
+                </div>
+              ) : null}
             </div>
 
             <SheetFooter className="border-t border-gray-100 p-4 mt-auto">

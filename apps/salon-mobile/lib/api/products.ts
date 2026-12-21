@@ -1,5 +1,9 @@
 import { supabase } from '@/lib/supabase';
 
+/** Live inventory tables/RPCs exist; generated types in this repo predate them. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const live = supabase as any;
+
 export type ProductTaxonomyRow = {
   id: string;
   name: string | null;
@@ -38,12 +42,52 @@ export type ProductFields = {
   productLineId: string | null;
 };
 
+export type ProductVariant = {
+  id: string;
+  company_id: string;
+  product_id: string;
+  name: string | null;
+  sku: string | null;
+  cost_price: number | null;
+  is_default: boolean;
+  track_inventory: boolean;
+  active: boolean;
+};
+
+export type LocationStock = {
+  on_hand: number;
+  committed: number;
+  available: number;
+};
+
+export type InventoryMovement = {
+  id: string;
+  quantity_delta: number;
+  reason: string;
+  note: string | null;
+  occurred_at: string;
+  unit_cost: number | null;
+};
+
+export type AdjustStockReason =
+  | 'damage'
+  | 'expiry'
+  | 'theft'
+  | 'internal_use'
+  | 'stock_found'
+  | 'manual_correction';
+
 const MANAGED_PRODUCT_SELECT = `
   id, name, sku, barcode, description, cost_price, price_net, price_gross, vat_rate,
   stock_qty, active, product_category_id, product_line_id,
   product_category:product_category_id ( id, name ),
   product_line:product_line_id ( id, name )
 `;
+
+function asNumber(value: unknown, fallback = 0): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
 
 export async function fetchProducts(companyId: string): Promise<ManagedProduct[]> {
   const { data, error } = await supabase
@@ -71,18 +115,193 @@ export async function findProductByBarcode(companyId: string, barcode: string): 
   const trimmed = barcode.trim();
   if (!trimmed) return null;
 
-  const { data, error } = await supabase
-    .from('product')
-    .select(MANAGED_PRODUCT_SELECT)
-    .eq('company_id', companyId)
-    .eq('barcode', trimmed)
+  const { data, error } = await live.rpc('find_variant_by_code', {
+    p_company_id: companyId,
+    p_code: trimmed,
+  });
+
+  if (error) throw error;
+  const variant = data as ProductVariant | null;
+  if (!variant?.id || !variant.product_id) return null;
+  return fetchProduct(variant.product_id);
+}
+
+export async function fetchDefaultVariant(productId: string): Promise<ProductVariant | null> {
+  const { data, error } = await live
+    .from('product_variant')
+    .select('id, company_id, product_id, name, sku, cost_price, is_default, track_inventory, active')
+    .eq('product_id', productId)
+    .eq('is_default', true)
     .maybeSingle();
 
   if (error) throw error;
-  return data as unknown as ManagedProduct | null;
+  return (data as ProductVariant | null) ?? null;
 }
 
-export async function createProduct(companyId: string, fields: ProductFields): Promise<ManagedProduct> {
+export async function fetchLocationStock(variantId: string, locationId: string): Promise<LocationStock> {
+  const { data, error } = await live
+    .from('inventory_level')
+    .select('on_hand, committed')
+    .eq('variant_id', variantId)
+    .eq('location_id', locationId)
+    .maybeSingle();
+
+  if (error) throw error;
+  const onHand = asNumber(data?.on_hand);
+  const committed = asNumber(data?.committed);
+  return {
+    on_hand: onHand,
+    committed,
+    available: onHand - committed,
+  };
+}
+
+export async function fetchMovements(variantId: string, locationId: string, limit = 12): Promise<InventoryMovement[]> {
+  const { data, error } = await live
+    .from('inventory_movement')
+    .select('id, quantity_delta, reason, note, occurred_at, unit_cost')
+    .eq('variant_id', variantId)
+    .eq('location_id', locationId)
+    .order('occurred_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return ((data as InventoryMovement[] | null) ?? []).map((row) => ({
+    ...row,
+    quantity_delta: asNumber(row.quantity_delta),
+    unit_cost: row.unit_cost == null ? null : asNumber(row.unit_cost),
+  }));
+}
+
+export async function adjustStock(input: {
+  variantId: string;
+  locationId: string;
+  quantityDelta: number;
+  reason: AdjustStockReason;
+  note?: string | null;
+  unitCost?: number | null;
+  idempotencyKey?: string | null;
+}): Promise<LocationStock> {
+  const { data, error } = await live.rpc('adjust_inventory', {
+    p_variant_id: input.variantId,
+    p_location_id: input.locationId,
+    p_quantity_delta: input.quantityDelta,
+    p_reason: input.reason,
+    p_note: input.note ?? null,
+    p_unit_cost: input.unitCost ?? null,
+    p_idempotency_key: input.idempotencyKey ?? `adjust:${input.variantId}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+  });
+
+  if (error) throw error;
+  const onHand = asNumber(data?.on_hand);
+  const committed = asNumber(data?.committed);
+  return {
+    on_hand: onHand,
+    committed,
+    available: onHand - committed,
+  };
+}
+
+export async function generateInstoreBarcode(productId: string): Promise<string> {
+  const variant = await fetchDefaultVariant(productId);
+  if (!variant) throw new Error('Default variant not found');
+  const { data, error } = await live.rpc('generate_instore_barcode', {
+    p_variant_id: variant.id,
+  });
+  if (error) throw error;
+  if (typeof data !== 'string' || !data) throw new Error('Barcode generation failed');
+  const product = await fetchProduct(productId);
+  if (product && !product.barcode) {
+    const { error: updateError } = await supabase.from('product').update({ barcode: data }).eq('id', productId);
+    if (updateError) throw updateError;
+  }
+  return data;
+}
+
+export async function recordOpeningBalance(input: {
+  variantId: string;
+  locationId: string;
+  quantity: number;
+  unitCost?: number | null;
+}): Promise<void> {
+  const { error } = await live.rpc('record_opening_balance', {
+    p_variant_id: input.variantId,
+    p_location_id: input.locationId,
+    p_quantity: input.quantity,
+    p_unit_cost: input.unitCost ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function fetchLocationStockByProduct(
+  companyId: string,
+  locationId: string
+): Promise<Record<string, number>> {
+  const variants = await live
+    .from('product_variant')
+    .select('id, product_id')
+    .eq('company_id', companyId)
+    .eq('is_default', true);
+  if (variants.error) throw variants.error;
+  const rows = (variants.data as { id: string; product_id: string }[] | null) ?? [];
+  if (rows.length === 0) return {};
+
+  const levels = await live
+    .from('inventory_level')
+    .select('variant_id, on_hand')
+    .eq('location_id', locationId)
+    .in('variant_id', rows.map((row) => row.id));
+  if (levels.error) throw levels.error;
+
+  const onHand = new Map(
+    ((levels.data as { variant_id: string; on_hand: number }[] | null) ?? []).map((row) => [
+      row.variant_id,
+      asNumber(row.on_hand),
+    ])
+  );
+  const byProduct: Record<string, number> = {};
+  for (const row of rows) {
+    byProduct[row.product_id] = onHand.get(row.id) ?? 0;
+  }
+  return byProduct;
+}
+
+export async function attachBarcodeToProduct(productId: string, code: string): Promise<void> {
+  const trimmed = code.trim();
+  if (!trimmed) return;
+  const variant = await fetchDefaultVariant(productId);
+  if (!variant) throw new Error('Default variant not found');
+
+  const { error } = await live.from('product_barcode').insert({
+    company_id: variant.company_id,
+    variant_id: variant.id,
+    code_raw: trimmed,
+    kind: 'gtin',
+    is_primary: false,
+  });
+  if (error) throw error;
+
+  const product = await fetchProduct(productId);
+  if (product && !product.barcode) {
+    const { error: updateError } = await supabase.from('product').update({ barcode: trimmed }).eq('id', productId);
+    if (updateError) throw updateError;
+  }
+}
+
+export async function fetchOversellPolicy(companyId: string): Promise<'allow' | 'warn' | 'block' | null> {
+  const { data, error } = await live.from('company').select('oversell_policy').eq('id', companyId).maybeSingle();
+  if (error) throw error;
+  const policy = data?.oversell_policy;
+  if (policy === 'allow' || policy === 'warn' || policy === 'block') return policy;
+  return null;
+}
+
+export async function createProduct(
+  companyId: string,
+  fields: ProductFields,
+  locationId?: string | null
+): Promise<ManagedProduct> {
+  const openingQty = locationId ? 0 : fields.stockQty;
   const { data, error } = await supabase
     .from('product')
     .insert({
@@ -95,7 +314,7 @@ export async function createProduct(companyId: string, fields: ProductFields): P
       price_gross: fields.priceGross,
       price_net: fields.priceNet,
       vat_rate: fields.vatRate,
-      stock_qty: fields.stockQty,
+      stock_qty: openingQty,
       active: fields.active,
       product_category_id: fields.productCategoryId,
       product_line_id: fields.productLineId,
@@ -105,10 +324,21 @@ export async function createProduct(companyId: string, fields: ProductFields): P
     .single();
 
   if (error) throw error;
-  return data as unknown as ManagedProduct;
+  const product = data as unknown as ManagedProduct;
+  if (locationId && fields.stockQty !== 0) {
+    const variant = await fetchDefaultVariant(product.id);
+    if (!variant) throw new Error('Default variant not found');
+    await recordOpeningBalance({
+      variantId: variant.id,
+      locationId,
+      quantity: fields.stockQty,
+      unitCost: fields.costPrice,
+    });
+  }
+  return product;
 }
 
-export async function updateProduct(productId: string, fields: ProductFields): Promise<void> {
+export async function updateProduct(productId: string, fields: Omit<ProductFields, 'stockQty'>): Promise<void> {
   const { error } = await supabase
     .from('product')
     .update({
@@ -120,7 +350,6 @@ export async function updateProduct(productId: string, fields: ProductFields): P
       price_gross: fields.priceGross,
       price_net: fields.priceNet,
       vat_rate: fields.vatRate,
-      stock_qty: fields.stockQty,
       active: fields.active,
       product_category_id: fields.productCategoryId,
       product_line_id: fields.productLineId,

@@ -52,10 +52,13 @@
     "client": "Klanten",
     "pos": "Kassa",
     "products": "Producten",
-    "orders": "Bestellingen",
+    "orders": "Dagontvangsten",
     "billing": "Facturatie",
     "marketing": "Marketing",
-    "more": "Meer"
+    "more": "Meer",
+    "kasboek": "Kasboek",
+    "dagontvangsten": "Dagontvangsten",
+    "purchasing": "Inkoop"
   },
   "locations": {
     "switcherLabel": "Locatie",
@@ -101,7 +104,10 @@
       "refreshNeeded": "De onboardinglink is verlopen. Er wordt een nieuwe gestart.",
       "noAccess": "Je hebt facturatierechten nodig om uitbetalingen te beheren.",
       "noCompany": "Geen bedrijf geselecteerd.",
-      "retry": "Opnieuw proberen"
+      "retry": "Opnieuw proberen",
+      "reonboardTitle": "Stripe opnieuw koppelen",
+      "reonboardBody": "Dit betaalaccount moet opnieuw worden gekoppeld voordat betalingen kunnen doorgaan.",
+      "reonboardCta": "Stripe opnieuw koppelen"
     }
   },
   "settings": {
@@ -143,7 +149,11 @@
         "vatPercentage": "BTW-percentage",
         "paymentMethodMapping": "Koppeling betaalmethoden",
         "paymentMethodMappingHint": "Koppel elke betaalmethode aan de bijbehorende Scrada betaalmethode-ID",
-        "saveScrada": "Scrada-instellingen opslaan"
+        "saveScrada": "Scrada-instellingen opslaan",
+        "testConnection": "Verbinding testen",
+        "testSuccess": "Scrada-verbinding geslaagd.",
+        "testFailed": "Kon geen verbinding maken met Scrada.",
+        "receiptsGuide": "Schakel Scrada in, sla het bedrijfs-ID en de API-gegevens op en zet de integratie aan. Afgeronde tickets worden in de wachtrij gezet en automatisch verzonden. Gebruik Tickets inhalen op de Dagontvangsten-pagina als oudere tickets nog verzonden moeten worden."
       },
       "timetree": {
         "title": "TimeTree",
@@ -358,6 +368,37 @@
       "desktopHint": "Ontvang desktopmeldingen voor belangrijke updates",
       "appointments": "Meldingen nieuwe afspraken",
       "appointmentsHint": "Ontvang een melding wanneer er een nieuwe afspraak wordt geboekt"
+    },
+    "paymentRules": {
+      "title": "Booking payment rules",
+      "description": "Choose when a booking needs a deposit or full payment, and the cancellation window.",
+      "condition": "Condition",
+      "always": "Always",
+      "firstTime": "First-time client",
+      "recentCancellation": "Recent cancellation or no-show",
+      "minPrice": "Minimum price",
+      "action": "Action",
+      "none": "No payment",
+      "deposit": "Deposit",
+      "full": "Full payment",
+      "amount": "Amount",
+      "amountType": "Amount type",
+      "percentage": "Percentage",
+      "fixed": "Fixed amount",
+      "window": "Cancellation window (hours)",
+      "refundPercent": "Refund percent",
+      "lookback": "Lookback days",
+      "minPriceValue": "Minimum price",
+      "policyText": "Policy text shown at booking",
+      "cardGuarantee": "Card guarantee",
+      "save": "Save rule",
+      "saved": "Payment rule saved."
+    },
+    "mollie": {
+      "title": "Mollie",
+      "description": "Connect the salon's own Mollie account. Gleami does not hold the funds.",
+      "connect": "Connect Mollie",
+      "failed": "Could not start Mollie Connect."
     }
   },
   "auth": {
@@ -776,7 +817,8 @@
       "filterByProductLine": "Filter op productlijn",
       "filterByCategory": "Filter op categorie",
       "noLine": "Geen productlijn",
-      "noCategory": "Geen categorie"
+      "noCategory": "Geen categorie",
+      "lowStock": "Lage voorraad"
     },
     "addLine": {
       "trigger": "Nieuwe lijn",
@@ -808,7 +850,9 @@
       "productCategoryPlaceholder": "Kies een categorie",
       "productLine": "Productlijn",
       "productLinePlaceholder": "Kies een lijn",
-      "noneOption": "Geen"
+      "noneOption": "Geen",
+      "locationStock": "Voorraad locatie",
+      "openingBalance": "Beginvoorraad"
     },
     "success": {
       "productCreated": "Product succesvol aangemaakt!",
@@ -819,6 +863,58 @@
       "productCreateFailed": "Product aanmaken mislukt. Probeer het opnieuw.",
       "productUpdateFailed": "Product bijwerken mislukt. Probeer het opnieuw.",
       "productDeleteFailed": "Product verwijderen mislukt. Probeer het opnieuw."
+    },
+    "filterByNameSkuOrBarcode": "Filter op naam, SKU of barcode...",
+    "barcode": {
+      "generate": "Genereren",
+      "generated": "Interne barcode gegenereerd.",
+      "generateFailed": "Kon geen barcode genereren.",
+      "saveFirst": "Vul eerst de productnaam en prijs in."
+    },
+    "adjust": {
+      "open": "Voorraad aanpassen",
+      "title": "Voorraad aanpassen",
+      "reason": "Reden",
+      "delta": "Hoeveelheidswijziging",
+      "note": "Notitie",
+      "success": "Voorraad aangepast.",
+      "failed": "Kon de voorraad niet aanpassen.",
+      "needLocation": "Kies een locatie om voorraad aan te passen.",
+      "invalidDelta": "Voer een wijziging in die niet nul is.",
+      "reasons": {
+        "damage": "Beschadiging",
+        "expiry": "Houdbaarheid",
+        "theft": "Diefstal",
+        "internal_use": "Intern gebruik",
+        "stock_found": "Voorraad gevonden",
+        "manual_correction": "Handmatige correctie",
+        "receive_scan": "Ontvangstscan"
+      }
+    },
+    "receive": {
+      "open": "Voorraad toevoegen",
+      "title": "Voorraad toevoegen",
+      "supplierPlaceholder": "Kies een leverancier",
+      "quantity": "Aantal",
+      "addLine": "Product toevoegen",
+      "removeLine": "Regel verwijderen",
+      "save": "Voorraad toevoegen",
+      "success": "Voorraad toegevoegd.",
+      "required": "Kies een leverancier, product en aantal.",
+      "needLocation": "Kies een locatie om voorraad toe te voegen."
+    },
+    "backbar": {
+      "open": "Verbruik registreren",
+      "title": "Verbruik registreren",
+      "description": "Noteer hoeveel van {name} in de salon is gebruikt.",
+      "quantity": "Aantal",
+      "currentStock": "Huidige voorraad",
+      "save": "Verbruik registreren",
+      "success": "Verbruik geregistreerd.",
+      "invalidQty": "Voer een aantal groter dan nul in.",
+      "needLocation": "Kies een locatie om verbruik te registreren.",
+      "failed": "Kon het verbruik niet registreren.",
+      "missingVariant": "Dit product heeft geen voorraadregel."
     }
   },
   "marketing": {
@@ -995,13 +1091,26 @@
       "menu": "Menu",
       "searchPlaceholder": "Zoeken"
     },
+    "voucher": {
+      "sell": "Cadeaubon verkopen",
+      "title": "Cadeaubon verkopen",
+      "code": "Code",
+      "amount": "Bedrag",
+      "kind": "Soort",
+      "multi": "Voor meerdere behandelingen of producten",
+      "single": "Voor één behandeling of product",
+      "sold": "Cadeaubon verkocht.",
+      "failed": "Kon de cadeaubon niet verkopen.",
+      "codeRequired": "Vul een code in."
+    },
     "paymentMethods": {
       "cash": "Contant",
       "card": "Credit/Debit Kaart",
       "terminal": "Kaartterminal",
       "payLink": "Betaallink",
       "invoice": "Factuur",
-      "bankTransfer": "Bankoverschrijving"
+      "bankTransfer": "Bankoverschrijving",
+      "voucher": "Cadeaubon"
     },
     "payLink": {
       "emailRequired": "Er is een e-mailadres van de klant nodig om een betaallink te sturen.",
@@ -1020,7 +1129,10 @@
       "cardUnavailable": "Kaartbetalingen zijn niet beschikbaar tot dit bedrijf betalingen kan ontvangen. Rond de Stripe-setup af in Facturatie.",
       "goToBilling": "Open Facturatie",
       "chargesNotEnabled": "Kaartbetalingen zijn niet ingeschakeld. Rond de Stripe-setup af in Facturatie."
-    }
+    },
+    "availableStock": "{count} beschikbaar",
+    "stockExceeded": "{name}: slechts {available} beschikbaar op deze locatie.",
+    "barcodeNotFound": "Geen product gevonden voor deze barcode."
   },
   "clients": {
     "title": "Klanten",
@@ -1050,7 +1162,14 @@
     "checkout": "Afrekenen",
     "checkoutGeneral": "Producten of behandelingen voor deze klant afrekenen",
     "checkoutAppointment": "Deze afspraak afrekenen",
-    "checkoutMobileUnavailable": "Afrekenen is alleen beschikbaar op desktop. Gebruik een groter scherm of de kassa-pagina."
+    "checkoutMobileUnavailable": "Afrekenen is alleen beschikbaar op desktop. Gebruik een groter scherm of de kassa-pagina.",
+    "business": "Business client",
+    "companyName": "Company name",
+    "vatNumber": "VAT number",
+    "billingStreet": "Billing street",
+    "billingPostal": "Postal code",
+    "billingCity": "City",
+    "peppolId": "Peppol ID"
   },
   "treatments": {
     "title": "Behandelingen",
@@ -1088,6 +1207,7 @@
       "colorPlaceholder": "Voer kleur in (bijv. blauw, rood, groen)",
       "optionNamePlaceholder": "Voer optie naam in",
       "optionPrice": "Prijs (€)",
+      "vatRate": "BTW %",
       "optionDuration": "Duurtijd voor klant (minuten)",
       "optionActualDuration": "Duurtijd voor medewerker (minuten)",
       "priceOption": "Prijsoptie",
@@ -1277,6 +1397,11 @@
     "error": {
       "companyIdNotFound": "Bedrijfs-ID niet gevonden. Controleer je accountinstellingen.",
       "missingFields": "Vul alle verplichte velden in",
+      "selectTreatment": "Selecteer een behandeling",
+      "selectVariant": "Selecteer een variant",
+      "selectStaff": "Selecteer personeel",
+      "enterStartTime": "Voer een starttijd in als UU:MM",
+      "enterEndTime": "Voer een eindtijd in als UU:MM",
       "timeError": "Tijd moet tussen {start}:00 en {end}:59 liggen",
       "dateError": "Einddatum kan niet voor startdatum liggen",
       "createFailed": "Afspraak aanmaken mislukt. Probeer het opnieuw.",
@@ -1380,8 +1505,8 @@
     }
   },
   "orders": {
-    "title": "Bestellingen",
-    "description": "Bekijk en beheer alle bestellingen",
+    "title": "Dagontvangsten",
+    "description": "Betalingen per dag. Sluit een dag om ze te bevriezen en naar Scrada te sturen.",
     "date": "Datum",
     "price": "Prijs",
     "vat": "BTW",
@@ -1452,7 +1577,83 @@
       "total": "Totaal",
       "totalExclVat": "Totaal (excl. BTW)",
       "filterByPaymentType": "Filter op betalingstype",
-      "allPaymentTypes": "Alle betalingstypen"
+      "allPaymentTypes": "Alle betalingstypen",
+      "backfillReceipts": "Tickets inhalen",
+      "backfillFailed": "Kon Scrada-tickets niet inhalen.",
+      "backfillSuccess": "Scrada-tickets worden ingehaald."
+    },
+    "receiptNumber": "Ticket",
+    "receiptStatus": "Ticketstatus",
+    "return": {
+      "action": "Retour",
+      "success": "Retourorder aangemaakt.",
+      "failed": "Kon geen retour aanmaken."
+    },
+    "outbox": {
+      "status": "Scrada",
+      "resend": "Opnieuw verzenden",
+      "resent": "Ticket opnieuw in de wachtrij gezet.",
+      "resendFailed": "Kon het ticket niet opnieuw verzenden.",
+      "missing": "Geen Scrada-wachtrijregel voor deze bestelling."
+    },
+    "dayBook": {
+      "empty": "Geen ontvangsten op deze dag.",
+      "closeDay": "Dag sluiten",
+      "closed": "Dag gesloten.",
+      "closeFailed": "Kon de dag niet sluiten.",
+      "closeConfirmTitle": "Dagen sluiten",
+      "closeConfirmDescription": "Deze actie sluit {count} dagen. Controleer de lijst voordat je verdergaat.",
+      "closedState": "Gesloten",
+      "openState": "Open",
+      "unpaid": "Onbetaald",
+      "lock": "Vergrendelen",
+      "locked": "Betaling vergrendeld.",
+      "lockFailed": "Kon de betaling niet vergrendelen.",
+      "lockedState": "Vergrendeld",
+      "refund": "Terugbetaling",
+      "correction": "Correctie",
+      "correctionReason": "Waarom is deze correctie nodig?",
+      "correctionAmount": "Correctiebedrag, negatief om te verminderen",
+      "correctionFailed": "Kon de correctie niet opslaan.",
+      "corrected": "Correctie opgeslagen.",
+      "invoiceNumber": "Factuurnummer",
+      "invoiceRequired": "Vul het factuurnummer in.",
+      "invoiceFailed": "Kon dit ticket niet omzetten naar een factuur.",
+      "invoiced": "Ticket omgezet naar een factuur.",
+      "convertInvoice": "Omzetten naar factuur",
+      "views": {
+        "board": "Overzicht",
+        "table": "Tabel",
+        "legacy": "Lijst"
+      },
+      "monthTotal": "Totaal ontvangen",
+      "toClose": "Nog te sluiten",
+      "toCloseCount": "{count} dagen",
+      "oldestOpen": "Oudste: {date}",
+      "outstanding": "Openstaand",
+      "outstandingCount": "{count} tickets",
+      "outstandingHint": "Onbetaald of gedeeltelijk",
+      "transactions": "Transacties",
+      "averagePayment": "Gemiddelde betaling",
+      "averageHint": "Per transactie",
+      "noAverage": "—",
+      "vsLastMonth": "vs vorige maand",
+      "previousValue": "Vorige maand {value}",
+      "dailySeries": "Cumulatieve ontvangsten deze maand",
+      "closedSection": "Gesloten",
+      "tickets": "tickets",
+      "noTickets": "Geen tickets",
+      "incomplete": "niet volledig betaald",
+      "time": "Tijd",
+      "paid": "Betaald",
+      "closeEarlier": "Sluit eerst de oudste open dag.",
+      "futureDay": "Komende dagen"
+    },
+    "refund": {
+      "action": "Refund",
+      "success": "Refund started.",
+      "failed": "Could not refund this payment.",
+      "missing": "No paid payment on this receipt."
     }
   },
   "orderPanel": {
@@ -1469,7 +1670,8 @@
     },
     "fields": {
       "method": "Methode",
-      "amount": "Bedrag"
+      "amount": "Bedrag",
+      "date": "Datum"
     },
     "actions": {
       "openOrder": "Bestelling openen",
@@ -1499,7 +1701,11 @@
       "deleteOrderFailed": "Bestelling verwijderen mislukt",
       "deletePaymentFailed": "Betaling verwijderen mislukt",
       "updateItemFailed": "Item kon niet worden bijgewerkt",
-      "deleteItemFailed": "Item verwijderen mislukt"
+      "deleteItemFailed": "Item verwijderen mislukt",
+      "paymentDateFuture": "Betalingen kunnen niet op een toekomstige dag worden geboekt",
+      "paymentDateClosed": "Deze dag is gesloten. Gebruik een correctie om een gesloten dag aan te passen",
+      "paymentDateInvalid": "Kies een geldige betaaldatum",
+      "paymentDateYear": "Betalingen kunnen alleen in het huidige jaar worden geboekt"
     },
     "success": {
       "paymentUpdated": "Betaling bijgewerkt",
@@ -1542,5 +1748,170 @@
     "resetPasswordTitle": "Kies een nieuw wachtwoord",
     "resetPasswordBody": "Kies een nieuw wachtwoord voor {email}.",
     "savePassword": "Wachtwoord opslaan"
+  },
+  "stock": {
+    "title": "Voorraad",
+    "description": "Locatievoorraad, bewegingen en de kassasessie",
+    "needLocation": "Kies een locatie om de voorraad te bekijken.",
+    "empty": "Geen voorraadregels",
+    "noLowStock": "Geen artikelen met lage voorraad",
+    "valuationTotal": "Waarde",
+    "tabs": {
+      "valuation": "Waardering",
+      "lowStock": "Lage voorraad",
+      "movements": "Bewegingen",
+      "vouchers": "Vouchers"
+    },
+    "columns": {
+      "onHand": "Op voorraad",
+      "available": "Beschikbaar",
+      "avgCost": "Gem. kost",
+      "valuation": "Waarde",
+      "when": "Wanneer",
+      "delta": "Wijziging",
+      "reason": "Reden"
+    },
+    "cash": {
+      "title": "Kassasessie",
+      "description": "Voor deze locatie wordt automatisch één kassa gebruikt.",
+      "open": "Open",
+      "closedStatus": "Gesloten",
+      "openAction": "Sessie openen",
+      "close": "Sessie sluiten",
+      "opened": "Kassasessie geopend.",
+      "closed": "Kassasessie gesloten.",
+      "openFailed": "Kon de kassasessie niet openen.",
+      "closeFailed": "Kon de kassasessie niet sluiten.",
+      "counted": "Geteld kasgeld",
+      "countedRequired": "Voer het getelde kasgeld in.",
+      "note": "Notitie",
+      "float": "Beginbedrag",
+      "openedAt": "Geopend"
+    },
+    "voucher": {
+      "code": "Code",
+      "kind": "Kind",
+      "balance": "Balance",
+      "sell": "Sell voucher",
+      "sold": "Voucher sold.",
+      "failed": "Could not sell the voucher.",
+      "empty": "No vouchers yet",
+      "multi": "Multi-purpose",
+      "single": "Single-purpose"
+    }
+  },
+  "purchasing": {
+    "title": "Inkoop",
+    "description": "Ontvangen inkopen voor deze locatie",
+    "tabs": {
+      "orders": "Inkopen",
+      "suppliers": "Leveranciers"
+    },
+    "addSupplier": "Leverancier toevoegen",
+    "addPo": "Nieuwe inkooporder",
+    "supplier": "Leverancier",
+    "product": "Product",
+    "quantity": "Aantal",
+    "supplierCreated": "Leverancier aangemaakt.",
+    "poCreated": "Inkoop opgeslagen. Voorraad is bijgewerkt.",
+    "saveFailed": "Kon niet opslaan.",
+    "sendFailed": "Kon de inkooporder niet verzenden.",
+    "receiveFailed": "Kon deze regel niet ontvangen.",
+    "supplierNameRequired": "Voer een leveranciersnaam in.",
+    "poRequired": "Kies een leverancier, product en aantal.",
+    "receiveQtyRequired": "Voer een te ontvangen aantal in.",
+    "noSuppliers": "Nog geen leveranciers",
+    "noOrders": "Geen inkooporders voor deze locatie",
+    "transferTitle": "Transfer",
+    "toLocation": "To location",
+    "sendTransfer": "Send transfer",
+    "transferSent": "Transfer sent.",
+    "transferRequired": "Choose a product, destination and quantity.",
+    "countTitle": "Voorraadtelling",
+    "startCount": "Telling starten",
+    "countStarted": "Telling gestart.",
+    "scanCode": "Barcode",
+    "scan": "Scannen",
+    "counted": "Geteld.",
+    "reviewCount": "Telling nakijken",
+    "backToCount": "Terug naar telling",
+    "applyCount": "Telling toepassen",
+    "countApplied": "Telling toegepast.",
+    "scannedQty": "Geteld",
+    "currentStock": "Huidige voorraad",
+    "delta": "Verschil",
+    "unscanned": "Niet gescand",
+    "unchanged": "Ongewijzigd",
+    "unscannedStay": "Niet-gescande producten blijven ongewijzigd, tenzij je ze als nul telt.",
+    "countUnscannedAsZero": "Niet-gescande producten als nul tellen",
+    "unknownCode": "Onbekende barcode",
+    "backbarTitle": "Verbruik registreren",
+    "recordBackbar": "Verbruik registreren",
+    "backbarSaved": "Verbruik geregistreerd."
+  },
+  "kasboek": {
+    "title": "Kasboek",
+    "description": "Noteer elke cashbeweging van deze locatie. Het saldo loopt door.",
+    "needLocation": "Kies een locatie om het kasboek te bekijken.",
+    "loading": "Laden...",
+    "loadFailed": "Kon het kasboek niet laden.",
+    "startTitle": "Kasboek starten",
+    "startHint": "Geef de startdatum en het beginsaldo in. Daarna blijft elke ingave zichtbaar.",
+    "startDate": "Startdatum",
+    "openingBalance": "Beginsaldo",
+    "openingRequired": "Vul een beginsaldo in.",
+    "start": "Kasboek starten",
+    "started": "Kasboek gestart.",
+    "startFailed": "Kon het kasboek niet starten.",
+    "addTitle": "Transactie toevoegen in het kasboek",
+    "balance": "Saldo",
+    "lastDate": "Laatste ingave",
+    "date": "Datum",
+    "type": "Type",
+    "income": "Inkomst",
+    "expense": "Uitgave",
+    "amountInOut": "Inkomst/uitgave",
+    "newBalance": "Nieuw saldo na ingave",
+    "descriptionLabel": "Omschrijving",
+    "descriptionPlaceholder": "Voeg een beschrijving toe",
+    "add": "Toevoegen",
+    "amount": "Bedrag",
+    "amountRequired": "Vul een bedrag in.",
+    "balanceBelowZero": "Het saldo mag niet onder nul gaan.",
+    "dateBeforeLast": "De datum mag niet voor de laatste ingave liggen.",
+    "dateInFuture": "De datum mag niet in de toekomst liggen.",
+    "notStarted": "Start eerst het kasboek.",
+    "lineSaved": "Kasboeklijn toegevoegd.",
+    "lineFailed": "Kon de kasboeklijn niet toevoegen.",
+    "overview": "Overzicht",
+    "types": {
+      "opening": "Beginsaldo",
+      "customer_cash": "Contante betaling klant",
+      "supplier_cash": "Contante betaling leverancier",
+      "correction": "Correctie",
+      "cash_takings": "Dagontvangst (betaald in cash)",
+      "private_withdrawal": "Geldopname privé",
+      "bank_to_cash": "Overboeking van bank naar kasboek",
+      "cash_to_bank": "Overboeking van kasboek naar bank",
+      "private_deposit": "Storting privé"
+    }
+  },
+  "dagontvangsten": {
+    "title": "Dagontvangsten",
+    "description": "Wat er op deze dag binnenkwam, per betaalwijze.",
+    "date": "Datum",
+    "needLocation": "Kies een locatie om de dagontvangsten te bekijken.",
+    "loading": "Laden...",
+    "loadFailed": "Kon de dagontvangsten niet laden.",
+    "total": "Totaal",
+    "when": "Tijd",
+    "receipt": "Bon",
+    "client": "Klant",
+    "method": "Betaalwijze",
+    "amount": "Bedrag",
+    "empty": "Geen ontvangsten op deze dag.",
+    "bancontact": "Bancontact",
+    "voucher": "Cadeaubon",
+    "unknownMethod": "Andere"
   }
 }

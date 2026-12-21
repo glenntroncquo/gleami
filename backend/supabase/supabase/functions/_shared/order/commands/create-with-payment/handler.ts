@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { orderRepository } from "../../repository.ts";
 import { appointmentRepository } from "../../../appointment/repository.ts";
+import { supabaseAdmin } from "../../../infrastructure/supabase/client.ts";
 import { clientRepository } from "../../../client/repository.ts";
 import { stripe } from "../../../infrastructure/stripe/client.ts";
 import { resolveBookingLocation } from "../../../location/resolve.ts";
@@ -43,13 +44,17 @@ export type CreateOrderWithPaymentOutcome =
   | { outcome: "missing_client_secret" }
   | { outcome: "stripe_error"; message: string; statusCode: number };
 
-function mapPaymentState(paid: boolean): {
+function mapPaymentState(paid: boolean, paidAt?: string | null): {
   status: string;
   payment_status: string;
   paid_at: string | null;
 } {
   if (paid) {
-    return { status: "succeeded", payment_status: "paid", paid_at: new Date().toISOString() };
+    return {
+      status: "succeeded",
+      payment_status: "paid",
+      paid_at: paidAt || new Date().toISOString(),
+    };
   }
   return { status: "pending", payment_status: "unpaid", paid_at: null };
 }
@@ -261,7 +266,7 @@ export async function createOrderWithPaymentHandler(
             provider_account_id: destinationAccountId,
             ...(client_id && { client_id }),
           },
-        });
+        }, { stripeAccount: destinationAccountId });
 
         paymentIntentId = paymentIntent.id;
         clientSecret = paymentElementClientSecret(paymentIntent);
@@ -292,10 +297,26 @@ export async function createOrderWithPaymentHandler(
       }
     }
 
-    const mappedState = mapPaymentState(paymentInput.paid);
+    const mappedState = mapPaymentState(paymentInput.paid, date);
 
     let payment;
+    let redeemedVoucherId: string | null = null;
     try {
+      if (paymentInput.payment_type === "voucher") {
+        const code = (paymentInput.voucher_code || "").trim();
+        if (!code) {
+          throw new Error("voucher code is required");
+        }
+        const { data: voucher, error: redeemError } = await supabaseAdmin.rpc("redeem_voucher", {
+          p_company_id: company_id,
+          p_code: code,
+          p_amount: paymentInput.amount,
+        });
+        if (redeemError || !voucher) {
+          throw new Error(redeemError?.message || "voucher redeem failed");
+        }
+        redeemedVoucherId = voucher.id;
+      }
       payment = await orderRepository.createPayment({
         orderId: order.id,
         companyId: company_id,
@@ -309,7 +330,23 @@ export async function createOrderWithPaymentHandler(
         paidAt: mappedState.paid_at,
         providerPaymentIntentId: paymentIntentId,
       });
+      if (redeemedVoucherId) {
+        await supabaseAdmin.from("payment").update({ voucher_id: redeemedVoucherId }).eq("id", payment.id);
+      }
     } catch (error) {
+      if (redeemedVoucherId) {
+        const { data: voucher } = await supabaseAdmin
+          .from("voucher")
+          .select("balance")
+          .eq("id", redeemedVoucherId)
+          .maybeSingle();
+        if (voucher) {
+          await supabaseAdmin
+            .from("voucher")
+            .update({ balance: Number(voucher.balance) + paymentInput.amount })
+            .eq("id", redeemedVoucherId);
+        }
+      }
       await rollbackCreatedOrder(order.id, createdPaymentIntentIds);
       throw error;
     }

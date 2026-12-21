@@ -1,6 +1,6 @@
 import { Pressable } from '@/components/pressable-scale';
 import { AppIcon } from '@/components/app-icon';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { DeviceEventEmitter, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { TaxonomyChipPicker } from '@/components/taxonomy-chip-picker';
 import { Button, ErrorBanner, Field, FieldRow, FormScreen, ListGroup, SwitchRow, TextField, useModalHeader } from '@/components/ui';
 import { Colors, Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
+import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import {
   ProductTaxonomyRow,
@@ -31,13 +32,15 @@ export default function NewProductScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { companyId } = useAuth();
+  const { locationId } = useLocation();
+  const { barcode: barcodeParam, fromStockScan } = useLocalSearchParams<{ barcode?: string; fromStockScan?: string }>();
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
   const modalHeader = useModalHeader();
 
   const [name, setName] = React.useState('');
   const [sku, setSku] = React.useState('');
-  const [barcode, setBarcode] = React.useState('');
+  const [barcode, setBarcode] = React.useState(barcodeParam?.trim() ?? '');
   const [description, setDescription] = React.useState('');
   const [costPrice, setCostPrice] = React.useState('');
   const [priceInclVat, setPriceInclVat] = React.useState('');
@@ -91,7 +94,11 @@ export default function NewProductScreen() {
         active,
         productCategoryId: categoryId,
         productLineId: lineId,
-      });
+      }, locationId);
+      if (fromStockScan === '1') {
+        router.back();
+        return;
+      }
       router.replace({ pathname: '/products/[id]', params: { id: product.id } });
     } catch {
       setErrorMessage(t('products.failedToSave'));
@@ -201,7 +208,7 @@ export default function NewProductScreen() {
             keyboardType="decimal-pad"
           />
           <TextField
-            label={t('products.form.stockQty')}
+            label={t('products.form.openingStock')}
             placeholder="0"
             value={stockQty}
             onChangeText={setStockQty}

@@ -44,9 +44,8 @@ describe("card Payment Element PI params", () => {
       currency: "eur",
       payment_method_types: ["card"],
       capture_method: "automatic",
-      transfer_data: { destination: "acct_dest" },
-      application_fee_amount: 0,
     });
+    expect(params).not.toHaveProperty("transfer_data");
     expect(JSON.stringify(params)).not.toContain("card_present");
   });
 

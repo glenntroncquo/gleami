@@ -39,3 +39,14 @@ export function asLocationClient(
 export function locationClient() {
   return asLocationClient();
 }
+
+export type RangeQuery = PromiseLike<{ data: unknown; error: LocationQueryError }> & {
+  eq: (column: string, value: string | boolean | number) => RangeQuery;
+  gte: (column: string, value: string) => RangeQuery;
+  lte: (column: string, value: string) => RangeQuery;
+  lt: (column: string, value: string) => RangeQuery;
+};
+
+export function asRangeQuery(query: unknown): RangeQuery {
+  return query as RangeQuery;
+}

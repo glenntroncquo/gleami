@@ -6,6 +6,7 @@ import { BadResponse, OkResponse } from "@/shared/responses";
 import { RepositoryError } from "@/shared/errors";
 import { handlePaymentWebhookEvent } from "../_shared/order/commands/handle-payment-webhook/handler.ts";
 import { handleAccountUpdatedEvent } from "../_shared/company/commands/sync-account-from-webhook/handler.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const STRIPE_WEBHOOK_SECRET = Deno.env.get("STRIPE_WEBHOOK_SECRET");
 if (!STRIPE_WEBHOOK_SECRET) {
@@ -68,6 +69,18 @@ Deno.serve(async (req) => {
       return new BadResponse("Invalid signature", 400, verificationError);
     }
     console.log("Webhook signature verified. Event type:", event.type, "Event ID:", event.id);
+
+    if (
+      event.type === "charge.refunded"
+      || event.type === "refund.created"
+      || event.type === "refund.updated"
+      || event.type === "refund.failed"
+      || event.type === "charge.dispute.created"
+      || event.type === "charge.dispute.closed"
+    ) {
+      await recordStripeMoneyEvent(event);
+      return new OkResponse({ success: true, message: "Refund or dispute recorded" });
+    }
 
     if (event.type === "account.updated") {
       const accountResult = await handleAccountUpdatedEvent(event);
@@ -156,3 +169,53 @@ Deno.serve(async (req) => {
     );
   }
 });
+
+async function recordStripeMoneyEvent(event: Stripe.Event) {
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const object = event.data.object as Stripe.Refund | Stripe.Dispute | Stripe.Charge;
+  const paymentIntentId =
+    "payment_intent" in object && object.payment_intent
+      ? (typeof object.payment_intent === "string" ? object.payment_intent : object.payment_intent.id)
+      : null;
+  const { data: payment } = paymentIntentId
+    ? await supabase.from("payment").select("id, company_id, order_id, amount").eq("provider_payment_intent_id", paymentIntentId).maybeSingle()
+    : { data: null };
+  if (!payment) return;
+
+  if (event.type.startsWith("refund.") || event.type === "charge.refunded") {
+    const refund = event.type === "charge.refunded"
+      ? (object as Stripe.Charge).refunds?.data?.[0]
+      : object as Stripe.Refund;
+    if (!refund) return;
+    await supabase.from("refund").upsert({
+      company_id: payment.company_id,
+      payment_id: payment.id,
+      order_id: payment.order_id,
+      amount: (refund.amount ?? 0) / 100,
+      status: refund.status === "succeeded" ? "succeeded" : refund.status === "failed" ? "failed" : "pending",
+      provider: "stripe",
+      provider_refund_id: refund.id,
+    }, { onConflict: "provider_refund_id" });
+    const refunded = event.type === "charge.refunded" && (object as Stripe.Charge).refunded;
+    await supabase.from("payment").update({
+      status: refunded ? "refunded" : "partially_refunded",
+    }).eq("id", payment.id);
+    return;
+  }
+
+  const dispute = object as Stripe.Dispute;
+  await supabase.from("dispute").upsert({
+    company_id: payment.company_id,
+    payment_id: payment.id,
+    provider: "stripe",
+    provider_dispute_id: dispute.id,
+    amount: (dispute.amount ?? 0) / 100,
+    status: dispute.status,
+    reason: dispute.reason,
+    evidence: {
+      order_id: payment.order_id,
+      charge: dispute.charge,
+    },
+  }, { onConflict: "provider,provider_dispute_id" });
+  await supabase.from("payment").update({ status: "disputed" }).eq("id", payment.id);
+}

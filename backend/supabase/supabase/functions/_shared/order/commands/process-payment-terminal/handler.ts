@@ -24,9 +24,11 @@ export type ProcessPaymentTerminalOutcome =
  * Non-Stripe errors are rethrown - the adapter's generic catch maps those to a plain 500.
  */
 export async function processPaymentTerminalHandler(
-  input: Pick<ProcessPaymentTerminalInput, "reader_id" | "payment_intent_id">,
+  input: Pick<ProcessPaymentTerminalInput, "reader_id" | "payment_intent_id"> & {
+    connected_account_id?: string | null;
+  },
 ): Promise<ProcessPaymentTerminalOutcome> {
-  const { reader_id, payment_intent_id } = input;
+  const { reader_id, payment_intent_id, connected_account_id } = input;
 
   let attempt = 0;
 
@@ -34,9 +36,11 @@ export async function processPaymentTerminalHandler(
     attempt++;
 
     try {
-      const reader = await stripe.terminal.readers.processPaymentIntent(reader_id, {
-        payment_intent: payment_intent_id,
-      });
+      const reader = await stripe.terminal.readers.processPaymentIntent(
+        reader_id,
+        { payment_intent: payment_intent_id },
+        connected_account_id ? { stripeAccount: connected_account_id } : undefined,
+      );
 
       return { outcome: "success", reader };
     } catch (error: any) {

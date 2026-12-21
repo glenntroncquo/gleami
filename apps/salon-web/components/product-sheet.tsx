@@ -10,7 +10,12 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useCompanyId } from "@/lib/company-util";
+import { useCompanyId, useLocationId } from "@/lib/company-util";
+import {
+  fetchProductLocationStock,
+  fetchDefaultVariantId,
+} from "@/lib/inventory";
+import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -80,6 +85,7 @@ export function ProductSheet({
   const t = useTranslations();
   const isMobile = useIsMobile();
   const companyId = useCompanyId();
+  const locationId = useLocationId();
 
   const [name, setName] = useState<string>("");
   const [sku, setSku] = useState<string>("");
@@ -102,6 +108,10 @@ export function ProductSheet({
   const [addLineOpen, setAddLineOpen] = useState(false);
   const [newLineName, setNewLineName] = useState("");
   const [savingLine, setSavingLine] = useState(false);
+  const [locationAvailable, setLocationAvailable] = useState<number | null>(
+    null,
+  );
+  const [createdProductId, setCreatedProductId] = useState<string | null>(null);
 
   const loadTaxonomy = useCallback(async () => {
     if (!companyId) return;
@@ -143,9 +153,9 @@ export function ProductSheet({
       !isLoading &&
       name.trim() !== "" &&
       priceInclVat.trim() !== "" &&
-      stockQty.trim() !== ""
+      (product?.id ? true : stockQty.trim() !== "")
     );
-  }, [isLoading, name, priceInclVat, stockQty]);
+  }, [isLoading, name, priceInclVat, stockQty, product?.id]);
 
   // Net (excl. VAT) from inclusive selling price
   const calculateGrossPrice = (
@@ -205,6 +215,7 @@ export function ProductSheet({
 
   useEffect(() => {
     if (!isOpen) return;
+    setCreatedProductId(null);
     if (product) {
       applyProductToForm(product);
       return;
@@ -236,6 +247,24 @@ export function ProductSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, product?.id]);
 
+  const loadLocationStock = useCallback(async () => {
+    if (!isOpen || !product?.id || !locationId) {
+      setLocationAvailable(null);
+      return;
+    }
+    try {
+      const stock = await fetchProductLocationStock(product.id, locationId);
+      setLocationAvailable(stock?.available ?? 0);
+    } catch (stockError) {
+      console.error("Error loading location stock:", stockError);
+      setLocationAvailable(null);
+    }
+  }, [isOpen, product?.id, locationId]);
+
+  useEffect(() => {
+    void loadLocationStock();
+  }, [loadLocationStock]);
+
   const resetForm = () => {
     setName("");
     setSku("");
@@ -252,6 +281,8 @@ export function ProductSheet({
     setIsLoading(false);
     setAddLineOpen(false);
     setNewLineName("");
+    setLocationAvailable(null);
+    setCreatedProductId(null);
   };
 
   const handleInclVatPriceChange = (value: string) => {
@@ -262,72 +293,107 @@ export function ProductSheet({
     setVatRate(normalizePriceFieldInput(value));
   };
 
+  const persistProduct = async (): Promise<string | null> => {
+    const supabase = createClient();
+    if (!companyId) {
+      toast.error(t("products.error.productCreateFailed"));
+      return null;
+    }
+
+    const inclParsed = parsePriceInput(priceInclVat) || 0;
+    const vatNum = parseFloat(normalizePriceFieldInput(vatRate)) || 21;
+    const netParsed = calculateGrossPrice(inclParsed, vatNum);
+
+    const productData = {
+      name: name.trim(),
+      sku: sku.trim() || null,
+      barcode: barcode.trim() || null,
+      description: description.trim() || null,
+      price_gross: inclParsed,
+      price_net: netParsed,
+      cost_price: costPrice ? parsePriceInput(costPrice) : null,
+      vat_rate: vatNum,
+      active: active,
+      company_id: companyId,
+      updated_at: new Date().toISOString(),
+      product_category_id: productCategoryId,
+      product_line_id: productLineId,
+    };
+
+    const existingId = product?.id ?? createdProductId;
+    if (existingId) {
+      const { company_id: _companyId, ...updateData } = productData;
+      void _companyId;
+      const { error } = await supabase
+        .from("product")
+        .update(updateData)
+        .eq("id", existingId);
+      if (error) {
+        console.error("Error updating product:", error);
+        toast.error(t("products.error.productUpdateFailed"));
+        return null;
+      }
+      return existingId;
+    }
+
+    const openingQty = parseInt(stockQty) || 0;
+    const { data, error } = await supabase
+      .from("product")
+      .insert({
+        ...productData,
+        stock_qty: locationId ? 0 : openingQty,
+        created_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+
+    if (error || !data?.id) {
+      console.error("Error creating product:", error);
+      toast.error(t("products.error.productCreateFailed"));
+      return null;
+    }
+    if (locationId && openingQty !== 0) {
+      const variantId = await fetchDefaultVariantId(data.id);
+      if (!variantId) {
+        toast.error(t("products.error.productCreateFailed"));
+        return null;
+      }
+      const { error: openingError } = await callUntypedRpc(
+        supabase,
+        "record_opening_balance",
+        {
+          p_variant_id: variantId,
+          p_location_id: locationId,
+          p_quantity: openingQty,
+          p_unit_cost: productData.cost_price,
+        },
+      );
+      if (openingError) {
+        console.error("record_opening_balance failed:", openingError);
+        toast.error(t("products.error.productCreateFailed"));
+        return null;
+      }
+    }
+    setCreatedProductId(data.id);
+    return data.id;
+  };
+
   const handleSave = async () => {
     setError(null);
     setIsLoading(true);
 
     try {
-      const supabase = createClient();
-
-      if (!companyId) {
-        toast.error(t("products.error.productCreateFailed"));
+      const savedId = await persistProduct();
+      if (!savedId) {
         setIsLoading(false);
         return;
       }
 
-      const inclParsed = parsePriceInput(priceInclVat) || 0;
-      const vatNum = parseFloat(normalizePriceFieldInput(vatRate)) || 21;
-      const netParsed = calculateGrossPrice(inclParsed, vatNum);
-
-      const productData = {
-        name: name.trim(),
-        sku: sku.trim() || null,
-        barcode: barcode.trim() || null,
-        description: description.trim() || null,
-        price_gross: inclParsed,
-        price_net: netParsed,
-        cost_price: costPrice ? parsePriceInput(costPrice) : null,
-        vat_rate: vatNum,
-        stock_qty: parseInt(stockQty) || 0,
-        active: active,
-        company_id: companyId,
-        updated_at: new Date().toISOString(),
-        product_category_id: productCategoryId,
-        product_line_id: productLineId,
-      };
-
-      if (product?.id) {
-        const { company_id: _companyId, ...updateData } = productData;
-        void _companyId;
-        const { error } = await supabase
-          .from("product")
-          .update(updateData)
-          .eq("id", product.id);
-
-        if (error) {
-          console.error("Error updating product:", error);
-          toast.error(t("products.error.productUpdateFailed"));
-          setIsLoading(false);
-          return;
-        }
-
-        toast.success(t("products.success.productUpdated"));
-      } else {
-        // Create new product
-        const { error } = await supabase.from("product").insert({
-          ...productData,
-          created_at: new Date().toISOString(),
-        });
-
-        if (error) {
-          console.error("Error creating product:", error);
-          toast.error(t("products.error.productCreateFailed"));
-          setIsLoading(false);
-          return;
-        }
-
-        toast.success(t("products.success.productCreated"));
-      }
+      toast.success(
+        product?.id
+          ? t("products.success.productUpdated")
+          : t("products.success.productCreated"),
+      );
 
       // Refresh the products list
       onRefresh();
@@ -490,31 +556,30 @@ export function ProductSheet({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="*:not-first:mt-1.5">
-              <Label htmlFor="product-sku">{t("products.form.sku")}</Label>
-              <Input
-                id="product-sku"
-                type="text"
-                placeholder={t("products.form.skuPlaceholder")}
-                value={sku}
-                onChange={(e) => setSku(e.target.value)}
-                className="text-base"
-              />
-            </div>
-            <div className="*:not-first:mt-1.5">
-              <Label htmlFor="product-barcode">
-                {t("products.form.barcode")}
-              </Label>
-              <Input
-                id="product-barcode"
-                type="text"
-                placeholder={t("products.form.barcodePlaceholder")}
-                value={barcode}
-                onChange={(e) => setBarcode(e.target.value)}
-                className="text-base"
-              />
-            </div>
+          <div className="*:not-first:mt-1.5">
+            <Label htmlFor="product-sku">{t("products.form.sku")}</Label>
+            <Input
+              id="product-sku"
+              type="text"
+              placeholder={t("products.form.skuPlaceholder")}
+              value={sku}
+              onChange={(e) => setSku(e.target.value)}
+              className="text-base"
+            />
+          </div>
+
+          <div className="*:not-first:mt-1.5">
+            <Label htmlFor="product-barcode">
+              {t("products.form.barcode")}
+            </Label>
+            <Input
+              id="product-barcode"
+              type="text"
+              placeholder={t("products.form.barcodePlaceholder")}
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              className="text-base"
+            />
           </div>
 
           <div className="*:not-first:mt-1.5">
@@ -695,18 +760,37 @@ export function ProductSheet({
               />
             </div>
             <div className="*:not-first:mt-1.5">
-              <Label htmlFor="product-stock">
-                {t("products.form.stockQty")}{" "}
-                <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="product-stock"
-                type="number"
-                placeholder="0"
-                value={stockQty}
-                onChange={(e) => setStockQty(e.target.value)}
-                className="text-base"
-              />
+              {product?.id ? (
+                <>
+                  <Label>{t("products.form.locationStock")}</Label>
+                  <Input
+                    id="product-stock"
+                    type="text"
+                    readOnly
+                    value={
+                      locationAvailable == null
+                        ? t("common.notAvailable")
+                        : String(locationAvailable)
+                    }
+                    className="text-base"
+                  />
+                </>
+              ) : (
+                <>
+                  <Label htmlFor="product-stock">
+                    {t("products.form.openingBalance")}{" "}
+                    <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    id="product-stock"
+                    type="number"
+                    placeholder="0"
+                    value={stockQty}
+                    onChange={(e) => setStockQty(e.target.value)}
+                    className="text-base"
+                  />
+                </>
+              )}
             </div>
           </div>
 

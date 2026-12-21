@@ -9,9 +9,11 @@ export type PaymentMethod =
   | "invoice"
   | "bank_transfer"
   | "terminal"
-  | "pay_link";
+  | "pay_link"
+  | "voucher";
 
 export type SplitPayment = {
+  voucherCode?: string;
   id: string;
   method: PaymentMethod;
   amount: number;
@@ -84,7 +86,10 @@ export function buildOrderCreatePayments(
     .map((payment) => ({
       payment_type: toOrderPaymentType(payment.method),
       amount: Math.round(payment.amount * 100) / 100,
-      // Betaallink stays unpaid until the Checkout webhook marks it paid.
-      paid: !isPayLinkMethod(payment.method),
+      // Card, terminal, and pay-link stay unpaid until the provider reports success.
+      paid: !isStripeChargeMethod(payment.method),
+      ...(payment.method === "voucher" && payment.voucherCode
+        ? { voucher_code: payment.voucherCode }
+        : {}),
     }));
 }

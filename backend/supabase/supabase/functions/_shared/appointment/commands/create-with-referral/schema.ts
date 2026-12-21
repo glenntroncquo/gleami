@@ -17,12 +17,15 @@ export const createAppointmentSchema = z
     imageData: z.string().nullable().optional(),
     referralCode: z.string().optional(),
     referral_code: z.string().optional(),
+    policyAccepted: z.boolean().optional(),
+    policy_accepted: z.boolean().optional(),
     ...optionalLocationIdFields,
   })
-  .transform(({ referralCode, referral_code, location_id, locationId, ...rest }) => ({
+  .transform(({ referralCode, referral_code, location_id, locationId, policyAccepted, policy_accepted, ...rest }) => ({
     ...rest,
     referralCode: referralCode ?? referral_code,
     locationId: pickLocationId({ location_id, locationId }),
+    policyAccepted: policyAccepted ?? policy_accepted ?? false,
   }));
 
 export type CreateAppointmentInput = z.infer<typeof createAppointmentSchema>;

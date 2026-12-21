@@ -20,13 +20,14 @@ export const productItemSchema = z.object({
 });
 
 export const paymentItemSchema = z.object({
-  payment_type: z.enum(["cash", "card", "invoice", "bank_transfer"], {
+  payment_type: z.enum(["cash", "card", "invoice", "bank_transfer", "voucher"], {
     errorMap: () => ({
-      message: "Payment type must be one of: cash, card, invoice, bank_transfer",
+      message: "Payment type must be one of: cash, card, invoice, bank_transfer, voucher",
     }),
   }),
   amount: z.number().nonnegative("Payment amount must be non-negative"),
   paid: z.boolean().optional().default(false),
+  voucher_code: z.string().optional(),
 });
 
 // The POS client has historically sent a mix of camelCase and snake_case for
@@ -45,6 +46,7 @@ const rawBodySchema = z.any().transform((raw) => ({
       payment_type: payment.payment_type ?? payment.payment_method ?? payment.type,
       amount: payment.amount,
       paid: payment.paid ?? payment.is_paid ?? false,
+      voucher_code: payment.voucher_code ?? payment.voucherCode,
     }))
     : raw?.payments,
 }));

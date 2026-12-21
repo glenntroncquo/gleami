@@ -52,10 +52,13 @@
     "client": "Clients",
     "pos": "POS",
     "products": "Products",
-    "orders": "Orders",
+    "orders": "Daily takings",
     "billing": "Billing",
     "marketing": "Marketing",
-    "more": "More"
+    "more": "More",
+    "kasboek": "Cash book",
+    "dagontvangsten": "Daily takings",
+    "purchasing": "Purchasing"
   },
   "locations": {
     "switcherLabel": "Location",
@@ -101,7 +104,10 @@
       "refreshNeeded": "The onboarding link expired. Starting a new one.",
       "noAccess": "You need billing access to manage payouts.",
       "noCompany": "No company selected.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "reonboardTitle": "Reconnect Stripe",
+      "reonboardBody": "This payment account needs to be reconnected before charges can continue.",
+      "reonboardCta": "Reconnect Stripe"
     }
   },
   "settings": {
@@ -147,7 +153,11 @@
         "vatPercentage": "VAT percentage",
         "paymentMethodMapping": "Payment method mapping",
         "paymentMethodMappingHint": "Map each payment method to its Scrada payment method ID",
-        "saveScrada": "Save Scrada settings"
+        "saveScrada": "Save Scrada settings",
+        "testConnection": "Test connection",
+        "testSuccess": "Scrada connection succeeded.",
+        "testFailed": "Could not connect to Scrada.",
+        "receiptsGuide": "Enable Scrada, save the company ID and API credentials, then turn the integration on. Finalized receipts are queued and sent automatically. Use Backfill receipts on the Daily takings page if older receipts still need to be sent."
       },
       "timetree": {
         "title": "TimeTree",
@@ -358,6 +368,37 @@
       "desktopHint": "Receive desktop notifications for important updates",
       "appointments": "New appointment alerts",
       "appointmentsHint": "Get notified when a new appointment is booked"
+    },
+    "paymentRules": {
+      "title": "Booking payment rules",
+      "description": "Choose when a booking needs a deposit or full payment, and the cancellation window.",
+      "condition": "Condition",
+      "always": "Always",
+      "firstTime": "First-time client",
+      "recentCancellation": "Recent cancellation or no-show",
+      "minPrice": "Minimum price",
+      "action": "Action",
+      "none": "No payment",
+      "deposit": "Deposit",
+      "full": "Full payment",
+      "amount": "Amount",
+      "amountType": "Amount type",
+      "percentage": "Percentage",
+      "fixed": "Fixed amount",
+      "window": "Cancellation window (hours)",
+      "refundPercent": "Refund percent",
+      "lookback": "Lookback days",
+      "minPriceValue": "Minimum price",
+      "policyText": "Policy text shown at booking",
+      "cardGuarantee": "Card guarantee",
+      "save": "Save rule",
+      "saved": "Payment rule saved."
+    },
+    "mollie": {
+      "title": "Mollie",
+      "description": "Connect the salon's own Mollie account. Gleami does not hold the funds.",
+      "connect": "Connect Mollie",
+      "failed": "Could not start Mollie Connect."
     }
   },
   "dashboard": {
@@ -776,7 +817,8 @@
       "filterByProductLine": "Filter by product line",
       "filterByCategory": "Filter by category",
       "noLine": "No product line",
-      "noCategory": "No category"
+      "noCategory": "No category",
+      "lowStock": "Low stock"
     },
     "addLine": {
       "trigger": "New line",
@@ -808,7 +850,9 @@
       "productCategoryPlaceholder": "Select a category",
       "productLine": "Product line",
       "productLinePlaceholder": "Select a line",
-      "noneOption": "None"
+      "noneOption": "None",
+      "locationStock": "Location stock",
+      "openingBalance": "Opening balance"
     },
     "success": {
       "productCreated": "Product created successfully!",
@@ -819,6 +863,58 @@
       "productCreateFailed": "Failed to create product. Please try again.",
       "productUpdateFailed": "Failed to update product. Please try again.",
       "productDeleteFailed": "Failed to delete product. Please try again."
+    },
+    "filterByNameSkuOrBarcode": "Filter by name, SKU or barcode...",
+    "barcode": {
+      "generate": "Generate",
+      "generated": "In-store barcode generated.",
+      "generateFailed": "Could not generate a barcode.",
+      "saveFirst": "Enter the product name and price first."
+    },
+    "adjust": {
+      "open": "Adjust stock",
+      "title": "Adjust stock",
+      "reason": "Reason",
+      "delta": "Quantity change",
+      "note": "Note",
+      "success": "Stock adjusted.",
+      "failed": "Could not adjust stock.",
+      "needLocation": "Select a location to adjust stock.",
+      "invalidDelta": "Enter a quantity change other than zero.",
+      "reasons": {
+        "damage": "Damage",
+        "expiry": "Expiry",
+        "theft": "Theft",
+        "internal_use": "Internal use",
+        "stock_found": "Stock found",
+        "manual_correction": "Manual correction",
+        "receive_scan": "Receive scan"
+      }
+    },
+    "receive": {
+      "open": "Add stock",
+      "title": "Add stock",
+      "supplierPlaceholder": "Choose a supplier",
+      "quantity": "Quantity",
+      "addLine": "Add product",
+      "removeLine": "Remove line",
+      "save": "Add stock",
+      "success": "Stock added.",
+      "required": "Choose a supplier, product and quantity.",
+      "needLocation": "Select a location to add stock."
+    },
+    "backbar": {
+      "open": "Backbar usage",
+      "title": "Backbar usage",
+      "description": "Record how much of {name} was used in the salon.",
+      "quantity": "Quantity",
+      "currentStock": "Current stock",
+      "save": "Record usage",
+      "success": "Usage recorded.",
+      "invalidQty": "Enter a quantity greater than zero.",
+      "needLocation": "Select a location to record usage.",
+      "failed": "Could not record usage.",
+      "missingVariant": "This product has no stock record."
     }
   },
   "marketing": {
@@ -995,13 +1091,26 @@
       "menu": "Menu",
       "searchPlaceholder": "Search"
     },
+    "voucher": {
+      "sell": "Sell gift card",
+      "title": "Sell gift card",
+      "code": "Code",
+      "amount": "Amount",
+      "kind": "Type",
+      "multi": "For several treatments or products",
+      "single": "For one treatment or product",
+      "sold": "Gift card sold.",
+      "failed": "Could not sell the gift card.",
+      "codeRequired": "Enter a code."
+    },
     "paymentMethods": {
       "cash": "Cash",
       "card": "Credit/Debit Card",
       "terminal": "Card terminal",
       "payLink": "Pay link",
       "invoice": "Invoice",
-      "bankTransfer": "Bank Transfer"
+      "bankTransfer": "Bank Transfer",
+      "voucher": "Gift card"
     },
     "payLink": {
       "emailRequired": "A client email is required to send a pay link.",
@@ -1020,7 +1129,10 @@
       "cardUnavailable": "Card payments are unavailable until this company can accept charges. Finish Stripe setup in Billing.",
       "goToBilling": "Open Billing",
       "chargesNotEnabled": "Card charges are not enabled. Finish Stripe setup in Billing."
-    }
+    },
+    "availableStock": "{count} available",
+    "stockExceeded": "{name}: only {available} available at this location.",
+    "barcodeNotFound": "No product found for that barcode."
   },
   "clients": {
     "title": "Clients",
@@ -1050,7 +1162,14 @@
     "checkout": "Checkout",
     "checkoutGeneral": "Checkout products or treatments for this client",
     "checkoutAppointment": "Checkout this appointment",
-    "checkoutMobileUnavailable": "Checkout is available on desktop only. Please use a larger screen or the POS page."
+    "checkoutMobileUnavailable": "Checkout is available on desktop only. Please use a larger screen or the POS page.",
+    "business": "Business client",
+    "companyName": "Company name",
+    "vatNumber": "VAT number",
+    "billingStreet": "Billing street",
+    "billingPostal": "Postal code",
+    "billingCity": "City",
+    "peppolId": "Peppol ID"
   },
   "treatments": {
     "title": "Treatments",
@@ -1088,6 +1207,7 @@
       "colorPlaceholder": "Enter color (e.g., blue, red, green)",
       "optionNamePlaceholder": "Enter option name",
       "optionPrice": "Price (€)",
+      "vatRate": "VAT %",
       "optionDuration": "Duration for client (minutes)",
       "optionActualDuration": "Duration for staff (minutes)",
       "priceOption": "Price Option",
@@ -1277,6 +1397,11 @@
     "error": {
       "companyIdNotFound": "Company ID not found. Please check your account settings.",
       "missingFields": "Please fill in all required fields",
+      "selectTreatment": "Select a treatment",
+      "selectVariant": "Select a variant",
+      "selectStaff": "Select a staff member",
+      "enterStartTime": "Enter a start time as HH:MM",
+      "enterEndTime": "Enter an end time as HH:MM",
       "timeError": "Time must be between {start}:00 and {end}:59",
       "dateError": "End date cannot be before start date",
       "createFailed": "Failed to create appointment. Please try again.",
@@ -1380,8 +1505,8 @@
     }
   },
   "orders": {
-    "title": "Orders",
-    "description": "View and manage all orders",
+    "title": "Daily takings",
+    "description": "Payments grouped by day. Close a day to freeze it and send it to Scrada.",
     "date": "Date",
     "price": "Price",
     "vat": "VAT",
@@ -1452,7 +1577,83 @@
       "total": "Total",
       "totalExclVat": "Total (excl. VAT)",
       "filterByPaymentType": "Filter by payment type",
-      "allPaymentTypes": "All payment types"
+      "allPaymentTypes": "All payment types",
+      "backfillReceipts": "Backfill receipts",
+      "backfillFailed": "Could not backfill Scrada receipts.",
+      "backfillSuccess": "Scrada receipt backfill started."
+    },
+    "receiptNumber": "Receipt",
+    "receiptStatus": "Receipt status",
+    "return": {
+      "action": "Return",
+      "success": "Return order created.",
+      "failed": "Could not create a return."
+    },
+    "outbox": {
+      "status": "Scrada",
+      "resend": "Resend",
+      "resent": "Receipt queued again.",
+      "resendFailed": "Could not resend the receipt.",
+      "missing": "No Scrada outbox row for this order."
+    },
+    "dayBook": {
+      "empty": "No takings on this day.",
+      "closeDay": "Close day",
+      "closed": "Day closed.",
+      "closeFailed": "Could not close the day.",
+      "closeConfirmTitle": "Close days",
+      "closeConfirmDescription": "This action closes {count} days. Check the list before you continue.",
+      "closedState": "Closed",
+      "openState": "Open",
+      "unpaid": "Unpaid",
+      "lock": "Lock",
+      "locked": "Payment locked.",
+      "lockFailed": "Could not lock the payment.",
+      "lockedState": "Locked",
+      "refund": "Refund",
+      "correction": "Correction",
+      "correctionReason": "Why is this correction needed?",
+      "correctionAmount": "Correction amount, negative to reduce",
+      "correctionFailed": "Could not save the correction.",
+      "corrected": "Correction saved.",
+      "invoiceNumber": "Invoice number",
+      "invoiceRequired": "Enter the invoice number.",
+      "invoiceFailed": "Could not convert this ticket to an invoice.",
+      "invoiced": "Ticket converted to an invoice.",
+      "convertInvoice": "Convert to invoice",
+      "views": {
+        "board": "Overview",
+        "table": "Table",
+        "legacy": "List"
+      },
+      "monthTotal": "Total received",
+      "toClose": "Still to close",
+      "toCloseCount": "{count} days",
+      "oldestOpen": "Oldest: {date}",
+      "outstanding": "Outstanding",
+      "outstandingCount": "{count} tickets",
+      "outstandingHint": "Unpaid or partial",
+      "transactions": "Transactions",
+      "averagePayment": "Average payment",
+      "averageHint": "Per transaction",
+      "noAverage": "—",
+      "vsLastMonth": "vs last month",
+      "previousValue": "Last month {value}",
+      "dailySeries": "Cumulative takings this month",
+      "closedSection": "Closed",
+      "tickets": "tickets",
+      "noTickets": "No tickets",
+      "incomplete": "not fully paid",
+      "time": "Time",
+      "paid": "Paid",
+      "closeEarlier": "Close the oldest open day first.",
+      "futureDay": "Coming days"
+    },
+    "refund": {
+      "action": "Refund",
+      "success": "Refund started.",
+      "failed": "Could not refund this payment.",
+      "missing": "No paid payment on this receipt."
     }
   },
   "orderPanel": {
@@ -1469,7 +1670,8 @@
     },
     "fields": {
       "method": "Method",
-      "amount": "Amount"
+      "amount": "Amount",
+      "date": "Date"
     },
     "actions": {
       "openOrder": "Open order details",
@@ -1499,7 +1701,11 @@
       "deleteOrderFailed": "Failed to delete order",
       "deletePaymentFailed": "Failed to delete payment",
       "updateItemFailed": "Failed to update item",
-      "deleteItemFailed": "Failed to delete item"
+      "deleteItemFailed": "Failed to delete item",
+      "paymentDateFuture": "Payments cannot be booked on a future day",
+      "paymentDateClosed": "This day is closed. Use a correction to change a closed day",
+      "paymentDateInvalid": "Choose a valid payment date",
+      "paymentDateYear": "Payments can only be booked in the current year"
     },
     "success": {
       "paymentUpdated": "Payment updated",
@@ -1542,5 +1748,170 @@
     "resetPasswordTitle": "Choose a new password",
     "resetPasswordBody": "Choose a new password for {email}.",
     "savePassword": "Save password"
+  },
+  "stock": {
+    "title": "Stock",
+    "description": "Location stock, movements and the cash session",
+    "needLocation": "Select a location to view stock.",
+    "empty": "No stock rows",
+    "noLowStock": "No low-stock items",
+    "valuationTotal": "Valuation",
+    "tabs": {
+      "valuation": "Valuation",
+      "lowStock": "Low stock",
+      "movements": "Movements",
+      "vouchers": "Vouchers"
+    },
+    "columns": {
+      "onHand": "On hand",
+      "available": "Available",
+      "avgCost": "Avg cost",
+      "valuation": "Value",
+      "when": "When",
+      "delta": "Change",
+      "reason": "Reason"
+    },
+    "cash": {
+      "title": "Cash session",
+      "description": "One register is used automatically for this location.",
+      "open": "Open",
+      "closedStatus": "Closed",
+      "openAction": "Open session",
+      "close": "Close session",
+      "opened": "Cash session opened.",
+      "closed": "Cash session closed.",
+      "openFailed": "Could not open the cash session.",
+      "closeFailed": "Could not close the cash session.",
+      "counted": "Counted cash",
+      "countedRequired": "Enter the counted cash amount.",
+      "note": "Note",
+      "float": "Opening float",
+      "openedAt": "Opened"
+    },
+    "voucher": {
+      "code": "Code",
+      "kind": "Kind",
+      "balance": "Balance",
+      "sell": "Sell voucher",
+      "sold": "Voucher sold.",
+      "failed": "Could not sell the voucher.",
+      "empty": "No vouchers yet",
+      "multi": "Multi-purpose",
+      "single": "Single-purpose"
+    }
+  },
+  "purchasing": {
+    "title": "Purchasing",
+    "description": "Received purchases for this location",
+    "tabs": {
+      "orders": "Purchases",
+      "suppliers": "Suppliers"
+    },
+    "addSupplier": "Add supplier",
+    "addPo": "New purchase order",
+    "supplier": "Supplier",
+    "product": "Product",
+    "quantity": "Quantity",
+    "supplierCreated": "Supplier created.",
+    "poCreated": "Purchase saved. Stock is updated.",
+    "saveFailed": "Could not save.",
+    "sendFailed": "Could not send the purchase order.",
+    "receiveFailed": "Could not receive this line.",
+    "supplierNameRequired": "Enter a supplier name.",
+    "poRequired": "Choose a supplier, product and quantity.",
+    "receiveQtyRequired": "Enter a receive quantity.",
+    "noSuppliers": "No suppliers yet",
+    "noOrders": "No purchase orders for this location",
+    "transferTitle": "Transfer",
+    "toLocation": "To location",
+    "sendTransfer": "Send transfer",
+    "transferSent": "Transfer sent.",
+    "transferRequired": "Choose a product, destination and quantity.",
+    "countTitle": "Stocktake",
+    "startCount": "Start count",
+    "countStarted": "Count started.",
+    "scanCode": "Barcode",
+    "scan": "Scan",
+    "counted": "Counted.",
+    "reviewCount": "Review count",
+    "backToCount": "Back to count",
+    "applyCount": "Apply count",
+    "countApplied": "Count applied.",
+    "scannedQty": "Counted",
+    "currentStock": "Current stock",
+    "delta": "Change",
+    "unscanned": "Not scanned",
+    "unchanged": "Unchanged",
+    "unscannedStay": "Unscanned products stay unchanged unless you count them as zero.",
+    "countUnscannedAsZero": "Count unscanned as zero",
+    "unknownCode": "Unknown barcode",
+    "backbarTitle": "Back-bar usage",
+    "recordBackbar": "Record usage",
+    "backbarSaved": "Back-bar usage recorded."
+  },
+  "kasboek": {
+    "title": "Cash book",
+    "description": "Record every cash movement for this location. The balance carries forward.",
+    "needLocation": "Choose a location to view the cash book.",
+    "loading": "Loading...",
+    "loadFailed": "Could not load the cash book.",
+    "startTitle": "Start the cash book",
+    "startHint": "Enter the start date and opening balance. After that, every entry stays visible.",
+    "startDate": "Start date",
+    "openingBalance": "Opening balance",
+    "openingRequired": "Enter an opening balance.",
+    "start": "Start cash book",
+    "started": "Cash book started.",
+    "startFailed": "Could not start the cash book.",
+    "addTitle": "Add a cash book transaction",
+    "balance": "Balance",
+    "lastDate": "Last entry",
+    "date": "Date",
+    "type": "Type",
+    "income": "Income",
+    "expense": "Expense",
+    "amountInOut": "Income/expense",
+    "newBalance": "New balance after entry",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Add a description",
+    "add": "Add",
+    "amount": "Amount",
+    "amountRequired": "Enter an amount.",
+    "balanceBelowZero": "The balance cannot go below zero.",
+    "dateBeforeLast": "The date cannot be before the last entry.",
+    "dateInFuture": "The date cannot be in the future.",
+    "notStarted": "Start the cash book first.",
+    "lineSaved": "Cash book line added.",
+    "lineFailed": "Could not add the cash book line.",
+    "overview": "Overview",
+    "types": {
+      "opening": "Opening balance",
+      "customer_cash": "Cash payment customer",
+      "supplier_cash": "Cash payment supplier",
+      "correction": "Correction",
+      "cash_takings": "Daily takings paid in cash",
+      "private_withdrawal": "Private cash withdrawal",
+      "bank_to_cash": "Transfer from bank to cash book",
+      "cash_to_bank": "Transfer from cash book to bank",
+      "private_deposit": "Private deposit"
+    }
+  },
+  "dagontvangsten": {
+    "title": "Daily takings",
+    "description": "What came in on this day, by payment method.",
+    "date": "Date",
+    "needLocation": "Choose a location to view the daily takings.",
+    "loading": "Loading...",
+    "loadFailed": "Could not load the daily takings.",
+    "total": "Total",
+    "when": "Time",
+    "receipt": "Receipt",
+    "client": "Client",
+    "method": "Payment method",
+    "amount": "Amount",
+    "empty": "No takings on this day.",
+    "bancontact": "Bancontact",
+    "voucher": "Gift card",
+    "unknownMethod": "Other"
   }
 }

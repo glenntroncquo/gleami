@@ -6,6 +6,7 @@ import {
   fetchServiceIdsForLocation,
   withLocationId,
 } from "@/lib/location";
+import { attachLocationStock } from "@/lib/inventory";
 
 export function usePOSData(
   companyId: string | null,
@@ -30,9 +31,15 @@ export function usePOSData(
 
         const { data: productsData } = await supabase
           .from("product")
-          .select("id, name, price_gross, stock_qty, sku, vat_rate")
+          .select("id, name, price_gross, stock_qty, sku, vat_rate, barcode")
           .eq("active", true)
           .eq("company_id", companyId);
+
+        const productsWithStock = await attachLocationStock(
+          productsData || [],
+          companyId,
+          locationId,
+        );
 
         const servicesQuery = supabase
           .from("service")
@@ -101,7 +108,7 @@ export function usePOSData(
             !appointment.order_item || appointment.order_item.length === 0
         );
 
-        setProducts(productsData || []);
+        setProducts(productsWithStock);
         setServices(
           ((servicesData || []) as Array<{
             id: string;

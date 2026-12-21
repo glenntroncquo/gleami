@@ -3,7 +3,8 @@ export type PaymentType =
   | "card"
   | "invoice"
   | "bank_transfer"
-  | "pay_link";
+  | "pay_link"
+  | "voucher";
 
 /**
  * Service line for order-create.
@@ -31,6 +32,7 @@ export interface CreateOrderV3PaymentInput {
   payment_type: PaymentType;
   amount: number;
   paid: boolean;
+  voucher_code?: string;
 }
 
 /**

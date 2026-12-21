@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { ProtectedRoute } from "@/components/protected-route";
@@ -21,6 +22,14 @@ import {
   type Category,
 } from "./components";
 import type { PaymentMethod, SplitPayment } from "./components/payment-section";
+import {
+  decideStockAdd,
+  fetchOversellPolicy,
+  findVariantByCode,
+  productAvailable,
+  useBarcodeWedge,
+  type OversellPolicy,
+} from "@/lib/inventory";
 
 export default function POSPage() {
   const t = useTranslations();
@@ -42,7 +51,6 @@ export default function POSPage() {
   const [splitPayments, setSplitPayments] = useState<SplitPayment[]>([
     { id: "payment-1", method: "bank_transfer", amount: 0 },
   ]);
-  const [orderDateTime, setOrderDateTime] = useState<string>("");
   const [editingPriceIndex, setEditingPriceIndex] = useState<number | null>(
     null
   );
@@ -55,12 +63,18 @@ export default function POSPage() {
   const [discountInputWidths, setDiscountInputWidths] = useState<
     Record<number, number>
   >({});
+  const [oversellPolicy, setOversellPolicy] = useState<OversellPolicy>("warn");
   const priceSpanRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
   const discountSpanRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
 
   // Fetch data
   const { products, services, appointments, companyReaderId, loading } =
     usePOSData(companyId, locationId);
+
+  useEffect(() => {
+    if (!companyId) return;
+    void fetchOversellPolicy(companyId).then(setOversellPolicy);
+  }, [companyId]);
 
   // Cart management
   const {
@@ -108,6 +122,9 @@ export default function POSPage() {
     completeSale,
     handleProcessPayment,
     handleSimulatePayment,
+    paymentDate,
+    setPaymentDate,
+    timeZone,
   } = usePaymentProcessing(
     companyId,
     locationId,
@@ -142,8 +159,57 @@ export default function POSPage() {
   };
 
   const handleAddProductToCart = (product: (typeof products)[0]) => {
+    const available = productAvailable(product);
+    const existing = cart.find(
+      (item) => item.id === product.id && item.type === "product",
+    );
+    const nextQty = (existing?.quantity || 0) + 1;
+    const decision = decideStockAdd(nextQty, available, oversellPolicy);
+    if (decision.warn) {
+      toast.warning(
+        t("pos.stockExceeded", { available, name: product.name || "" }),
+      );
+    }
+    if (!decision.allowed) return;
     addToCart(product, "product");
   };
+
+  const handleUpdateQuantity = (index: number, newQuantity: number) => {
+    const item = cart[index];
+    if (item?.type === "product") {
+      const available = item.stockQty ?? 0;
+      const decision = decideStockAdd(newQuantity, available, oversellPolicy);
+      if (decision.warn) {
+        toast.warning(
+          t("pos.stockExceeded", { available, name: item.name }),
+        );
+      }
+      if (!decision.allowed) return;
+    }
+    updateQuantity(index, newQuantity);
+  };
+
+  const handleBarcodeScan = useCallback(
+    async (code: string) => {
+      if (!companyId) return;
+      const variant = await findVariantByCode(companyId, code);
+      if (!variant) {
+        toast.error(t("pos.barcodeNotFound"));
+        return;
+      }
+      const product = products.find((row) => row.id === variant.product_id);
+      if (!product) {
+        toast.error(t("pos.barcodeNotFound"));
+        return;
+      }
+      handleAddProductToCart(product);
+    },
+    // handleAddProductToCart closes over cart/policy; listing products is enough for lookup
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [companyId, products, cart, oversellPolicy, t],
+  );
+
+  useBarcodeWedge(handleBarcodeScan, !loading);
 
   const handleAddServiceToCart = (
     service: (typeof services)[0],
@@ -153,7 +219,7 @@ export default function POSPage() {
   };
 
   const handleCompleteSale = () => {
-    completeSale(splitPayments, orderDateTime);
+    completeSale(splitPayments);
   };
 
   const cartTotal = getTotal();
@@ -211,6 +277,7 @@ export default function POSPage() {
               <POSHeader
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                companyId={companyId}
               />
 
               <CategoryNavigation
@@ -252,7 +319,7 @@ export default function POSPage() {
               onOpenChange={setIsCartExpanded}
               cart={cart}
               clearCart={clearCart}
-              onUpdateQuantity={updateQuantity}
+              onUpdateQuantity={handleUpdateQuantity}
               onUpdatePrice={updatePrice}
               onUpdateDiscount={updateDiscount}
               onRemove={removeFromCart}
@@ -270,8 +337,6 @@ export default function POSPage() {
               onPaymentMethodChange={setSelectedPaymentMethod}
               splitPayments={splitPayments}
               onSplitPaymentsChange={setSplitPayments}
-              orderDateTime={orderDateTime}
-              onOrderDateTimeChange={setOrderDateTime}
               onCompleteSale={handleCompleteSale}
               onProcessPayment={handleProcessPayment}
               onSimulatePayment={handleSimulatePayment}
@@ -284,13 +349,17 @@ export default function POSPage() {
               getTax={getTax}
               getDiscount={getDiscount}
               getTotal={getTotal}
+              paymentDate={paymentDate}
+              onPaymentDateChange={setPaymentDate}
+              timeZone={timeZone}
+              locationId={locationId}
             />
 
             {/* Desktop Cart Sidebar */}
             <CartSidebar
               cart={cart}
               clearCart={clearCart}
-              onUpdateQuantity={updateQuantity}
+              onUpdateQuantity={handleUpdateQuantity}
               onUpdatePrice={updatePrice}
               onUpdateDiscount={updateDiscount}
               onRemove={removeFromCart}
@@ -308,8 +377,6 @@ export default function POSPage() {
               onPaymentMethodChange={setSelectedPaymentMethod}
               splitPayments={splitPayments}
               onSplitPaymentsChange={setSplitPayments}
-              orderDateTime={orderDateTime}
-              onOrderDateTimeChange={setOrderDateTime}
               onCompleteSale={handleCompleteSale}
               onProcessPayment={handleProcessPayment}
               onSimulatePayment={handleSimulatePayment}
@@ -322,6 +389,10 @@ export default function POSPage() {
               getTax={getTax}
               getDiscount={getDiscount}
               getTotal={getTotal}
+              paymentDate={paymentDate}
+              onPaymentDateChange={setPaymentDate}
+              timeZone={timeZone}
+              locationId={locationId}
             />
           </div>
 

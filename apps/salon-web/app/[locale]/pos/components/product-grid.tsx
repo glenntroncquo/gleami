@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { Product } from "./types";
 import { formatPrice, getProductInclusivePrice } from "./utils";
+import { productAvailable } from "@/lib/inventory";
 
 interface ProductGridProps {
   products: Product[];
@@ -19,7 +20,8 @@ export function ProductGrid({
   const filteredProducts = products.filter(
     (product) =>
       product.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.sku?.toLowerCase().includes(searchQuery.toLowerCase())
+      product.sku?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.barcode?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   if (filteredProducts.length === 0) {
@@ -34,7 +36,9 @@ export function ProductGrid({
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-      {filteredProducts.map((product) => (
+      {filteredProducts.map((product) => {
+        const available = productAvailable(product);
+        return (
         <div
           key={product.id}
           className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow cursor-pointer group"
@@ -58,9 +62,9 @@ export function ProductGrid({
                 <div
                   className={cn(
                     "w-2 h-2 rounded-full",
-                    (product.stock_qty || 0) <= 0
+                    available <= 0
                       ? "bg-red-500"
-                      : (product.stock_qty || 0) <= 5
+                      : available <= 5
                       ? "bg-orange-500"
                       : "bg-green-500"
                   )}
@@ -69,20 +73,21 @@ export function ProductGrid({
                   variant="secondary"
                   className={cn(
                     "text-xs w-fit",
-                    (product.stock_qty || 0) <= 0
+                    available <= 0
                       ? "bg-red-100 text-red-800 border-red-200"
-                      : (product.stock_qty || 0) <= 5
+                      : available <= 5
                       ? "bg-orange-100 text-orange-800 border-orange-200"
                       : "bg-green-100 text-green-800 border-green-200"
                   )}
                 >
-                  {product.stock_qty || 0} in stock
+                  {t("pos.availableStock", { count: available })}
                 </Badge>
               </div>
             </div>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -5,6 +5,9 @@ export type Product = {
   stock_qty: number | null;
   sku: string | null;
   vat_rate?: number | null;
+  barcode?: string | null;
+  available?: number | null;
+  variant_id?: string | null;
 };
 
 export type Service = {

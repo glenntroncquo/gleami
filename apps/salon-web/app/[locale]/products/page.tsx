@@ -17,6 +17,7 @@ import {
 } from "@tanstack/react-table";
 import {
   ChevronDownIcon,
+  EllipsisIcon,
   PlusIcon,
   SearchIcon,
   XIcon,
@@ -31,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -48,7 +50,10 @@ import {
   ProductSheet,
   type ProductEditorProduct,
 } from "@/components/product-sheet";
-import { useCompanyId } from "@/lib/company-util";
+import { ReceiveProductsSheet } from "@/components/receive-products-sheet";
+import { BackbarUsageDialog } from "@/components/backbar-usage-dialog";
+import { useCompanyId, useLocationId } from "@/lib/company-util";
+import { attachLocationStock, inventoryClient } from "@/lib/inventory";
 import {
   PAGE_FETCH_TIMEOUT_MS,
   startFailClosedLoad,
@@ -59,7 +64,11 @@ import {
   FILTER_NO_PRODUCT_LINE,
 } from "@/lib/product-taxonomy";
 
-type Product = ProductEditorProduct;
+type Product = ProductEditorProduct & {
+  available?: number;
+  variant_id?: string | null;
+  lowStock?: boolean;
+};
 
 function mergeMultiSelectWithNewOptions(
   prev: string[],
@@ -82,7 +91,7 @@ function mergeMultiSelectWithNewOptions(
 const multiColumnFilterFn: FilterFn<Product> = (row, _columnId, filterValue) => {
   const searchableRowContent = `${row.original.name || ""} ${
     row.original.sku || ""
-  }`.toLowerCase();
+  } ${row.original.barcode || ""}`.toLowerCase();
   const searchTerm = (filterValue ?? "").toLowerCase();
   return searchableRowContent.includes(searchTerm);
 };
@@ -90,6 +99,7 @@ const multiColumnFilterFn: FilterFn<Product> = (row, _columnId, filterValue) => 
 export default function ProductsPage() {
   const t = useTranslations();
   const companyId = useCompanyId();
+  const locationId = useLocationId();
   const [data, setData] = useState<Product[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<
     { id: string; name: string | null }[]
@@ -102,6 +112,9 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isProductSheetOpen, setIsProductSheetOpen] = useState(false);
+  const [isReceiveSheetOpen, setIsReceiveSheetOpen] = useState(false);
+  const [receiveProductId, setReceiveProductId] = useState<string | null>(null);
+  const [backbarProduct, setBackbarProduct] = useState<Product | null>(null);
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -118,6 +131,7 @@ export default function ProductsPage() {
 
   const [selectedLineIds, setSelectedLineIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [collapsedLineKeys, setCollapsedLineKeys] = useState<
     Record<string, boolean>
   >({});
@@ -163,7 +177,31 @@ export default function ProductsPage() {
       if (prodRes.error) {
         console.error("Error fetching products:", prodRes.error);
       } else {
-        setData((prodRes.data || []) as Product[]);
+        const products = (prodRes.data || []) as Product[];
+        const withStock = await attachLocationStock(
+          products,
+          companyId,
+          locationId,
+        );
+        let lowIds = new Set<string>();
+        if (locationId) {
+          const { data: lowRows } = await inventoryClient()
+            .from("low_stock")
+            .select("product_id")
+            .eq("company_id", companyId)
+            .eq("location_id", locationId);
+          lowIds = new Set(
+            ((lowRows || []) as Array<{ product_id: string | null }>)
+              .map((row) => row.product_id)
+              .filter((id): id is string => Boolean(id)),
+          );
+        }
+        setData(
+          withStock.map((product) => ({
+            ...product,
+            lowStock: lowIds.has(product.id),
+          })),
+        );
       }
 
       const cats = (catRes.data || []) as { id: string; name: string | null }[];
@@ -203,7 +241,7 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, locationId]);
 
   useEffect(() => {
     return startFailClosedLoad(
@@ -247,7 +285,8 @@ export default function ProductsPage() {
       const catKey = p.product_category_id ?? FILTER_NO_PRODUCT_CATEGORY;
       const lineOk = allLinesSelected || selectedLineIds.includes(lineKey);
       const catOk = allCatsSelected || selectedCategoryIds.includes(catKey);
-      return lineOk && catOk;
+      const lowOk = !lowStockOnly || Boolean(p.lowStock);
+      return lineOk && catOk && lowOk;
     });
   }, [
     data,
@@ -255,6 +294,7 @@ export default function ProductsPage() {
     selectedCategoryIds,
     allLineFilterIds,
     allCategoryFilterIds,
+    lowStockOnly,
   ]);
 
   const sortedTableData = useMemo(() => {
@@ -335,19 +375,27 @@ export default function ProductsPage() {
         accessorKey: "stock_qty",
         header: t("products.form.stockQty"),
         cell: ({ row }) => {
-          const stock = row.getValue("stock_qty") as number;
+          const stock =
+            locationId && typeof row.original.available === "number"
+              ? row.original.available
+              : ((row.getValue("stock_qty") as number) ?? 0);
           return (
-            <Badge
-              variant={
-                stock > 10
-                  ? "default"
-                  : stock > 0
-                    ? "secondary"
-                    : "destructive"
-              }
-            >
-              {stock}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge
+                variant={
+                  stock > 10
+                    ? "default"
+                    : stock > 0
+                      ? "secondary"
+                      : "destructive"
+                }
+              >
+                {stock}
+              </Badge>
+              {row.original.lowStock ? (
+                <Badge variant="destructive">{t("products.filters.lowStock")}</Badge>
+              ) : null}
+            </div>
           );
         },
       },
@@ -363,8 +411,47 @@ export default function ProductsPage() {
           );
         },
       },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => (
+          <div
+            className="flex justify-end"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label={t("common.actions")}
+                >
+                  <EllipsisIcon className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() => {
+                    setReceiveProductId(row.original.id);
+                    setIsReceiveSheetOpen(true);
+                  }}
+                >
+                  {t("products.receive.open")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setBackbarProduct(row.original)}
+                >
+                  {t("products.backbar.open")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ),
+      },
     ];
-  }, [t]);
+  }, [t, locationId]);
 
   function handleRowClick(product: Product) {
     setSelectedProduct(product);
@@ -563,7 +650,7 @@ export default function ProductsPage() {
                 <div className="relative">
                   <SearchIcon className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder={t("products.filterByNameOrSku")}
+                    placeholder={t("products.filterByNameSkuOrBarcode")}
                     value={
                       (table.getColumn("name")?.getFilterValue() as string) ??
                       ""
@@ -625,6 +712,14 @@ export default function ProductsPage() {
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
+
+                <Button
+                  type="button"
+                  variant={lowStockOnly ? "default" : "outline"}
+                  onClick={() => setLowStockOnly((current) => !current)}
+                >
+                  {t("products.filters.lowStock")}
+                </Button>
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -699,6 +794,30 @@ export default function ProductsPage() {
         isOpen={isProductSheetOpen}
         onClose={() => setIsProductSheetOpen(false)}
         onRefresh={refreshProductData}
+      />
+      <ReceiveProductsSheet
+        open={isReceiveSheetOpen}
+        onOpenChange={(open) => {
+          setIsReceiveSheetOpen(open);
+          if (!open) setReceiveProductId(null);
+        }}
+        onReceived={refreshProductData}
+        initialProductId={receiveProductId}
+      />
+      <BackbarUsageDialog
+        open={Boolean(backbarProduct)}
+        onOpenChange={(open) => {
+          if (!open) setBackbarProduct(null);
+        }}
+        onRecorded={refreshProductData}
+        productId={backbarProduct?.id ?? null}
+        productName={backbarProduct?.name || ""}
+        variantId={backbarProduct?.variant_id}
+        currentStock={
+          locationId && typeof backbarProduct?.available === "number"
+            ? backbarProduct.available
+            : backbarProduct?.stock_qty
+        }
       />
     </ProtectedRoute>
   );

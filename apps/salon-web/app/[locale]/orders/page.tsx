@@ -126,6 +126,7 @@ import { useCompanyId, useCurrentLocation, useLocationId } from "@/lib/company-u
 import { DayBookTable } from "@/components/day-book-table";
 import { DayBookBoard } from "@/components/day-book-board";
 import { DayBookSummary, monthDelta } from "@/components/day-book-summary";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NAV_PERMISSION, type PermissionKey } from "@/lib/auth";
 import { useAuth } from "@/providers/auth-provider";
 import { formatWithLocale } from "@/lib/date-utils";

@@ -28,20 +28,12 @@ Deno.serve(async (req) => {
   const amount = Number(body.amount ?? payment.amount ?? 0);
   let providerRefundId: string | null = null;
   if (payment.payment_provider === "stripe" && payment.provider_payment_intent_id) {
-    const { data: account } = await supabase
-      .from("company_payment_account")
-      .select("provider_account_id, account_kind, migrated_from_account_id")
-      .eq("company_id", companyId)
-      .eq("provider", "stripe")
-      .maybeSingle();
     const refund = await stripe.refunds.create(
       {
         payment_intent: payment.provider_payment_intent_id,
         amount: Math.round(amount * 100),
       },
-      account?.account_kind === "full"
-        ? { stripeAccount: account.provider_account_id, idempotencyKey: body.idempotency_key }
-        : { idempotencyKey: body.idempotency_key },
+      { idempotencyKey: body.idempotency_key },
     );
     providerRefundId = refund.id;
   }

@@ -260,7 +260,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   </motion.div>
                 </SidebarMenuItem>
                 )}
-                {canSee(NAV_PERMISSION.orders) && (
+                {(canSee(NAV_PERMISSION.orders) || canSee(NAV_PERMISSION.kasboek)) && (
                 <SidebarMenuItem>
                   <motion.div
                     whileHover={{ scale: 1.02, x: 4 }}

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlDateSelection } from "@/hooks/use-url-date-selection";
 import {
   ColumnDef,
@@ -126,6 +127,8 @@ import { useCompanyId, useCurrentLocation, useLocationId } from "@/lib/company-u
 import { DayBookTable } from "@/components/day-book-table";
 import { DayBookBoard } from "@/components/day-book-board";
 import { DayBookSummary, monthDelta } from "@/components/day-book-summary";
+import { KasboekPanel } from "@/components/kasboek-panel";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NAV_PERMISSION, type PermissionKey } from "@/lib/auth";
 import { useAuth } from "@/providers/auth-provider";
 import { formatWithLocale } from "@/lib/date-utils";
@@ -217,9 +220,19 @@ function OrdersPage() {
   const t = useTranslations();
   const tAppt = useTranslations("appointments");
   const locale = useLocale();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tKasboek = useTranslations("kasboek");
   const { hasAnyPermission, membershipReady, permissionKeys } = useAuth();
   const canSee = (perms: readonly PermissionKey[]) =>
     !membershipReady || permissionKeys.length === 0 || hasAnyPermission(perms);
+  const canSeeDayBook = canSee(NAV_PERMISSION.dagontvangsten);
+  const canSeeKasboek = canSee(NAV_PERMISSION.kasboek);
+  const [bookView, setBookView] = useState<"day" | "kasboek">(
+    searchParams.get("book") === "kasboek" ? "kasboek" : "day",
+  );
+  const showingKasboek =
+    canSeeKasboek && (bookView === "kasboek" || !canSeeDayBook);
   const isMobile = useIsMobile();
   const companyId = useCompanyId();
   const locationId = useLocationId();
@@ -2006,6 +2019,54 @@ function OrdersPage() {
     }
   }, [closeDetailSheet, companyId, detailOrder, loadOrders, t]);
 
+  const setBook = (next: "day" | "kasboek") => {
+    setBookView(next);
+    const params = new URLSearchParams(window.location.search);
+    if (next === "kasboek") params.set("book", "kasboek");
+    else params.delete("book");
+    const query = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      query ? `${pathname}?${query}` : pathname,
+    );
+  };
+
+  const bookToggle =
+    canSeeDayBook && canSeeKasboek ? (
+      <Tabs
+        value={showingKasboek ? "kasboek" : "day"}
+        onValueChange={(value) => setBook(value as "day" | "kasboek")}
+      >
+        <TabsList>
+          <TabsTrigger value="day">{t("orders.title")}</TabsTrigger>
+          <TabsTrigger value="kasboek">{tKasboek("title")}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    ) : null;
+
+  if (showingKasboek) {
+    return (
+      <ProtectedRoute>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="flex flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-4 md:p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <div>
+                <h1 className="text-2xl font-bold md:text-3xl">{tKasboek("title")}</h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {tKasboek("description")}
+                </p>
+              </div>
+              {bookToggle}
+            </div>
+            <KasboekPanel />
+          </div>
+        </SidebarInset>
+      </ProtectedRoute>
+    );
+  }
+
   return (
     <ProtectedRoute>
       <AppSidebar />
@@ -2019,6 +2080,7 @@ function OrdersPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {bookToggle}
               {showDayBookViews ? (
                 <Tabs
                   value={layout}

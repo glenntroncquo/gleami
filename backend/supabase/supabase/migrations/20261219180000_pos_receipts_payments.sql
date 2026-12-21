@@ -1222,9 +1222,6 @@ alter table public.company_payment_account
   add column if not exists is_default_in_salon boolean not null default true;
 
 update public.company_payment_account set id = gen_random_uuid() where id is null;
-update public.company_payment_account
-set needs_reonboarding = true
-where provider = 'stripe' and account_kind = 'express';
 
 alter table public.company_payment_account alter column id set not null;
 alter table public.company_payment_account drop constraint if exists company_payment_account_pkey;

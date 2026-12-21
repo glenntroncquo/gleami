@@ -99,7 +99,7 @@ export function MobileTabBar() {
       href: `/${currentLocale}/orders`,
       label: t("navigation.orders"),
       icon: RiReceiptLine,
-      permission: NAV_PERMISSION.orders,
+      permission: [...NAV_PERMISSION.orders, ...NAV_PERMISSION.kasboek],
     },
     {
       href: `/${currentLocale}/products`,

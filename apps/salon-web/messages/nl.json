@@ -662,6 +662,8 @@
       "staff": "Personeelslid",
       "selectStaff": "Selecteer personeelslid",
       "date": "Datum",
+      "startDate": "Van",
+      "endDate": "Tot",
       "today": "Vandaag",
       "tomorrow": "Morgen",
       "allDay": "Hele dag",
@@ -674,6 +676,7 @@
       "success": "Onbeschikbaarheid toegevoegd",
       "errorNoStaff": "Selecteer een personeelslid",
       "errorEndBeforeStart": "Eindtijd moet na de starttijd liggen",
+      "errorEndDateBeforeStart": "De einddatum moet op of na de startdatum liggen",
       "errorGeneric": "Kan onbeschikbaarheid niet toevoegen"
     },
     "role": "Rol",

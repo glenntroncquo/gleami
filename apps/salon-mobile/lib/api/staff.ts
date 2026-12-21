@@ -294,7 +294,24 @@ export async function fetchTimeOff(staffId: string, companyId: string, locationI
   return (data as ScheduleException[]) ?? [];
 }
 
-/** Single calendar day only — the web dialog itself has no multi-day range picker. */
+function startOfLocalDay(date: Date) {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
+function eachLocalDay(start: Date, end: Date) {
+  const days: Date[] = [];
+  const cursor = startOfLocalDay(start);
+  const last = startOfLocalDay(end);
+  while (cursor.getTime() <= last.getTime()) {
+    days.push(new Date(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return days;
+}
+
+/** Inserts one single-day absence per calendar day in [date, endDate]. */
 export async function createTimeOff(
   staffId: string,
   companyId: string,
@@ -303,23 +320,27 @@ export async function createTimeOff(
   startMinutes: number,
   endHours: number,
   endMinutes: number,
-  locationId: string
+  locationId: string,
+  endDate: Date = date
 ): Promise<void> {
   const shopId = requireLocationId(locationId);
-  const start = new Date(date);
-  start.setHours(startHours, startMinutes, 0, 0);
-  const end = new Date(date);
   const isEndOfDay = endHours === 23 && endMinutes === 59;
-  end.setHours(endHours, endMinutes, isEndOfDay ? 59 : 0, 0);
-
-  const { error } = await supabase.from('staff_schedule_exception').insert({
-    staff_id: staffId,
-    company_id: companyId,
-    location_id: shopId,
-    starts_at: start.toISOString(),
-    ends_at: end.toISOString(),
-    kind: 'unavailable',
+  const rows = eachLocalDay(date, endDate).map((day) => {
+    const start = new Date(day);
+    start.setHours(startHours, startMinutes, 0, 0);
+    const end = new Date(day);
+    end.setHours(endHours, endMinutes, isEndOfDay ? 59 : 0, 0);
+    return {
+      staff_id: staffId,
+      company_id: companyId,
+      location_id: shopId,
+      starts_at: start.toISOString(),
+      ends_at: end.toISOString(),
+      kind: 'unavailable' as const,
+    };
   });
+
+  const { error } = await supabase.from('staff_schedule_exception').insert(rows);
   if (error) throw error;
 }
 

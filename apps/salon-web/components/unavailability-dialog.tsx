@@ -64,6 +64,21 @@ function staffName(staff: UnavailabilityStaffOption): string {
   return `${staff.firstName || ""} ${staff.lastName || ""}`.trim() || staff.id;
 }
 
+function eachLocalDay(start: Date, end: Date): Date[] {
+  const days: Date[] = [];
+  const cursor = startOfDay(start);
+  const last = startOfDay(end);
+  while (cursor.getTime() <= last.getTime()) {
+    days.push(new Date(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return days;
+}
+
+function formatDay(date: Date): string {
+  return format(date, "EEEE d MMMM yyyy");
+}
+
 export function UnavailabilityDialog({
   open,
   onOpenChange,
@@ -79,22 +94,28 @@ export function UnavailabilityDialog({
 
   const [staffId, setStaffId] = useState<string>("");
   const [date, setDate] = useState<Date>(startOfDay(new Date()));
+  const [endDate, setEndDate] = useState<Date>(startOfDay(new Date()));
   const [startTime, setStartTime] = useState("00:00");
   const [endTime, setEndTime] = useState("23:59");
   const [isSaving, setIsSaving] = useState(false);
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [isStartCalendarOpen, setIsStartCalendarOpen] = useState(false);
+  const [isEndCalendarOpen, setIsEndCalendarOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     if (editBlock) {
       setStaffId(editBlock.staffId);
-      setDate(startOfDay(editBlock.start));
+      const day = startOfDay(editBlock.start);
+      setDate(day);
+      setEndDate(day);
       setStartTime(format(editBlock.start, "HH:mm"));
       setEndTime(format(editBlock.end, "HH:mm"));
       return;
     }
+    const day = startOfDay(defaultDate || new Date());
     setStaffId(defaultStaffId || staffOptions[0]?.id || "");
-    setDate(startOfDay(defaultDate || new Date()));
+    setDate(day);
+    setEndDate(day);
     setStartTime("00:00");
     setEndTime("23:59");
   }, [open, editBlock, defaultStaffId, defaultDate, staffOptions]);
@@ -117,6 +138,24 @@ export function UnavailabilityDialog({
     return value.slice(0, 5);
   };
 
+  const handleStartDateSelect = (next: Date) => {
+    const day = startOfDay(next);
+    setDate(day);
+    if (day.getTime() > endDate.getTime()) {
+      setEndDate(day);
+    }
+    setIsStartCalendarOpen(false);
+  };
+
+  const handleEndDateSelect = (next: Date) => {
+    const day = startOfDay(next);
+    setEndDate(day);
+    if (day.getTime() < date.getTime()) {
+      setDate(day);
+    }
+    setIsEndCalendarOpen(false);
+  };
+
   const handleSave = async () => {
     if (!staffId) {
       toast.error(t("errorNoStaff"));
@@ -127,19 +166,26 @@ export function UnavailabilityDialog({
       return;
     }
 
+    const periodEnd = editBlock ? date : endDate;
+    if (periodEnd.getTime() < date.getTime()) {
+      toast.error(t("errorEndDateBeforeStart"));
+      return;
+    }
+
     const [sh, sm] = startTime.split(":").map(Number);
     const [eh, em] = endTime.split(":").map(Number);
-    const start = new Date(date);
-    start.setHours(sh, sm, 0, 0);
-    const end = new Date(date);
+    const probeStart = new Date(date);
+    probeStart.setHours(sh, sm, 0, 0);
+    const probeEnd = new Date(date);
     // Extend the final minute to 23:59:59 so a full-day block covers the day.
-    end.setHours(eh, em, eh === 23 && em === 59 ? 59 : 0, 0);
+    probeEnd.setHours(eh, em, eh === 23 && em === 59 ? 59 : 0, 0);
 
-    if (end <= start) {
+    if (probeEnd <= probeStart) {
       toast.error(t("errorEndBeforeStart"));
       return;
     }
 
+    const days = eachLocalDay(date, periodEnd);
     setIsSaving(true);
     try {
       const supabase = createClient();
@@ -151,8 +197,8 @@ export function UnavailabilityDialog({
               withOptionalLocationFields(
                 {
                   staff_id: staffId,
-                  starts_at: start.toISOString(),
-                  ends_at: end.toISOString(),
+                  starts_at: probeStart.toISOString(),
+                  ends_at: probeEnd.toISOString(),
                   kind: "unavailable",
                 },
                 locationId,
@@ -160,16 +206,22 @@ export function UnavailabilityDialog({
             )
             .eq("id", editBlock.id)
         : await supabase.from("staff_schedule_exception").insert(
-            withOptionalLocationFields(
-              {
-                staff_id: staffId,
-                company_id: companyId,
-                starts_at: start.toISOString(),
-                ends_at: end.toISOString(),
-                kind: "unavailable",
-              },
-              locationId,
-            ) as TablesInsert<"staff_schedule_exception">,
+            days.map((day) => {
+              const start = new Date(day);
+              start.setHours(sh, sm, 0, 0);
+              const end = new Date(day);
+              end.setHours(eh, em, eh === 23 && em === 59 ? 59 : 0, 0);
+              return withOptionalLocationFields(
+                {
+                  staff_id: staffId,
+                  company_id: companyId,
+                  starts_at: start.toISOString(),
+                  ends_at: end.toISOString(),
+                  kind: "unavailable",
+                },
+                locationId,
+              );
+            }) as TablesInsert<"staff_schedule_exception">[],
           );
 
       if (error) {
@@ -217,35 +269,101 @@ export function UnavailabilityDialog({
             </Select>
           </div>
 
-          {/* Date */}
-          <div className="space-y-2">
-            <Label>{t("date")}</Label>
-            <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={cn("w-full justify-start text-left font-normal")}
+          {editBlock ? (
+            <div className="space-y-2">
+              <Label>{t("date")}</Label>
+              <Popover
+                open={isStartCalendarOpen}
+                onOpenChange={setIsStartCalendarOpen}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn("w-full justify-start text-left font-normal")}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4 opacity-60" />
+                    {formatDay(date)}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={date}
+                    onSelect={(d) => {
+                      if (d) handleStartDateSelect(d);
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>{t("startDate")}</Label>
+                <Popover
+                  open={isStartCalendarOpen}
+                  onOpenChange={setIsStartCalendarOpen}
                 >
-                  <CalendarIcon className="mr-2 h-4 w-4 opacity-60" />
-                  {format(date, "EEEE d MMMM yyyy")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={(d) => {
-                    if (d) {
-                      setDate(startOfDay(d));
-                      setIsCalendarOpen(false);
-                    }
-                  }}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4 opacity-60" />
+                      <span className="truncate">{format(date, "d MMM yyyy")}</span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={date}
+                      onSelect={(d) => {
+                        if (d) handleStartDateSelect(d);
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="space-y-2">
+                <Label>{t("endDate")}</Label>
+                <Popover
+                  open={isEndCalendarOpen}
+                  onOpenChange={setIsEndCalendarOpen}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4 opacity-60" />
+                      <span className="truncate">
+                        {format(endDate, "d MMM yyyy")}
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={endDate}
+                      onSelect={(d) => {
+                        if (d) handleEndDateSelect(d);
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+          )}
 
           {/* Time inputs */}
           <div className="grid grid-cols-2 gap-3">

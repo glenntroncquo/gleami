@@ -662,6 +662,8 @@
       "staff": "Membre du personnel",
       "selectStaff": "Sélectionnez un membre du personnel",
       "date": "Date",
+      "startDate": "Du",
+      "endDate": "Au",
       "today": "Aujourd'hui",
       "tomorrow": "Demain",
       "allDay": "Toute la journée",
@@ -674,6 +676,7 @@
       "success": "Indisponibilité ajoutée",
       "errorNoStaff": "Veuillez sélectionner un membre du personnel",
       "errorEndBeforeStart": "L'heure de fin doit être postérieure à l'heure de début",
+      "errorEndDateBeforeStart": "La date de fin doit être le même jour ou après la date de début",
       "errorGeneric": "Échec de l'ajout de l'indisponibilité"
     },
     "role": "Rôle",

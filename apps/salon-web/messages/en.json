@@ -678,6 +678,8 @@
       "staff": "Staff member",
       "selectStaff": "Select staff member",
       "date": "Date",
+      "startDate": "From",
+      "endDate": "To",
       "today": "Today",
       "tomorrow": "Tomorrow",
       "allDay": "All day",
@@ -690,6 +692,7 @@
       "success": "Unavailability added",
       "errorNoStaff": "Please select a staff member",
       "errorEndBeforeStart": "End time must be after start time",
+      "errorEndDateBeforeStart": "End date must be on or after the start date",
       "errorGeneric": "Failed to add unavailability"
     },
     "role": "Role",

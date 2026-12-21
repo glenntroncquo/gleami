@@ -11,14 +11,14 @@ import { createTimeOff, deleteTimeOff, fetchAllStaff, fetchTimeOffById, updateTi
 
 const TIME_OFF_EVENT = 'timeOffDraft:setDateTime';
 
-type PresetKey = 'custom' | 'lunch' | 'break' | 'wholeDay';
-type Preset = { key: PresetKey; icon: 'edit' | 'restaurant' | 'coffee' | 'calendar'; minutes?: number };
+type PresetKey = 'custom' | 'wholeDay' | 'lunch';
+type Preset = { key: PresetKey; icon: 'edit' | 'restaurant' | 'calendar'; minutes?: number };
+type PickerField = 'date' | 'endDate' | 'start' | 'end';
 
 const PRESETS: Preset[] = [
   { key: 'custom', icon: 'edit' },
-  { key: 'lunch', icon: 'restaurant', minutes: 30 },
-  { key: 'break', icon: 'coffee', minutes: 15 },
   { key: 'wholeDay', icon: 'calendar' },
+  { key: 'lunch', icon: 'restaurant', minutes: 30 },
 ];
 
 function atTime(base: Date, hours: number, minutes: number) {
@@ -31,6 +31,12 @@ function startOfDay(dateKey?: string) {
   const date = dateKey ? new Date(`${dateKey}T00:00:00`) : new Date();
   date.setHours(0, 0, 0, 0);
   return date;
+}
+
+function startOfLocalDay(date: Date) {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day;
 }
 
 /** Next quarter hour from now, so a new block starts at a sensible slot. */
@@ -54,6 +60,10 @@ function minutesOf(date: Date) {
   return date.getHours() * 60 + date.getMinutes();
 }
 
+function isMultiDay(start: Date, end: Date) {
+  return startOfLocalDay(end).getTime() > startOfLocalDay(start).getTime();
+}
+
 export default function StaffTimeOffNewScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -68,6 +78,7 @@ export default function StaffTimeOffNewScreen() {
   const pickStaff = !params.staffId || !!editId;
 
   const [date, setDate] = React.useState(() => startOfDay(params.date));
+  const [endDate, setEndDate] = React.useState(() => startOfDay(params.date));
   const [startTime, setStartTime] = React.useState(nextQuarter);
   const [endTime, setEndTime] = React.useState(() => addMinutes(nextQuarter(), 30));
   const [preset, setPreset] = React.useState<PresetKey>('custom');
@@ -76,6 +87,12 @@ export default function StaffTimeOffNewScreen() {
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+
+  const applyWholeDay = React.useCallback((day: Date) => {
+    setPreset('wholeDay');
+    setStartTime(atTime(day, 0, 0));
+    setEndTime(atTime(day, 23, 59));
+  }, []);
 
   React.useEffect(() => {
     if (!editId) return;
@@ -87,6 +104,7 @@ export default function StaffTimeOffNewScreen() {
         const end = new Date(entry.ends_at);
         setStaffId(entry.staff_id);
         setDate(atTime(start, 0, 0));
+        setEndDate(atTime(start, 0, 0));
         setStartTime(start);
         setEndTime(end.getHours() === 23 && end.getMinutes() === 59 ? atTime(start, 23, 59) : end);
         if (start.getHours() === 0 && start.getMinutes() === 0 && end.getHours() === 23 && end.getMinutes() === 59) setPreset('wholeDay');
@@ -115,15 +133,30 @@ export default function StaffTimeOffNewScreen() {
   }, [pickStaff, companyId, userId]);
 
   React.useEffect(() => {
-    const sub = DeviceEventEmitter.addListener(TIME_OFF_EVENT, ({ field, value }: { field: 'date' | 'start' | 'end'; value: string }) => {
+    const sub = DeviceEventEmitter.addListener(TIME_OFF_EVENT, ({ field, value }: { field: PickerField; value: string }) => {
       const picked = new Date(value);
+      if (field === 'date') {
+        const next = startOfLocalDay(picked);
+        const resolvedEnd = next.getTime() > endDate.getTime() ? next : endDate;
+        setDate(next);
+        setEndDate(resolvedEnd);
+        if (!editId && isMultiDay(next, resolvedEnd)) applyWholeDay(next);
+        return;
+      }
+      if (field === 'endDate') {
+        const next = startOfLocalDay(picked);
+        const resolvedStart = next.getTime() < date.getTime() ? next : date;
+        setDate(resolvedStart);
+        setEndDate(next);
+        if (!editId && isMultiDay(resolvedStart, next)) applyWholeDay(resolvedStart);
+        return;
+      }
       setPreset('custom');
-      if (field === 'date') setDate(picked);
-      else if (field === 'start') setStartTime(picked);
+      if (field === 'start') setStartTime(picked);
       else setEndTime(picked);
     });
     return () => sub.remove();
-  }, []);
+  }, [applyWholeDay, date, editId, endDate]);
 
   const applyPreset = (next: Preset) => {
     setPreset(next.key);
@@ -135,7 +168,7 @@ export default function StaffTimeOffNewScreen() {
     }
   };
 
-  const openPicker = (field: 'date' | 'start' | 'end', mode: 'date' | 'time', value: Date, title: string) => {
+  const openPicker = (field: PickerField, mode: 'date' | 'time', value: Date, title: string) => {
     router.push({
       pathname: '/date-time-picker',
       params: { mode, value: value.toISOString(), event: TIME_OFF_EVENT, field, title },
@@ -147,12 +180,18 @@ export default function StaffTimeOffNewScreen() {
     ? `${t('calendar.unavailability.hours', { count: Math.floor(durationMinutes / 60) })}${durationMinutes % 60 ? ` ${t('calendar.unavailability.minutes', { count: durationMinutes % 60 })}` : ''}`
     : t('calendar.unavailability.minutes', { count: durationMinutes });
   const invalidRange = durationMinutes <= 0;
+  const invalidDates = !editId && startOfLocalDay(endDate).getTime() < startOfLocalDay(date).getTime();
 
   const dateLabel = date.toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' });
+  const endDateLabel = endDate.toLocaleDateString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' });
 
   const handleSave = async () => {
     if (invalidRange) {
       setError(t('calendar.unavailability.endBeforeStart'));
+      return;
+    }
+    if (invalidDates) {
+      setError(t('calendar.unavailability.endDateBeforeStart'));
       return;
     }
     if (!staffId || !companyId || !locationId) {
@@ -173,7 +212,8 @@ export default function StaffTimeOffNewScreen() {
           startTime.getMinutes(),
           endTime.getHours(),
           endTime.getMinutes(),
-          locationId
+          locationId,
+          endDate
         );
       }
       router.back();
@@ -219,7 +259,7 @@ export default function StaffTimeOffNewScreen() {
         title={title}
         footer={
           <>
-            <Button label={t('client.save')} onPress={handleSave} loading={saving} disabled={invalidRange || deleting} />
+            <Button label={t('client.save')} onPress={handleSave} loading={saving} disabled={invalidRange || invalidDates || deleting} />
             {editId ? (
               <Button label={t('calendar.unavailability.delete')} variant="destructive" onPress={handleDelete} loading={deleting} disabled={saving} />
             ) : null}
@@ -240,11 +280,27 @@ export default function StaffTimeOffNewScreen() {
           </ScrollView>
         </Field>
 
-        <SelectField
-          label={t('calendar.unavailability.date')}
-          value={dateLabel}
-          onPress={() => openPicker('date', 'date', date, t('calendar.unavailability.date'))}
-        />
+        {editId ? (
+          <SelectField
+            label={t('calendar.unavailability.date')}
+            value={dateLabel}
+            onPress={() => openPicker('date', 'date', date, t('calendar.unavailability.date'))}
+          />
+        ) : (
+          <FieldRow>
+            <SelectField
+              label={t('calendar.unavailability.startDate')}
+              value={dateLabel}
+              onPress={() => openPicker('date', 'date', date, t('calendar.unavailability.startDate'))}
+            />
+            <SelectField
+              label={t('calendar.unavailability.endDate')}
+              value={endDateLabel}
+              onPress={() => openPicker('endDate', 'date', endDate, t('calendar.unavailability.endDate'))}
+              error={invalidDates ? t('calendar.unavailability.endDateBeforeStart') : null}
+            />
+          </FieldRow>
+        )}
 
         <FieldRow>
           <SelectField
@@ -280,7 +336,7 @@ export default function StaffTimeOffNewScreen() {
           </Field>
         ) : null}
 
-        <ErrorBanner message={invalidRange ? null : error} />
+        <ErrorBanner message={invalidRange || invalidDates ? null : error} />
       </FormScreen>
     </>
   );

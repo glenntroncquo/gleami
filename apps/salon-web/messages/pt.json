@@ -662,6 +662,8 @@
       "staff": "Membro da equipe",
       "selectStaff": "Selecione um membro da equipe",
       "date": "Data",
+      "startDate": "De",
+      "endDate": "Até",
       "today": "Hoje",
       "tomorrow": "Amanhã",
       "allDay": "Dia todo",
@@ -674,6 +676,7 @@
       "success": "Indisponibilidade adicionada",
       "errorNoStaff": "Selecione um membro da equipe",
       "errorEndBeforeStart": "A hora de término deve ser após a de início",
+      "errorEndDateBeforeStart": "A data de término deve ser igual ou posterior à data de início",
       "errorGeneric": "Falha ao adicionar indisponibilidade"
     },
     "role": "Função",

@@ -35,6 +35,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
 import { fetchDefaultVariants, inventoryClient, recordPurchaseReceipt } from "@/lib/inventory";
+import { InventoryOperations } from "@/components/inventory-operations";
 import { createClient } from "@/lib/supabase/client";
 import {
   PAGE_FETCH_TIMEOUT_MS,
@@ -356,6 +357,7 @@ export default function PurchasingPage() {
               </TabsContent>
             </Tabs>
           )}
+          {locationId ? <InventoryOperations /> : null}
         </div>
       </SidebarInset>
 

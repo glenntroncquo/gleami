@@ -207,6 +207,7 @@ function RootNavigator() {
         <Stack.Screen name="products/index" />
         <Stack.Screen name="products/[id]" />
         <Stack.Screen name="products/new" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="stock/scan" />
         <Stack.Screen name="barcode-scanner" options={{ presentation: 'fullScreenModal', headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!showApp}>

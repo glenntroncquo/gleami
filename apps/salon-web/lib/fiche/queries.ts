@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { recordBackbarUsage, undoBackbarUsage } from "@/lib/inventory";
+import { withLocationId } from "@/lib/location";
 import { createClient } from "@/lib/supabase/client";
 import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 import {
@@ -90,19 +91,20 @@ export async function fetchFicheVisit(appointmentId: string): Promise<OpenVisit>
   };
 }
 
-/** The client's visits on earlier days, newest first. */
+/** The client's visits on earlier days at the visit's own location, newest first. */
 export async function fetchEarlierVisits(
   visit: OpenVisit,
   { offset, limit }: { offset: number; limit: number },
 ): Promise<FicheVisitPage> {
   if (!visit.clientId) return { visits: [], hasMore: false };
-  const { data, error } = await untypedClient()
+  const query = untypedClient()
     .from("appointment")
     .select(`${VISIT_SELECT}, fiche:client_treatment_fiche ( ${FICHE_SELECT} )`)
     .eq("client_id", visit.clientId)
     .eq("is_canceled", false)
     .or(TOOK_PLACE)
-    .lt("start", `${visitDay(visit)}T00:00:00`)
+    .lt("start", `${visitDay(visit)}T00:00:00`);
+  const { data, error } = await withLocationId(query, visit.locationId)
     .order("start", { ascending: false })
     .order("id", { ascending: false })
     // One extra row tells whether there is a next page.
@@ -118,7 +120,7 @@ export async function fetchEarlierVisits(
 /** How many of the visits from fetchEarlierVisits have a filled-in fiche. */
 export async function countEarlierFiches(visit: OpenVisit): Promise<number> {
   if (!visit.clientId) return 0;
-  const { data, error } = await untypedClient()
+  const query = untypedClient()
     .from("appointment")
     .select(
       "id, fiche:client_treatment_fiche!inner ( notes, lines:client_treatment_fiche_line ( id ) )",
@@ -127,6 +129,7 @@ export async function countEarlierFiches(visit: OpenVisit): Promise<number> {
     .eq("is_canceled", false)
     .or(TOOK_PLACE)
     .lt("start", `${visitDay(visit)}T00:00:00`);
+  const { data, error } = await withLocationId(query, visit.locationId);
   if (error) throw new Error(error.message);
   type Row = { fiche: Embedded<{ notes: string | null; lines: unknown[] }> };
   return (data as Row[]).filter((row) => {

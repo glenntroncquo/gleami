@@ -36,6 +36,7 @@ import { useTranslations } from "next-intl";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useFileUpload } from "@/hooks/use-file-upload";
 import { useClientSearch, type ClientSearchResult } from "@/hooks/use-client-search";
+import { ClientSearchListbox } from "@/components/client-search-listbox";
 import { cn } from "@/lib/utils";
 
 import type { CalendarEvent } from "@/components/event-calendar";
@@ -2780,6 +2781,12 @@ export function AppointmentSheet({
     <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <SheetContent
         side={isMobile ? "bottom" : "right"}
+        onEscapeKeyDown={(event) => {
+          if (clientSearch.showDropdown) {
+            event.preventDefault();
+            clientSearch.setShowDropdown(false);
+          }
+        }}
         className={cn(
           "[&>button:first-of-type]:hidden",
           isMobile
@@ -3891,11 +3898,13 @@ export function AppointmentSheet({
                   </div>
 
                   <div className="*:not-first:mt-1.5 relative">
-                    <Label>{t("form.clientEmail")}</Label>
+                    <Label htmlFor="appointment-client-search">{t("form.clientEmail")}</Label>
                     <div className="relative">
                       <Input
+                        id="appointment-client-search"
                         type="email"
                         placeholder={t("form.searchPlaceholder")}
+                        {...clientSearch.getInputProps(selectClient)}
                         value={clientSearch.searchTerm}
                         onChange={(e) => {
                           const value = e.target.value;
@@ -3907,13 +3916,7 @@ export function AppointmentSheet({
                             clientSearch.setShowDropdown(true);
                           }
                         }}
-                        onBlur={() => {
-                          // Delay hiding to allow for click selection
-                          setTimeout(
-                            () => clientSearch.setShowDropdown(false),
-                            200,
-                          );
-                        }}
+                        onBlur={() => clientSearch.setShowDropdown(false)}
                         className="text-base"
                       />
                       {clientSearch.isSearching && (
@@ -3926,27 +3929,11 @@ export function AppointmentSheet({
                       )}
                     </div>
 
-                    {/* Client search dropdown */}
-                    {clientSearch.showDropdown &&
-                      clientSearch.results.length > 0 && (
-                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                        {clientSearch.results.map((client) => (
-                          <button
-                            key={client.id}
-                            type="button"
-                            className="w-full px-4 py-3 text-left hover:bg-gray-50 focus:bg-gray-50 focus:outline-none border-b border-gray-100 last:border-b-0"
-                            onClick={() => selectClient(client)}
-                          >
-                            <div className="font-medium text-sm">
-                              {client.first_name} {client.last_name}
-                            </div>
-                            <div className="text-xs text-gray-500">
-                              {client.email}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    <ClientSearchListbox
+                      search={clientSearch}
+                      label={tPos("clients.searchResults")}
+                      onSelect={selectClient}
+                    />
 
                     {clientSearch.showDropdown &&
                       !clientSearch.isSearching &&

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export type ClientSearchResult = {
@@ -14,6 +21,7 @@ export type ClientSearchResult = {
 export function useClientSearch(options?: { debounceMs?: number; companyId?: string | null }) {
   const debounceMs = options?.debounceMs ?? 350;
   const companyId = options?.companyId;
+  const listboxId = useId();
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   // Only the newest request may write results; a slow answer for "Da" must not
@@ -21,10 +29,16 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
   const requestIdRef = useRef(0);
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [results, setResults] = useState<ClientSearchResult[]>([]);
+  const [results, setResultsState] = useState<ClientSearchResult[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+
+  const setResults = useCallback((next: ClientSearchResult[]) => {
+    setResultsState(next);
+    setActiveIndex(-1);
+  }, []);
 
   const searchClients = useCallback(async (term: string) => {
     const requestId = ++requestIdRef.current;
@@ -62,7 +76,7 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
     } finally {
       if (requestId === requestIdRef.current) setIsSearching(false);
     }
-  }, [companyId]);
+  }, [companyId, setResults]);
 
   const handleChange = useCallback(
     (value: string) => {
@@ -87,7 +101,7 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
     setIsSearching(false);
     setSearchError(false);
     setShowDropdown(false);
-  }, []);
+  }, [setResults]);
 
   useEffect(() => {
     return () => {
@@ -95,11 +109,70 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
     };
   }, []);
 
+  const isOpen = showDropdown && results.length > 0;
+  const optionId = useCallback((index: number) => `${listboxId}-option-${index}`, [listboxId]);
+
+  /**
+   * Combobox wiring for the search input (WAI-ARIA combobox with a listbox
+   * popup): focus stays in the input, arrows move the active option, Enter
+   * picks it, Escape closes the list.
+   */
+  const getInputProps = useCallback(
+    (onSelect: (client: ClientSearchResult) => void) => ({
+      role: "combobox" as const,
+      "aria-autocomplete": "list" as const,
+      "aria-expanded": isOpen,
+      "aria-controls": listboxId,
+      "aria-activedescendant": isOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined,
+      autoComplete: "off",
+      onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+        const count = results.length;
+        switch (event.key) {
+          case "ArrowDown":
+            if (count === 0) return;
+            event.preventDefault();
+            setShowDropdown(true);
+            setActiveIndex((current) => (!isOpen || current >= count - 1 ? 0 : current + 1));
+            return;
+          case "ArrowUp":
+            if (count === 0) return;
+            event.preventDefault();
+            setShowDropdown(true);
+            setActiveIndex((current) => (!isOpen || current <= 0 ? count - 1 : current - 1));
+            return;
+          case "Enter":
+            if (isOpen && activeIndex >= 0 && activeIndex < count) {
+              event.preventDefault();
+              onSelect(results[activeIndex]);
+            }
+            return;
+          case "Escape":
+            if (showDropdown) {
+              event.preventDefault();
+              setShowDropdown(false);
+              setActiveIndex(-1);
+            }
+            return;
+          case "Tab":
+            setShowDropdown(false);
+            return;
+        }
+      },
+    }),
+    [activeIndex, isOpen, listboxId, optionId, results, showDropdown],
+  );
+
   return {
     searchTerm,
     setSearchTerm,
     results,
     setResults,
+    activeIndex,
+    setActiveIndex,
+    isOpen,
+    listboxId,
+    optionId,
+    getInputProps,
     isSearching,
     searchError,
     showDropdown,

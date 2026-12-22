@@ -1172,7 +1172,9 @@
     "noClientsYet": "Aucun client pour l'instant",
     "noSearchResults": "Aucun client ne correspond à « {search} »",
     "loadFailed": "Impossible de charger les clients. Veuillez réessayer.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "searchResults": "Clients correspondants",
+    "openClient": "Ouvrir {name}"
   },
   "treatments": {
     "title": "Traitements",

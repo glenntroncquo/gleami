@@ -1,20 +1,6 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
-const HOURS = Array.from({ length: 24 }, (_, index) =>
-  String(index).padStart(2, "0"),
-);
-const MINUTES = Array.from({ length: 60 }, (_, index) =>
-  String(index).padStart(2, "0"),
-);
 
 export function formatManualTimeInput(raw: string): string {
   let value = raw.replace(/[^\d]/g, "");
@@ -39,12 +25,6 @@ export function formatManualTimeInput(raw: string): string {
   return value.slice(0, 5);
 }
 
-function splitTime(value: string): { hour: string; minute: string } {
-  const match = value.match(/^(\d{2}):(\d{2})$/);
-  if (!match) return { hour: "", minute: "" };
-  return { hour: match[1], minute: match[2] };
-}
-
 export function TimeField({
   id,
   value,
@@ -52,7 +32,6 @@ export function TimeField({
   disabled,
   invalid,
   describedBy,
-  allowManual = true,
 }: {
   id?: string;
   value: string;
@@ -60,62 +39,20 @@ export function TimeField({
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
-  allowManual?: boolean;
 }) {
-  const { hour, minute } = splitTime(value);
-
   return (
-    <div className="space-y-1.5">
-      {allowManual ? (
-        <Input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          placeholder="HH:MM"
-          value={value}
-          disabled={disabled}
-          maxLength={5}
-          aria-invalid={invalid}
-          aria-describedby={describedBy}
-          className="font-mono text-base"
-          onChange={(event) => onChange(formatManualTimeInput(event.target.value))}
-        />
-      ) : null}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-        <Select
-          value={hour || undefined}
-          onValueChange={(nextHour) => onChange(`${nextHour}:${minute || "00"}`)}
-          disabled={disabled}
-        >
-          <SelectTrigger className="h-9" aria-label="Hour">
-            <SelectValue placeholder="--" />
-          </SelectTrigger>
-          <SelectContent>
-            {HOURS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <span className="text-sm text-muted-foreground">:</span>
-        <Select
-          value={minute || undefined}
-          onValueChange={(nextMinute) => onChange(`${hour || "00"}:${nextMinute}`)}
-          disabled={disabled}
-        >
-          <SelectTrigger className="h-9" aria-label="Minute">
-            <SelectValue placeholder="--" />
-          </SelectTrigger>
-          <SelectContent>
-            {MINUTES.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
+    <Input
+      id={id}
+      type="text"
+      inputMode="numeric"
+      placeholder="HH:MM"
+      value={value}
+      disabled={disabled}
+      maxLength={5}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      className="font-mono text-base"
+      onChange={(event) => onChange(formatManualTimeInput(event.target.value))}
+    />
   );
 }

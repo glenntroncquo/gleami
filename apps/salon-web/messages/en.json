@@ -1177,7 +1177,9 @@
     "noClientsYet": "No clients yet",
     "noSearchResults": "No clients match “{search}”",
     "loadFailed": "Couldn't load clients. Please try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "searchResults": "Matching clients",
+    "openClient": "Open {name}"
   },
   "treatments": {
     "title": "Treatments",

@@ -467,8 +467,23 @@ export default function ClientPage() {
                         <TableRow
                           key={row.id}
                           data-state={row.getIsSelected() && "selected"}
-                          className="hover:bg-muted/50 cursor-pointer"
+                          className="hover:bg-muted/50 cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
+                          tabIndex={0}
+                          aria-label={t("clients.openClient", {
+                            name:
+                              `${row.original.first_name ?? ""} ${row.original.last_name ?? ""}`.trim() ||
+                              row.original.email ||
+                              t("common.notAvailable"),
+                          })}
                           onClick={() => handleRowClick(row.original)}
+                          onKeyDown={(event) => {
+                            // Ignore keys from the row's own action buttons.
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              handleRowClick(row.original);
+                            }
+                          }}
                         >
                           {row.getVisibleCells().map((cell) => (
                             <TableCell key={cell.id} className="last:py-0">

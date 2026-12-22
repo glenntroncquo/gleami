@@ -1177,7 +1177,9 @@
     "noClientsYet": "Nog geen klanten",
     "noSearchResults": "Geen klanten gevonden voor “{search}”",
     "loadFailed": "Kan klanten niet laden. Probeer opnieuw.",
-    "retry": "Opnieuw proberen"
+    "retry": "Opnieuw proberen",
+    "searchResults": "Gevonden klanten",
+    "openClient": "{name} openen"
   },
   "treatments": {
     "title": "Behandelingen",

@@ -1369,14 +1369,16 @@
         "close": "Fermer",
         "addItems": "Ajouter des articles",
         "addTreatment": "Ajouter un traitement",
-        "clickToCopy": "Cliquer pour copier"
+        "clickToCopy": "Cliquer pour copier",
+        "copyValue": "Copier {value}"
       },
       "addItemsDialog": {
         "title": "Ajouter des articles au panier",
         "products": "Produits",
         "treatments": "Traitements",
         "noProductsFound": "Aucun produit trouvé",
-        "noTreatmentsFound": "Aucun traitement trouvé"
+        "noTreatmentsFound": "Aucun traitement trouvé",
+        "stock": "Stock"
       },
       "inlinePicker": {
         "searchPlaceholder": "Rechercher des produits (nom, SKU, code-barres)…",

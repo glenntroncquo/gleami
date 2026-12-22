@@ -1374,14 +1374,16 @@
         "close": "Sluiten",
         "addItems": "Items toevoegen",
         "addTreatment": "Behandeling toevoegen",
-        "clickToCopy": "Klik om te kopiëren"
+        "clickToCopy": "Klik om te kopiëren",
+        "copyValue": "Kopieer {value}"
       },
       "addItemsDialog": {
         "title": "Items toevoegen aan winkelwagen",
         "products": "Producten",
         "treatments": "Behandelingen",
         "noProductsFound": "Geen producten gevonden",
-        "noTreatmentsFound": "Geen behandelingen gevonden"
+        "noTreatmentsFound": "Geen behandelingen gevonden",
+        "stock": "Voorraad"
       },
       "inlinePicker": {
         "searchPlaceholder": "Zoek producten (naam, SKU, barcode)…",

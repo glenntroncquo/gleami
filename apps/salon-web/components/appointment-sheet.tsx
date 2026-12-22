@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useRef,
+  type KeyboardEvent,
+} from "react";
 import {
   RiCalendarLine,
   RiDeleteBinLine,
@@ -169,6 +176,13 @@ interface Staff {
   last_name: string | null;
   image_path: string | null;
   user_id: string | null;
+}
+
+function activateWithKeyboard(event: KeyboardEvent<HTMLElement>) {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    event.currentTarget.click();
+  }
 }
 
 function staffFullName(staff: Pick<Staff, "first_name" | "last_name">) {
@@ -2909,7 +2923,7 @@ export function AppointmentSheet({
                               : t("orderPanel.actions.viewOrderItems")
                           }
                         >
-                          <RiCashLine size={18} />
+                          <RiCashLine size={18} aria-hidden="true" />
                         </Button>
                         {orderStatus.hasOrder && (
                           <span
@@ -2934,9 +2948,9 @@ export function AppointmentSheet({
                       size="icon"
                       onClick={handleClose}
                       className="h-8 w-8 text-gray-500 hover:text-gray-900 hover:bg-gray-100"
-                      aria-label="Close"
+                      aria-label={t("sheet.actions.close")}
                     >
-                      <RiCloseLargeLine size={18} />
+                      <RiCloseLargeLine size={18} aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -2944,7 +2958,10 @@ export function AppointmentSheet({
             </div>
 
             {error && (
-              <div className="bg-destructive/15 text-destructive rounded-md px-3 py-2 text-sm mx-4">
+              <div
+                role="alert"
+                className="bg-destructive/15 text-destructive rounded-md px-3 py-2 text-sm mx-4"
+              >
                 {error}
               </div>
             )}
@@ -2961,7 +2978,9 @@ export function AppointmentSheet({
                   {/* Client Info */}
                   <div className="flex items-start gap-4">
                     {/* Avatar with initials */}
-                    <div className="w-14 h-14 rounded-full bg-gray-200 flex items-center justify-center text-gray-700 font-semibold text-lg flex-shrink-0">
+                    <div
+                      aria-hidden="true"
+                      className="w-14 h-14 rounded-full bg-gray-200 flex items-center justify-center text-gray-700 font-semibold text-lg flex-shrink-0">
                       {clientFirstName?.[0]?.toUpperCase() || ""}
                       {clientLastName?.[0]?.toUpperCase() || ""}
                     </div>
@@ -2973,33 +2992,51 @@ export function AppointmentSheet({
                       <div className="flex items-center gap-2 text-sm text-gray-600">
                         {clientPhone && (
                           <>
-                            <RiPhoneLine size={16} className="text-gray-400" />
-                            <span
+                            <RiPhoneLine
+                              size={16}
+                              className="text-gray-400"
+                              aria-hidden="true"
+                            />
+                            <button
+                              type="button"
                               onClick={() =>
                                 copyToClipboard(clientPhone)
                               }
-                              className="cursor-pointer hover:text-gray-900 transition-colors"
+                              className="cursor-pointer rounded-sm hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               title={t("sheet.actions.clickToCopy")}
+                              aria-label={t("sheet.actions.copyValue", {
+                                value: clientPhone,
+                              })}
                             >
                               {clientPhone}
-                            </span>
+                            </button>
                           </>
                         )}
                         {clientPhone && clientEmail && (
-                          <span className="text-gray-400">•</span>
+                          <span className="text-gray-400" aria-hidden="true">
+                            •
+                          </span>
                         )}
                         {clientEmail && (
                           <>
-                            <RiMailLine size={16} className="text-gray-400" />
-                            <span
+                            <RiMailLine
+                              size={16}
+                              className="text-gray-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <button
+                              type="button"
                               onClick={() =>
                                 copyToClipboard(clientEmail)
                               }
-                              className="cursor-pointer hover:text-gray-900 transition-colors truncate"
+                              className="min-w-0 cursor-pointer truncate rounded-sm text-left hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               title={t("sheet.actions.clickToCopy")}
+                              aria-label={t("sheet.actions.copyValue", {
+                                value: clientEmail,
+                              })}
                             >
                               {clientEmail}
-                            </span>
+                            </button>
                           </>
                         )}
                       </div>
@@ -3008,9 +3045,9 @@ export function AppointmentSheet({
 
                   {/* Treatment */}
                   <div>
-                    <label className="text-xs font-medium text-gray-500 mb-2 block">
+                    <h3 className="text-xs font-medium text-gray-500 mb-2">
                       {t("sheet.treatment")}
-                    </label>
+                    </h3>
                     <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
                       <div className="text-sm text-gray-700 leading-relaxed space-y-2">
                         {appointmentServices.length > 0 ? (
@@ -3051,6 +3088,7 @@ export function AppointmentSheet({
                       <RiCalendarLine
                         size={18}
                         className="text-gray-400 mt-0.5 flex-shrink-0"
+                        aria-hidden="true"
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-gray-900">
@@ -3073,6 +3111,7 @@ export function AppointmentSheet({
                         <RiUserLine
                           size={18}
                           className="text-gray-400 mt-0.5 flex-shrink-0"
+                          aria-hidden="true"
                         />
                         <div className="flex-1 min-w-0">
                           {assignedStaffIds.map((staffId) => (
@@ -3091,9 +3130,9 @@ export function AppointmentSheet({
                   {/* Client Notes */}
                   {notes && (
                     <div>
-                      <label className="text-xs font-medium text-gray-500 mb-2 block">
+                      <h3 className="text-xs font-medium text-gray-500 mb-2">
                         {t("form.clientNotes")}
-                      </label>
+                      </h3>
                       <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
                         {notes}
                       </p>
@@ -3103,9 +3142,9 @@ export function AppointmentSheet({
                   {/* Staff Notes */}
                   {staffNotes && (
                     <div>
-                      <label className="text-xs font-medium text-gray-500 mb-2 block">
+                      <h3 className="text-xs font-medium text-gray-500 mb-2">
                         {t("form.staffNotes")}
-                      </label>
+                      </h3>
                       <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
                         {staffNotes}
                       </p>
@@ -3120,19 +3159,25 @@ export function AppointmentSheet({
                     >
                       <CollapsibleTrigger className="flex items-center gap-2 w-full text-left">
                         {isStaffImageOpen ? (
-                          <RiArrowDownSLine className="h-4 w-4 text-gray-500" />
+                          <RiArrowDownSLine
+                            className="h-4 w-4 text-gray-500"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <RiArrowRightSLine className="h-4 w-4 text-gray-500" />
+                          <RiArrowRightSLine
+                            className="h-4 w-4 text-gray-500"
+                            aria-hidden="true"
+                          />
                         )}
-                        <label className="text-xs font-medium text-gray-500">
+                        <span className="text-xs font-medium text-gray-500">
                           {t("form.resultImage")}
-                        </label>
+                        </span>
                       </CollapsibleTrigger>
                       <CollapsibleContent>
                         <div className="relative w-full max-w-md mt-2">
                           <img
                             src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${staffImagePath}`}
-                            alt="Result"
+                            alt={t("form.resultImage")}
                             className="w-full h-auto rounded-lg border border-gray-200"
                           />
                         </div>
@@ -3148,19 +3193,25 @@ export function AppointmentSheet({
                     >
                       <CollapsibleTrigger className="flex items-center gap-2 w-full text-left">
                         {isClientImageOpen ? (
-                          <RiArrowDownSLine className="h-4 w-4 text-gray-500" />
+                          <RiArrowDownSLine
+                            className="h-4 w-4 text-gray-500"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <RiArrowRightSLine className="h-4 w-4 text-gray-500" />
+                          <RiArrowRightSLine
+                            className="h-4 w-4 text-gray-500"
+                            aria-hidden="true"
+                          />
                         )}
-                        <label className="text-xs font-medium text-gray-500">
+                        <span className="text-xs font-medium text-gray-500">
                           {t("form.clientImage")}
-                        </label>
+                        </span>
                       </CollapsibleTrigger>
                       <CollapsibleContent>
                         <div className="relative w-full max-w-md mt-2">
                           <img
                             src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${clientImagePath}`}
-                            alt="Client Image"
+                            alt={t("form.clientImage")}
                             className="w-full h-auto rounded-lg border border-gray-200"
                           />
                         </div>
@@ -3175,7 +3226,12 @@ export function AppointmentSheet({
                         {t("sheet.clientHistory")}
                       </h3>
                       {isLoadingHistory ? (
-                        <div className="space-y-5" aria-busy="true">
+                        <div
+                          className="space-y-5"
+                          role="status"
+                          aria-busy="true"
+                          aria-label={tPos("common.loading")}
+                        >
                           {[0, 1, 2].map((i) => (
                             <div key={i} className="flex gap-3">
                               <Skeleton className="w-5 h-5 rounded-full mt-1 shrink-0" />
@@ -3188,7 +3244,11 @@ export function AppointmentSheet({
                           ))}
                         </div>
                       ) : clientHistory ? (
-                        <div className="space-y-4 max-h-96 overflow-y-auto overflow-x-hidden overscroll-x-none pr-1">
+                        <div
+                          role="list"
+                          aria-label={t("sheet.clientHistory")}
+                          className="space-y-4 max-h-96 overflow-y-auto overflow-x-hidden overscroll-x-none pr-1"
+                        >
                           {clientHistory.timeline.length > 0 ? (
                             clientHistory.timeline.map((entry, index) => {
                               if (entry.type === "order") {
@@ -3223,12 +3283,22 @@ export function AppointmentSheet({
                                   .join(", ");
 
                                 return (
-                                  <div key={`order-${order.id}`} className="relative">
+                                  <div
+                                    key={`order-${order.id}`}
+                                    role="listitem"
+                                    className="relative"
+                                  >
                                     {index < clientHistory.timeline.length - 1 && (
-                                      <div className="absolute left-2.5 top-8 bottom-0 w-px bg-gray-200" />
+                                      <div
+                                        aria-hidden="true"
+                                        className="absolute left-2.5 top-8 bottom-0 w-px bg-gray-200"
+                                      />
                                     )}
                                     <div className="flex gap-3 min-w-0">
-                                      <div className="relative z-10 mt-1">
+                                      <div
+                                        aria-hidden="true"
+                                        className="relative z-10 mt-1"
+                                      >
                                         <div
                                           className={cn(
                                             "w-5 h-5 rounded-full border-2 flex items-center justify-center",
@@ -3252,7 +3322,10 @@ export function AppointmentSheet({
                                           {formattedTime}
                                         </div>
                                         <div
-                                          className="space-y-2 mb-2 cursor-pointer rounded-md p-2 bg-gray-50 overflow-x-hidden"
+                                          role="button"
+                                          tabIndex={0}
+                                          onKeyDown={activateWithKeyboard}
+                                          className="space-y-2 mb-2 cursor-pointer rounded-md p-2 bg-gray-50 overflow-x-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                           onClick={() =>
                                             setPosSession({
                                               mode: "order",
@@ -3369,13 +3442,20 @@ export function AppointmentSheet({
                                 return (
                                   <div
                                     key={appointment.id}
+                                    role="listitem"
                                     className="relative"
                                   >
                                     {index < clientHistory.timeline.length - 1 && (
-                                      <div className="absolute left-2.5 top-8 bottom-0 w-px bg-gray-200" />
+                                      <div
+                                        aria-hidden="true"
+                                        className="absolute left-2.5 top-8 bottom-0 w-px bg-gray-200"
+                                      />
                                     )}
                                     <div className="flex gap-3 min-w-0">
-                                      <div className="relative z-10 mt-1">
+                                      <div
+                                        aria-hidden="true"
+                                        className="relative z-10 mt-1"
+                                      >
                                         <div
                                           className={cn(
                                             "w-5 h-5 rounded-full border-2 flex items-center justify-center",
@@ -3415,7 +3495,10 @@ export function AppointmentSheet({
                                         )}
                                         {appointment.order && (
                                           <div
-                                            className="space-y-2 mb-2 cursor-pointer rounded-md p-2 bg-gray-50 overflow-x-hidden"
+                                            role="button"
+                                            tabIndex={0}
+                                            onKeyDown={activateWithKeyboard}
+                                            className="space-y-2 mb-2 cursor-pointer rounded-md p-2 bg-gray-50 overflow-x-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             onClick={() =>
                                               setPosSession({
                                                 mode: "order",
@@ -3623,9 +3706,15 @@ export function AppointmentSheet({
                                               {expandedHistoryImages.has(
                                                 appointment.id,
                                               ) ? (
-                                                <RiArrowDownSLine className="h-4 w-4 text-gray-500" />
+                                                <RiArrowDownSLine
+                            className="h-4 w-4 text-gray-500"
+                            aria-hidden="true"
+                          />
                                               ) : (
-                                                <RiArrowRightSLine className="h-4 w-4 text-gray-500" />
+                                                <RiArrowRightSLine
+                            className="h-4 w-4 text-gray-500"
+                            aria-hidden="true"
+                          />
                                               )}
                                               <div className="text-xs font-medium text-gray-500">
                                                 {t("form.resultImage")}
@@ -3635,7 +3724,7 @@ export function AppointmentSheet({
                                               <div className="relative mt-2 h-40 w-40">
                                                 <img
                                                   src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${appointment.staff_image_path}`}
-                                                  alt="Result"
+                                                  alt={t("form.resultImage")}
                                                   className="h-full w-full rounded-lg border border-gray-200 object-cover"
                                                 />
                                               </div>
@@ -3662,11 +3751,13 @@ export function AppointmentSheet({
                                 className="w-full"
                                 onClick={loadMoreHistory}
                                 disabled={isLoadingMoreHistory}
+                                aria-busy={isLoadingMoreHistory || undefined}
                               >
                                 {isLoadingMoreHistory ? (
                                   <RiLoader4Line
                                     size={14}
                                     className="animate-spin"
+                                    aria-hidden="true"
                                   />
                                 ) : null}
                                 {t("sheet.loadMoreHistory")}
@@ -3692,14 +3783,20 @@ export function AppointmentSheet({
                   {/* Treatments Section */}
                   <div className="space-y-2 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <Label>{t("form.treatments")}</Label>
+                      <Label id="appointment-treatments-label">
+                        {t("form.treatments")}
+                      </Label>
                       {treatmentSummary && (
                         <span className="text-xs text-gray-500 truncate">
                           {t("form.treatmentSummary", treatmentSummary)}
                         </span>
                       )}
                     </div>
-                    <div className="space-y-2 min-w-0">
+                    <div
+                      role="group"
+                      aria-labelledby="appointment-treatments-label"
+                      className="space-y-2 min-w-0"
+                    >
                       {appointmentServices.map((treatment, index) =>
                         index === editingIndex &&
                         (isTreatmentEditorOpen ||
@@ -3804,7 +3901,7 @@ export function AppointmentSheet({
                                 className="h-9 w-9 shrink-0 p-0 text-gray-400 hover:text-gray-900"
                                 aria-label={t("form.doneEditingTreatment")}
                               >
-                                <RiCheckLine size={16} />
+                                <RiCheckLine size={16} aria-hidden="true" />
                               </Button>
                             )}
                             {appointmentServices.length > 1 && (
@@ -3816,7 +3913,7 @@ export function AppointmentSheet({
                                 className="h-9 w-9 shrink-0 p-0 text-gray-400 hover:text-red-600"
                                 aria-label={t("form.removeTreatment")}
                               >
-                                <RiCloseLargeLine size={14} />
+                                <RiCloseLargeLine size={14} aria-hidden="true" />
                               </Button>
                             )}
                           </div>
@@ -3863,7 +3960,7 @@ export function AppointmentSheet({
                               className="h-8 w-8 shrink-0 p-0 text-gray-400 hover:text-red-600"
                               aria-label={t("form.removeTreatment")}
                             >
-                              <RiCloseLargeLine size={14} />
+                              <RiCloseLargeLine size={14} aria-hidden="true" />
                             </Button>
                           </div>
                         ),
@@ -3875,13 +3972,14 @@ export function AppointmentSheet({
                         onClick={addNewTreatment}
                         className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2 text-sm text-gray-600 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900"
                       >
-                        <RiAddLine size={16} />
+                        <RiAddLine size={16} aria-hidden="true" />
                         {t("sheet.actions.addTreatment")}
                       </button>
                     )}
                     {fieldErrors.treatment && (
                       <p
                         id="appointment-treatment-error"
+                        role="alert"
                         className="text-sm text-destructive"
                       >
                         {fieldErrors.treatment}
@@ -3890,6 +3988,7 @@ export function AppointmentSheet({
                     {fieldErrors.variant && (
                       <p
                         id="appointment-variant-error"
+                        role="alert"
                         className="text-sm text-destructive"
                       >
                         {fieldErrors.variant}
@@ -3920,11 +4019,18 @@ export function AppointmentSheet({
                         className="text-base"
                       />
                       {clientSearch.isSearching && (
-                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                        <div
+                          role="status"
+                          className="absolute right-3 top-1/2 transform -translate-y-1/2"
+                        >
                           <RiLoader4Line
                             size={16}
                             className="animate-spin text-gray-400"
+                            aria-hidden="true"
                           />
+                          <span className="sr-only">
+                            {tPos("common.loading")}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -4041,6 +4147,7 @@ export function AppointmentSheet({
                     {fieldErrors.staff && (
                       <p
                         id="appointment-staff-error"
+                        role="alert"
                         className="text-sm text-destructive"
                       >
                         {fieldErrors.staff}
@@ -4065,7 +4172,7 @@ export function AppointmentSheet({
                                 locale: dateFnsLocale,
                               })
                             : t("form.selectDate")}
-                          <RiCalendarLine size={16} />
+                          <RiCalendarLine size={16} aria-hidden="true" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-2" align="start">
@@ -4112,6 +4219,7 @@ export function AppointmentSheet({
                       {fieldErrors.startTime && (
                         <p
                           id="appointment-start-time-error"
+                          role="alert"
                           className="text-sm text-destructive"
                         >
                           {fieldErrors.startTime}
@@ -4139,6 +4247,7 @@ export function AppointmentSheet({
                       {fieldErrors.endTime && (
                         <p
                           id="appointment-end-time-error"
+                          role="alert"
                           className="text-sm text-destructive"
                         >
                           {fieldErrors.endTime}
@@ -4148,8 +4257,11 @@ export function AppointmentSheet({
                   </div>
 
                   <div className="*:not-first:mt-1.5">
-                    <Label>{t("form.clientNotes")}</Label>
+                    <Label htmlFor="appointment-client-notes">
+                      {t("form.clientNotes")}
+                    </Label>
                     <Input
+                      id="appointment-client-notes"
                       placeholder={t("form.notesPlaceholder")}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
@@ -4158,8 +4270,11 @@ export function AppointmentSheet({
                   </div>
 
                   <div className="*:not-first:mt-1.5">
-                    <Label>{t("form.staffNotes")}</Label>
+                    <Label htmlFor="appointment-staff-notes">
+                      {t("form.staffNotes")}
+                    </Label>
                     <Input
+                      id="appointment-staff-notes"
                       placeholder={t("form.staffNotesPlaceholder")}
                       value={staffNotes}
                       onChange={(e) => setStaffNotes(e.target.value)}
@@ -4170,11 +4285,13 @@ export function AppointmentSheet({
                   {/* Result photos belong on an existing visit, after the work. */}
                   {appointmentRecordId && (
                   <div className="*:not-first:mt-1.5">
-                    <Label>{t("form.resultImage")}</Label>
+                    <Label htmlFor="appointment-result-image">
+                      {t("form.resultImage")}
+                    </Label>
                     <div className="space-y-2">
                       {/* Image Upload Area */}
+                      {/* The sr-only file input is the keyboard target; the zone is for mouse and drag-and-drop. */}
                       <div
-                        role="button"
                         onClick={openFileDialog}
                         onDragEnter={handleDragEnter}
                         onDragLeave={handleDragLeave}
@@ -4182,27 +4299,32 @@ export function AppointmentSheet({
                         onDrop={handleDrop}
                         data-dragging={isDragging || undefined}
                         className={cn(
-                          "relative flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:border-gray-400 hover:bg-gray-100 data-[dragging=true]:border-blue-400 data-[dragging=true]:bg-blue-50",
+                          "relative flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:border-gray-400 hover:bg-gray-100 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring data-[dragging=true]:border-blue-400 data-[dragging=true]:bg-blue-50",
                         )}
                       >
                         <input
                           {...getInputProps()}
+                          id="appointment-result-image"
                           className="sr-only"
-                          aria-label="Upload result image"
+                          aria-describedby={
+                            uploadErrors.length > 0
+                              ? "appointment-result-image-error"
+                              : undefined
+                          }
                         />
 
                         {/* Show uploaded image preview */}
                         {files[0]?.preview ? (
                           <img
                             src={files[0].preview}
-                            alt="Result preview"
+                            alt={t("form.resultImage")}
                             className="h-full w-full object-cover"
                           />
                         ) : staffImagePath ? (
                           /* Show existing image from database */
                           <img
                             src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${staffImagePath}`}
-                            alt="Result"
+                            alt={t("form.resultImage")}
                             className="h-full w-full object-cover"
                             onError={(e) => {
                               const target = e.target as HTMLImageElement;
@@ -4211,7 +4333,10 @@ export function AppointmentSheet({
                           />
                         ) : (
                           <div className="flex flex-col items-center justify-center text-gray-500">
-                            <ImagePlusIcon className="h-8 w-8 mb-2" />
+                            <ImagePlusIcon
+                              className="h-8 w-8 mb-2"
+                              aria-hidden="true"
+                            />
                             <span className="text-sm">
                               {t("form.resultImageUpload")}
                             </span>
@@ -4226,7 +4351,10 @@ export function AppointmentSheet({
                         {/* Upload icon overlay */}
                         {!files[0]?.preview && staffImagePath && (
                           <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity hover:opacity-100">
-                            <ImagePlusIcon className="h-6 w-6 text-white" />
+                            <ImagePlusIcon
+                              className="h-6 w-6 text-white"
+                              aria-hidden="true"
+                            />
                           </div>
                         )}
                       </div>
@@ -4277,14 +4405,18 @@ export function AppointmentSheet({
                           }}
                           className="w-full"
                         >
-                          <XIcon className="h-4 w-4 mr-2" />
+                          <XIcon className="h-4 w-4 mr-2" aria-hidden="true" />
                           {t("form.removeImage")}
                         </Button>
                       )}
 
                       {/* Upload errors */}
                       {uploadErrors.length > 0 && (
-                        <div className="text-destructive text-xs">
+                        <div
+                          id="appointment-result-image-error"
+                          role="alert"
+                          className="text-destructive text-xs"
+                        >
                           {uploadErrors[0]}
                         </div>
                       )}
@@ -4308,7 +4440,7 @@ export function AppointmentSheet({
                     size="icon"
                     onClick={handleDelete}
                     disabled={isLoading}
-                    aria-label="Delete"
+                    aria-label={t("delete")}
                   >
                     {isLoading ? (
                       <RiLoader4Line
@@ -4343,10 +4475,15 @@ export function AppointmentSheet({
                     variant="default"
                     onClick={handleSave}
                     aria-disabled={isLoading || undefined}
+                    aria-busy={isLoading || undefined}
                     className="min-w-20"
                   >
                     {isLoading ? (
-                      <RiLoader4Line size={16} className="animate-spin mr-2" />
+                      <RiLoader4Line
+                        size={16}
+                        className="animate-spin mr-2"
+                        aria-hidden="true"
+                      />
                     ) : null}
                     {tPos("common.save")}
                   </Button>
@@ -4366,7 +4503,7 @@ export function AppointmentSheet({
                     size="icon"
                     onClick={handleDelete}
                     disabled={isLoading}
-                    aria-label="Delete"
+                    aria-label={t("delete")}
                   >
                     {isLoading ? (
                       <RiLoader4Line
@@ -4382,9 +4519,9 @@ export function AppointmentSheet({
                     variant="outline"
                     size="icon"
                     onClick={() => setIsEditMode(true)}
-                    aria-label="Edit"
+                    aria-label={t("edit")}
                   >
-                    <RiEditLine size={16} />
+                    <RiEditLine size={16} aria-hidden="true" />
                   </Button>
                 </div>
                 <Button variant="outline" onClick={handleClose}>
@@ -4444,8 +4581,9 @@ export function AppointmentSheet({
                     "bg-primary text-primary-foreground",
                 )}
                 onClick={() => setSelectedItemCategory("products")}
+                aria-pressed={selectedItemCategory === "products"}
               >
-                <span>🛍️</span>
+                <span aria-hidden="true">🛍️</span>
                 <span>{t("sheet.addItemsDialog.products")}</span>
               </Button>
               <Button
@@ -4459,8 +4597,9 @@ export function AppointmentSheet({
                     "bg-primary text-primary-foreground",
                 )}
                 onClick={() => setSelectedItemCategory("treatments")}
+                aria-pressed={selectedItemCategory === "treatments"}
               >
-                <span>💆</span>
+                <span aria-hidden="true">💆</span>
                 <span>{t("sheet.addItemsDialog.treatments")}</span>
               </Button>
             </div>
@@ -4472,6 +4611,8 @@ export function AppointmentSheet({
                   {posServices.map((treatment) => (
                     <button
                       key={treatment.id}
+                      type="button"
+                      aria-pressed={selectedServiceNav === treatment.id}
                       onClick={() => {
                         setSelectedServiceNav(treatment.id);
                         const element = treatmentScrollRefs.current.get(
@@ -4500,16 +4641,23 @@ export function AppointmentSheet({
             {/* Content Area */}
             <div className="flex-1 overflow-y-auto px-6 py-4 min-h-0">
               {loadingItems ? (
-                <div className="flex items-center justify-center py-12">
+                <div
+                  role="status"
+                  className="flex items-center justify-center py-12"
+                >
                   <RiLoader4Line
                     className="animate-spin text-gray-400"
                     size={24}
+                    aria-hidden="true"
                   />
+                  <span className="sr-only">{tPos("common.loading")}</span>
                 </div>
               ) : selectedItemCategory === "products" ? (
                 posProducts.length === 0 ? (
                   <div className="text-center text-gray-500 py-12">
-                    <div className="text-4xl mb-4">🔍</div>
+                    <div className="text-4xl mb-4" aria-hidden="true">
+                    🔍
+                  </div>
                     <p className="text-sm">
                       {t("sheet.addItemsDialog.noProductsFound")}
                     </p>
@@ -4522,27 +4670,32 @@ export function AppointmentSheet({
                       const stockQty = product.stock_qty || 0;
 
                       return (
-                        <div
+                        <button
                           key={product.id}
-                          className="bg-white rounded-lg border border-gray-200 hover:border-primary hover:shadow-md transition-all cursor-pointer group"
+                          type="button"
+                          className="block w-full text-left bg-white rounded-lg border border-gray-200 hover:border-primary hover:shadow-md transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => handleAddProductToCart(product)}
                         >
-                          <div className="aspect-square bg-gray-50 rounded-t-lg flex items-center justify-center">
+                          <span
+                            aria-hidden="true"
+                            className="aspect-square bg-gray-50 rounded-t-lg flex items-center justify-center"
+                          >
                             <span className="text-3xl">🛍️</span>
-                          </div>
-                          <div className="p-4">
-                            <h3 className="font-semibold text-sm mb-1 line-clamp-2">
+                          </span>
+                          <span className="block p-4">
+                            <span className="block font-semibold text-sm mb-1 line-clamp-2">
                               {product.name || t("sheet.unnamedProduct")}
-                            </h3>
-                            <p className="text-xs text-gray-500 mb-2">
+                            </span>
+                            <span className="block text-xs text-gray-500 mb-2">
                               {product.sku || t("common.notAvailable")}
-                            </p>
-                            <div className="flex items-center justify-between">
+                            </span>
+                            <span className="flex items-center justify-between">
                               <span className="text-lg font-bold text-primary">
                                 €{grossPrice.toFixed(2)}
                               </span>
-                              <div className="flex items-center gap-1.5">
-                                <div
+                              <span className="flex items-center gap-1.5">
+                                <span
+                                  aria-hidden="true"
                                   className={cn(
                                     "w-1.5 h-1.5 rounded-full",
                                     stockQty <= 0
@@ -4552,6 +4705,9 @@ export function AppointmentSheet({
                                         : "bg-green-500",
                                   )}
                                 />
+                                <span className="sr-only">
+                                  {t("sheet.addItemsDialog.stock")}:
+                                </span>
                                 <span
                                   className={cn(
                                     "text-xs",
@@ -4564,17 +4720,19 @@ export function AppointmentSheet({
                                 >
                                   {stockQty}
                                 </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                              </span>
+                            </span>
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
                 )
               ) : posServices.length === 0 ? (
                 <div className="text-center text-gray-500 py-12">
-                  <div className="text-4xl mb-4">🔍</div>
+                  <div className="text-4xl mb-4" aria-hidden="true">
+                    🔍
+                  </div>
                   <p className="text-sm">
                     {t("sheet.addItemsDialog.noTreatmentsFound")}
                   </p>
@@ -4608,28 +4766,32 @@ export function AppointmentSheet({
                               Math.round((option.price || 0) * 100) / 100;
 
                             return (
-                              <div
+                              <button
                                 key={option.id}
-                                className="bg-white rounded-lg border border-gray-200 hover:border-primary hover:shadow-md transition-all cursor-pointer group"
+                                type="button"
+                                className="block w-full text-left bg-white rounded-lg border border-gray-200 hover:border-primary hover:shadow-md transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 onClick={() =>
                                   handleAddServiceToCart(treatment, option)
                                 }
                               >
-                                <div className="aspect-square bg-gray-50 rounded-t-lg flex items-center justify-center">
+                                <span
+                                  aria-hidden="true"
+                                  className="aspect-square bg-gray-50 rounded-t-lg flex items-center justify-center"
+                                >
                                   <span className="text-3xl">💆</span>
-                                </div>
-                                <div className="p-4">
-                                  <h4 className="font-semibold text-sm mb-1 line-clamp-2">
+                                </span>
+                                <span className="block p-4">
+                                  <span className="block font-semibold text-sm mb-1 line-clamp-2">
                                     {option.name}
-                                  </h4>
-                                  <p className="text-xs text-gray-500 mb-2">
+                                  </span>
+                                  <span className="block text-xs text-gray-500 mb-2">
                                     {option.duration_in_minutes} min
-                                  </p>
+                                  </span>
                                   <span className="text-lg font-bold text-primary">
                                     €{grossPrice.toFixed(2)}
                                   </span>
-                                </div>
-                              </div>
+                                </span>
+                              </button>
                             );
                           })}
                         </div>

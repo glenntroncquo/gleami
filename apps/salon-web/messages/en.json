@@ -1374,14 +1374,16 @@
         "close": "Close",
         "addItems": "Add Items",
         "addTreatment": "Add treatment",
-        "clickToCopy": "Click to copy"
+        "clickToCopy": "Click to copy",
+        "copyValue": "Copy {value}"
       },
       "addItemsDialog": {
         "title": "Add Items to Cart",
         "products": "Products",
         "treatments": "Treatments",
         "noProductsFound": "No products found",
-        "noTreatmentsFound": "No treatments found"
+        "noTreatmentsFound": "No treatments found",
+        "stock": "Stock"
       },
       "inlinePicker": {
         "searchPlaceholder": "Search products (name, SKU, barcode)…",

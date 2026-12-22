@@ -1,10 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const searchSql = readFileSync(
-  "supabase/functions/client-search/sql/search_clients_by_company.sql",
-  "utf8",
-);
 const clientRepo = readFileSync(
   "supabase/functions/_shared/client/repository.ts",
   "utf8",
@@ -19,12 +15,6 @@ const orderCreate = readFileSync(
 );
 
 describe("client_company cutover (shared TS + snapshots)", () => {
-  it("search snapshot scopes on the client's own salon", () => {
-    expect(searchSql).toContain("c.company_id = p_company_id");
-    expect(searchSql).not.toContain("client_company");
-    expect(searchSql).not.toContain("is_active");
-  });
-
   it("belongsToCompany checks client.company_id, not client_company", () => {
     expect(clientRepo).toContain("belongsToCompany");
     expect(clientRepo).toContain('.eq("company_id", companyId)');

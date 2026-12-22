@@ -209,7 +209,9 @@
     "cancelConfirmMessage": "De klant krijgt een bevestiging per e-mail.",
     "cancelConfirmAction": "Afspraak annuleren",
     "cancelFailed": "Kan afspraak niet annuleren. Probeer het opnieuw.",
-    "canceled": "Geannuleerd"
+    "canceled": "Geannuleerd",
+    "searchFailed": "Zoeken mislukt",
+    "searchFailedHint": "Controleer je verbinding en probeer opnieuw."
   },
   "client": {
     "failedToDeleteNote": "Notitie verwijderen mislukt. Probeer het opnieuw.",

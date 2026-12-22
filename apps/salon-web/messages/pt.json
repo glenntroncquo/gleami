@@ -1036,7 +1036,8 @@
         "referrer": "Cliente indicador (opcional)",
         "referrerPlaceholder": "Pesquisar por nome ou e-mail…",
         "referrerSelected": "ID do cliente selecionado: {id}"
-      }
+      },
+      "clientSearchFailed": "A pesquisa de clientes falhou. Tente novamente."
     }
   },
   "pos": {
@@ -1146,7 +1147,7 @@
     "create": "Criar Cliente",
     "edit": "Editar Cliente",
     "delete": "Excluir Cliente",
-    "filterByNameOrEmail": "Filtrar por nome ou e-mail",
+    "filterByNameOrEmail": "Pesquisar por nome, e-mail ou telefone",
     "addClient": "Adicionar Cliente",
     "deleteConfirmTitle": "Excluir Clientes",
     "deleteConfirmDescription": "Tem certeza de que deseja excluir {count} cliente(s) selecionado(s)? Esta ação não pode ser desfeita.",
@@ -1172,7 +1173,11 @@
     "billingStreet": "Billing street",
     "billingPostal": "Postal code",
     "billingCity": "City",
-    "peppolId": "Peppol ID"
+    "peppolId": "Peppol ID",
+    "noClientsYet": "Ainda não há clientes",
+    "noSearchResults": "Nenhum cliente corresponde a “{search}”",
+    "loadFailed": "Não foi possível carregar os clientes. Tente novamente.",
+    "retry": "Tentar novamente"
   },
   "treatments": {
     "title": "Tratamentos",
@@ -1448,7 +1453,7 @@
       "firstNamePlaceholder": "Nome",
       "lastNamePlaceholder": "Sobrenome",
       "phonePlaceholder": "Telefone (opcional)",
-      "searchPlaceholder": "Pesquisar por nome ou e-mail...",
+      "searchPlaceholder": "Pesquisar por nome, e-mail ou telefone...",
       "staffNotes": "Notas da Equipe",
       "staffNotesPlaceholder": "Notas da equipe...",
       "clientNotes": "Notas do Cliente",
@@ -1459,7 +1464,8 @@
       "resultImageUploadFailed": "Falha ao fazer upload da imagem do resultado",
       "resultImageDeleteFailed": "Falha ao excluir imagem do armazenamento",
       "resultImageDeleteError": "Falha ao excluir imagem",
-      "clientImage": "Imagem do Cliente"
+      "clientImage": "Imagem do Cliente",
+      "clientSearchFailed": "A pesquisa de clientes falhou. Tente novamente."
     }
   },
   "cancelAppointment": {

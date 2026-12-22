@@ -16,15 +16,22 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
   const companyId = options?.companyId;
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // Only the newest request may write results; a slow answer for "Da" must not
+  // replace the answer for "Dana".
+  const requestIdRef = useRef(0);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [results, setResults] = useState<ClientSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
 
   const searchClients = useCallback(async (term: string) => {
+    const requestId = ++requestIdRef.current;
     if (term.trim().length < 2 || !companyId) {
       setResults([]);
+      setSearchError(false);
+      setIsSearching(false);
       setShowDropdown(false);
       return;
     }
@@ -33,24 +40,27 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
     try {
       const supabase = createClient();
       const { data, error } = await supabase.functions.invoke("client-search", {
-        body: { search_term: term, company_id: companyId },
+        body: { search_term: term.trim(), company_id: companyId },
       });
+      if (requestId !== requestIdRef.current) return;
 
       if (error) {
         console.error("Error searching clients:", error);
         setResults([]);
-        setShowDropdown(false);
-        return;
+        setSearchError(true);
+      } else {
+        setResults((data as ClientSearchResult[]) || []);
+        setSearchError(false);
       }
-
-      setResults((data as ClientSearchResult[]) || []);
       setShowDropdown(true);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       console.error("Error searching clients:", err);
       setResults([]);
-      setShowDropdown(false);
+      setSearchError(true);
+      setShowDropdown(true);
     } finally {
-      setIsSearching(false);
+      if (requestId === requestIdRef.current) setIsSearching(false);
     }
   }, [companyId]);
 
@@ -70,9 +80,12 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
   );
 
   const clear = useCallback(() => {
+    requestIdRef.current += 1;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     setSearchTerm("");
     setResults([]);
     setIsSearching(false);
+    setSearchError(false);
     setShowDropdown(false);
   }, []);
 
@@ -88,6 +101,7 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
     results,
     setResults,
     isSearching,
+    searchError,
     showDropdown,
     setShowDropdown,
     handleChange,
@@ -95,4 +109,3 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
     clear,
   };
 }
-

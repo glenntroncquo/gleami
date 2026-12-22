@@ -34,11 +34,15 @@ export default function ClientPickerScreen() {
   const [searchTerm, setSearchTerm] = React.useState('');
   const [results, setResults] = React.useState<ClientSearchResult[]>([]);
   const [searching, setSearching] = React.useState(false);
+  const [searchFailed, setSearchFailed] = React.useState(false);
   const [recentClients, setRecentClients] = React.useState<Client[]>([]);
   const [recentClientsLoading, setRecentClientsLoading] = React.useState(true);
   const [showAllRecent, setShowAllRecent] = React.useState(false);
 
   const searchDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Only the newest search may write results; a slow answer for "Da" must not
+  // replace the answer for "Dana".
+  const searchRequestRef = React.useRef(0);
 
   React.useEffect(() => {
     if (!companyId || !locationId) return;
@@ -56,21 +60,28 @@ export default function ClientPickerScreen() {
   const handleSearchChange = React.useCallback((text: string) => {
     setSearchTerm(text);
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    const requestId = ++searchRequestRef.current;
 
     if (text.trim().length < 2 || !companyId) {
       setResults([]);
+      setSearchFailed(false);
       setSearching(false);
       return;
     }
 
+    setSearching(true);
     searchDebounceRef.current = setTimeout(async () => {
-      setSearching(true);
       try {
-        setResults(await searchClients(text, companyId));
+        const found = await searchClients(text, companyId);
+        if (requestId !== searchRequestRef.current) return;
+        setResults(found);
+        setSearchFailed(false);
       } catch {
+        if (requestId !== searchRequestRef.current) return;
         setResults([]);
+        setSearchFailed(true);
       } finally {
-        setSearching(false);
+        if (requestId === searchRequestRef.current) setSearching(false);
       }
     }, 350);
   }, [companyId]);
@@ -108,6 +119,8 @@ export default function ClientPickerScreen() {
         {searchTerm.trim().length >= 2 ? (
           searching ? (
             <RowListSkeleton count={4} style={styles.skeleton} />
+          ) : searchFailed ? (
+            <EmptyState compact icon="search" title={t('appointment.searchFailed')} subtitle={t('appointment.searchFailedHint')} />
           ) : results.length === 0 ? (
             <EmptyState compact icon="search" title={t('appointment.noResults')} subtitle={t('appointment.noResultsHint')} />
           ) : (

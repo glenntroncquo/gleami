@@ -283,7 +283,9 @@ export function ReferralCodeSheet({
               clientSearch.searchTerm.trim().length >= 2 &&
               !clientSearch.isSearching && (
                 <div className="absolute z-50 w-full mt-1 rounded-md border bg-white shadow-lg p-4 text-center text-gray-500 text-sm">
-                  {t("referrals.codes.noClientsFound")}
+                  {clientSearch.searchError
+                    ? t("referrals.codes.clientSearchFailed")
+                    : t("referrals.codes.noClientsFound")}
                 </div>
               )}
 

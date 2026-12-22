@@ -209,7 +209,9 @@
     "cancelConfirmMessage": "The client will receive a confirmation email.",
     "cancelConfirmAction": "Cancel appointment",
     "cancelFailed": "Failed to cancel appointment. Please try again.",
-    "canceled": "Canceled"
+    "canceled": "Canceled",
+    "searchFailed": "Search failed",
+    "searchFailedHint": "Check your connection and try again."
   },
   "client": {
     "failedToDeleteNote": "Failed to delete note. Please try again.",

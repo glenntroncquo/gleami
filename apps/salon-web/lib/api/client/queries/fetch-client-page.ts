@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import {
   clientListRange,
-  clientSearchFilters,
   isClientSortColumn,
   type ClientSortColumn,
 } from "./client-page";
@@ -21,30 +20,6 @@ export type ClientPage = {
   total: number;
 };
 
-const CLIENT_LIST_FIELDS =
-  "id, first_name, last_name, email, phone, created_at, updated_at";
-
-type ClientQuery = {
-  select: (columns: string, options: { count: "exact" }) => ClientQuery;
-  eq: (column: string, value: string) => ClientQuery;
-  or: (filters: string) => ClientQuery;
-  order: (
-    column: string,
-    options?: { ascending?: boolean; nullsFirst?: boolean },
-  ) => ClientQuery;
-  range: (from: number, to: number) => PromiseLike<{
-    data: unknown;
-    error: { message?: string } | null;
-    count: number | null;
-  }>;
-};
-
-function asClientQuery(supabase: ReturnType<typeof createClient>): {
-  from: (relation: string) => ClientQuery;
-} {
-  return supabase as unknown as { from: (relation: string) => ClientQuery };
-}
-
 function asClientRow(value: unknown): ClientListRow | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Partial<ClientListRow>;
@@ -61,11 +36,12 @@ function asClientRow(value: unknown): ClientListRow | null {
 }
 
 /**
- * One page of clients. With a location, membership is `client_location`
- * (a client belongs to a shop). Without one, the page is unscoped — the
- * same fallback the list used when location ids could not be resolved.
+ * One page of the salon's clients, through the same database search the
+ * appointment and mobile pickers use (name, email, phone; accents and spaces
+ * ignored). With a location, only clients linked to that shop are listed.
  */
 export async function fetchClientPage(args: {
+  companyId: string | null;
   locationId: string | null;
   pageIndex: number;
   pageSize: number;
@@ -73,35 +49,31 @@ export async function fetchClientPage(args: {
   sortColumn: string;
   sortDescending: boolean;
 }): Promise<ClientPage> {
-  const supabase = asClientQuery(createClient());
+  if (!args.companyId) return { rows: [], total: 0 };
+
   const { from, to } = clientListRange(args.pageIndex, args.pageSize);
-  const select = args.locationId
-    ? `${CLIENT_LIST_FIELDS}, client_location!inner(location_id)`
-    : CLIENT_LIST_FIELDS;
-
-  let query = supabase.from("client").select(select, { count: "exact" });
-  if (args.locationId) {
-    query = query.eq("client_location.location_id", args.locationId);
-  }
-  for (const filter of clientSearchFilters(args.search)) {
-    query = query.or(filter);
-  }
-
   const sortColumn: ClientSortColumn = isClientSortColumn(args.sortColumn)
     ? args.sortColumn
     : "first_name";
-  query = query
-    .order(sortColumn, { ascending: !args.sortDescending, nullsFirst: false })
-    .order("id", { ascending: true });
 
-  const { data, error, count } = await query.range(from, to);
+  const { data, error } = await createClient().rpc("search_company_clients", {
+    p_company_id: args.companyId,
+    p_search: args.search.trim(),
+    p_location_id: args.locationId ?? undefined,
+    p_sort: sortColumn,
+    p_descending: args.sortDescending,
+    p_limit: to - from + 1,
+    p_offset: from,
+  });
   if (error) {
     throw new Error(error.message || "Failed to load clients");
   }
 
-  const rows = (Array.isArray(data) ? data : [])
+  const result = Array.isArray(data) ? data : [];
+  const rows = result
     .map(asClientRow)
     .filter((row): row is ClientListRow => row !== null);
+  const total = Number(result[0]?.total_count ?? 0);
 
-  return { rows, total: count ?? rows.length };
+  return { rows, total };
 }

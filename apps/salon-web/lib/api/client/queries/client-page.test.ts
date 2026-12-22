@@ -1,7 +1,6 @@
 import {
   clientListRange,
   clientPageCount,
-  clientSearchFilters,
   isClientSortColumn,
 } from "./client-page";
 
@@ -22,21 +21,6 @@ function run() {
   assertEqual(clientPageCount(50, 50), 1, "exact page fills one page");
   assertEqual(clientPageCount(51, 50), 2, "remainder opens another page");
 
-  assertEqual(clientSearchFilters("  "), [], "blank search is unfiltered");
-  assertEqual(
-    clientSearchFilters("Ann"),
-    ['first_name.ilike."%Ann%",last_name.ilike."%Ann%",email.ilike."%Ann%"'],
-    "single word searches name and email",
-  );
-  assertEqual(
-    clientSearchFilters("Ann Marie"),
-    [
-      'first_name.ilike."%Ann%",last_name.ilike."%Ann%",email.ilike."%Ann%"',
-      'first_name.ilike."%Marie%",last_name.ilike."%Marie%",email.ilike."%Marie%"',
-    ],
-    "each word is its own filter",
-  );
-  assertEqual(clientSearchFilters("100%"), ['first_name.ilike."%100%",last_name.ilike."%100%",email.ilike."%100%"'], "wildcards are stripped");
   assertEqual(isClientSortColumn("email"), true, "email is sortable");
   assertEqual(isClientSortColumn("id"), false, "unknown columns are rejected");
 }

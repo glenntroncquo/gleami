@@ -179,6 +179,7 @@ export default function ClientPage() {
 
   const [data, setData] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [scopedLocationId, setScopedLocationId] = useState(locationId);
   if (locationId !== scopedLocationId) {
@@ -214,6 +215,7 @@ export default function ClientPage() {
         try {
           const page = await withTimeout(
             fetchClientPage({
+              companyId,
               locationId,
               pageIndex: pagination.pageIndex,
               pageSize: pagination.pageSize,
@@ -227,6 +229,7 @@ export default function ClientPage() {
           if (cancelled) return;
           setData(page.rows);
           setTotal(page.total);
+          setLoadError(false);
           const lastPage = Math.max(0, clientPageCount(page.total, pagination.pageSize) - 1);
           if (pagination.pageIndex > lastPage) {
             setPagination((current) => ({ ...current, pageIndex: lastPage }));
@@ -236,6 +239,7 @@ export default function ClientPage() {
           if (!cancelled) {
             setData([]);
             setTotal(0);
+            setLoadError(true);
           }
         } finally {
           if (!cancelled) setLoading(false);
@@ -482,7 +486,18 @@ export default function ClientPage() {
                           colSpan={columns.length}
                           className="h-24 text-center"
                         >
-                          {t("clients.noClientsFound")}
+                          {loadError ? (
+                            <div className="flex flex-col items-center gap-2">
+                              <span>{t("clients.loadFailed")}</span>
+                              <Button variant="outline" size="sm" onClick={refreshClientData}>
+                                {t("clients.retry")}
+                              </Button>
+                            </div>
+                          ) : search.trim() ? (
+                            t("clients.noSearchResults", { search: search.trim() })
+                          ) : (
+                            t("clients.noClientsYet")
+                          )}
                         </TableCell>
                       </TableRow>
                     )}

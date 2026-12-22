@@ -3948,6 +3948,16 @@ export function AppointmentSheet({
                       </div>
                     )}
 
+                    {clientSearch.showDropdown &&
+                      !clientSearch.isSearching &&
+                      clientSearch.searchError && (
+                      <div
+                        role="status"
+                        className="absolute z-50 w-full mt-1 rounded-md border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500 shadow-lg"
+                      >
+                        {t("form.clientSearchFailed")}
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">

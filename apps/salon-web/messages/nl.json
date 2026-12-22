@@ -1036,7 +1036,8 @@
         "referrer": "Verwijzer klant (optioneel)",
         "referrerPlaceholder": "Zoek op naam of e-mail…",
         "referrerSelected": "Geselecteerde klant id: {id}"
-      }
+      },
+      "clientSearchFailed": "Zoeken naar klanten mislukt. Probeer opnieuw."
     }
   },
   "pos": {
@@ -1146,7 +1147,7 @@
     "create": "Klant Aanmaken",
     "edit": "Klant Bewerken",
     "delete": "Klant Verwijderen",
-    "filterByNameOrEmail": "Filter op naam of e-mail",
+    "filterByNameOrEmail": "Zoek op naam, e-mail of telefoon",
     "addClient": "Klant Toevoegen",
     "deleteConfirmTitle": "Klanten Verwijderen",
     "deleteConfirmDescription": "Weet u zeker dat u {count} geselecteerde klant(en) wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -1172,7 +1173,13 @@
     "billingStreet": "Billing street",
     "billingPostal": "Postal code",
     "billingCity": "City",
-    "peppolId": "Peppol ID"
+    "peppolId": "Peppol ID",
+    "noClientsYet": "Nog geen klanten",
+    "noSearchResults": "Geen klanten gevonden voor “{search}”",
+    "loadFailed": "Kan klanten niet laden. Probeer opnieuw.",
+    "retry": "Opnieuw proberen",
+    "searchResults": "Gevonden klanten",
+    "openClient": "{name} openen"
   },
   "treatments": {
     "title": "Behandelingen",
@@ -1367,14 +1374,16 @@
         "close": "Sluiten",
         "addItems": "Items toevoegen",
         "addTreatment": "Behandeling toevoegen",
-        "clickToCopy": "Klik om te kopiëren"
+        "clickToCopy": "Klik om te kopiëren",
+        "copyValue": "Kopieer {value}"
       },
       "addItemsDialog": {
         "title": "Items toevoegen aan winkelwagen",
         "products": "Producten",
         "treatments": "Behandelingen",
         "noProductsFound": "Geen producten gevonden",
-        "noTreatmentsFound": "Geen behandelingen gevonden"
+        "noTreatmentsFound": "Geen behandelingen gevonden",
+        "stock": "Voorraad"
       },
       "inlinePicker": {
         "searchPlaceholder": "Zoek producten (naam, SKU, barcode)…",
@@ -1448,7 +1457,7 @@
       "firstNamePlaceholder": "Voornaam",
       "lastNamePlaceholder": "Achternaam",
       "phonePlaceholder": "Telefoonnummer (optioneel)",
-      "searchPlaceholder": "Zoeken op naam of e-mail...",
+      "searchPlaceholder": "Zoeken op naam, e-mail of telefoon...",
       "staffNotes": "Personeelsnotities",
       "staffNotesPlaceholder": "Personeelsnotities...",
       "clientNotes": "Klantnotities",
@@ -1459,7 +1468,8 @@
       "resultImageUploadFailed": "Resultaatafbeelding uploaden mislukt",
       "resultImageDeleteFailed": "Afbeelding verwijderen uit opslag mislukt",
       "resultImageDeleteError": "Afbeelding verwijderen mislukt",
-      "clientImage": "Klantafbeelding"
+      "clientImage": "Klantafbeelding",
+      "clientSearchFailed": "Zoeken naar klanten mislukt. Probeer opnieuw."
     }
   },
   "cancelAppointment": {

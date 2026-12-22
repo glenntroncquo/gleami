@@ -1036,7 +1036,8 @@
         "referrer": "Referrer client (optional)",
         "referrerPlaceholder": "Search by name or email…",
         "referrerSelected": "Selected client id: {id}"
-      }
+      },
+      "clientSearchFailed": "Client search failed. Please try again."
     }
   },
   "pos": {
@@ -1146,7 +1147,7 @@
     "create": "Create Client",
     "edit": "Edit Client",
     "delete": "Delete Client",
-    "filterByNameOrEmail": "Filter by name or email",
+    "filterByNameOrEmail": "Search by name, email or phone",
     "addClient": "Add Client",
     "deleteConfirmTitle": "Delete Clients",
     "deleteConfirmDescription": "Are you sure you want to delete {count} selected client(s)? This action cannot be undone.",
@@ -1172,7 +1173,13 @@
     "billingStreet": "Billing street",
     "billingPostal": "Postal code",
     "billingCity": "City",
-    "peppolId": "Peppol ID"
+    "peppolId": "Peppol ID",
+    "noClientsYet": "No clients yet",
+    "noSearchResults": "No clients match “{search}”",
+    "loadFailed": "Couldn't load clients. Please try again.",
+    "retry": "Try again",
+    "searchResults": "Matching clients",
+    "openClient": "Open {name}"
   },
   "treatments": {
     "title": "Treatments",
@@ -1367,14 +1374,16 @@
         "close": "Close",
         "addItems": "Add Items",
         "addTreatment": "Add treatment",
-        "clickToCopy": "Click to copy"
+        "clickToCopy": "Click to copy",
+        "copyValue": "Copy {value}"
       },
       "addItemsDialog": {
         "title": "Add Items to Cart",
         "products": "Products",
         "treatments": "Treatments",
         "noProductsFound": "No products found",
-        "noTreatmentsFound": "No treatments found"
+        "noTreatmentsFound": "No treatments found",
+        "stock": "Stock"
       },
       "inlinePicker": {
         "searchPlaceholder": "Search products (name, SKU, barcode)…",
@@ -1431,7 +1440,7 @@
       "all": "All",
       "service": "Variant",
       "clientEmail": "Client Email",
-      "searchPlaceholder": "Search by name or email...",
+      "searchPlaceholder": "Search by name, email or phone...",
       "clientFirstName": "First Name",
       "firstNamePlaceholder": "First Name",
       "clientLastName": "Last Name",
@@ -1459,7 +1468,8 @@
       "resultImageUploadFailed": "Result image upload failed",
       "resultImageDeleteFailed": "Failed to delete image from storage",
       "resultImageDeleteError": "Failed to delete image",
-      "clientImage": "Client Image"
+      "clientImage": "Client Image",
+      "clientSearchFailed": "Client search failed. Please try again."
     }
   },
   "cancelAppointment": {

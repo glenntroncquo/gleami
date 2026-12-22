@@ -1031,7 +1031,8 @@
         "referrer": "Client parrain (optionnel)",
         "referrerPlaceholder": "Rechercher par nom ou e-mail…",
         "referrerSelected": "ID client sélectionné : {id}"
-      }
+      },
+      "clientSearchFailed": "La recherche de clients a échoué. Veuillez réessayer."
     }
   },
   "pos": {
@@ -1141,7 +1142,7 @@
     "create": "Créer un Client",
     "edit": "Modifier le Client",
     "delete": "Supprimer le Client",
-    "filterByNameOrEmail": "Filtrer par nom ou e-mail",
+    "filterByNameOrEmail": "Rechercher par nom, e-mail ou téléphone",
     "addClient": "Ajouter un Client",
     "deleteConfirmTitle": "Supprimer les Clients",
     "deleteConfirmDescription": "Êtes-vous sûr de vouloir supprimer {count} client(s) sélectionné(s) ? Cette action ne peut pas être annulée.",
@@ -1167,7 +1168,13 @@
     "billingStreet": "Billing street",
     "billingPostal": "Postal code",
     "billingCity": "City",
-    "peppolId": "Peppol ID"
+    "peppolId": "Peppol ID",
+    "noClientsYet": "Aucun client pour l'instant",
+    "noSearchResults": "Aucun client ne correspond à « {search} »",
+    "loadFailed": "Impossible de charger les clients. Veuillez réessayer.",
+    "retry": "Réessayer",
+    "searchResults": "Clients correspondants",
+    "openClient": "Ouvrir {name}"
   },
   "treatments": {
     "title": "Traitements",
@@ -1362,14 +1369,16 @@
         "close": "Fermer",
         "addItems": "Ajouter des articles",
         "addTreatment": "Ajouter un traitement",
-        "clickToCopy": "Cliquer pour copier"
+        "clickToCopy": "Cliquer pour copier",
+        "copyValue": "Copier {value}"
       },
       "addItemsDialog": {
         "title": "Ajouter des articles au panier",
         "products": "Produits",
         "treatments": "Traitements",
         "noProductsFound": "Aucun produit trouvé",
-        "noTreatmentsFound": "Aucun traitement trouvé"
+        "noTreatmentsFound": "Aucun traitement trouvé",
+        "stock": "Stock"
       },
       "inlinePicker": {
         "searchPlaceholder": "Rechercher des produits (nom, SKU, code-barres)…",
@@ -1443,7 +1452,7 @@
       "firstNamePlaceholder": "Prénom",
       "lastNamePlaceholder": "Nom de famille",
       "phonePlaceholder": "Numéro de téléphone (facultatif)",
-      "searchPlaceholder": "Rechercher par nom ou e-mail...",
+      "searchPlaceholder": "Rechercher par nom, e-mail ou téléphone...",
       "staffNotes": "Notes du Personnel",
       "staffNotesPlaceholder": "Notes du personnel...",
       "clientNotes": "Notes du Client",
@@ -1454,7 +1463,8 @@
       "resultImageUploadFailed": "Échec du téléchargement de l'image du résultat",
       "resultImageDeleteFailed": "Échec de la suppression de l'image du stockage",
       "resultImageDeleteError": "Échec de la suppression de l'image",
-      "clientImage": "Image du Client"
+      "clientImage": "Image du Client",
+      "clientSearchFailed": "La recherche de clients a échoué. Veuillez réessayer."
     }
   },
   "cancelAppointment": {

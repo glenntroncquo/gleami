@@ -126,6 +126,7 @@ export default function ClientsScreen() {
     const requestId = ++requestRef.current;
     try {
       const data = await fetchClientsPage({
+        companyId,
         locationId,
         page: pageIndex,
         pageSize: CLIENT_PAGE_SIZE,

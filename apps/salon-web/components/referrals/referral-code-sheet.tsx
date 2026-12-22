@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 
 import { useClientSearch, type ClientSearchResult } from "@/hooks/use-client-search";
+import { ClientSearchListbox } from "@/components/client-search-listbox";
 
 type ReferralCodeRow = Tables<"referral_code">;
 
@@ -165,6 +166,12 @@ export function ReferralCodeSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={isMobile ? "bottom" : "right"}
+        onEscapeKeyDown={(event) => {
+          if (clientSearch.showDropdown) {
+            event.preventDefault();
+            clientSearch.setShowDropdown(false);
+          }
+        }}
         className={`[&>button:first-of-type]:hidden ${
           isMobile
             ? "h-[90vh] max-h-[90vh] rounded-t-xl border-t-2 border-t-gray-200 bg-white/95 backdrop-blur-sm"
@@ -243,14 +250,13 @@ export function ReferralCodeSheet({
               <Input
                 id="referrer-search"
                 placeholder={t("referrals.codes.fields.referrerPlaceholder")}
+                {...clientSearch.getInputProps(selectClient)}
                 value={clientSearch.searchTerm}
                 onChange={(e) => clientSearch.handleChange(e.target.value)}
                 onFocus={() => {
                   if (clientSearch.results.length > 0) clientSearch.setShowDropdown(true);
                 }}
-                onBlur={() => {
-                  setTimeout(() => clientSearch.setShowDropdown(false), 200);
-                }}
+                onBlur={() => clientSearch.setShowDropdown(false)}
                 className="text-base"
               />
               {clientSearch.isSearching && (
@@ -260,30 +266,20 @@ export function ReferralCodeSheet({
               )}
             </div>
 
-            {clientSearch.showDropdown && clientSearch.results.length > 0 && (
-              <div className="absolute z-50 w-full mt-1 rounded-md border bg-white shadow-lg max-h-60 overflow-y-auto">
-                {clientSearch.results.map((client) => (
-                  <button
-                    key={client.id}
-                    type="button"
-                    className="w-full px-4 py-3 text-left hover:bg-gray-50 focus:bg-gray-50 focus:outline-none border-b border-gray-100 last:border-b-0"
-                    onClick={() => selectClient(client)}
-                  >
-                    <div className="font-medium text-sm">
-                      {client.first_name} {client.last_name}
-                    </div>
-                    <div className="text-xs text-gray-500">{client.email}</div>
-                  </button>
-                ))}
-              </div>
-            )}
+            <ClientSearchListbox
+              search={clientSearch}
+              label={t("clients.searchResults")}
+              onSelect={selectClient}
+            />
 
             {clientSearch.showDropdown &&
               clientSearch.results.length === 0 &&
               clientSearch.searchTerm.trim().length >= 2 &&
               !clientSearch.isSearching && (
-                <div className="absolute z-50 w-full mt-1 rounded-md border bg-white shadow-lg p-4 text-center text-gray-500 text-sm">
-                  {t("referrals.codes.noClientsFound")}
+                <div role="status" className="absolute z-50 w-full mt-1 rounded-md border bg-white shadow-lg p-4 text-center text-gray-500 text-sm">
+                  {clientSearch.searchError
+                    ? t("referrals.codes.clientSearchFailed")
+                    : t("referrals.codes.noClientsFound")}
                 </div>
               )}
 

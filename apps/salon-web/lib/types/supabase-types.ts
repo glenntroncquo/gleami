@@ -464,7 +464,8 @@ export type Database = {
           id: string
           last_name: string | null
           phone: string | null
-          search_vector: unknown
+          search_name_key: string | null
+          search_phone_key: string | null
           updated_at: string | null
           user_id: string | null
         }
@@ -477,7 +478,8 @@ export type Database = {
           id?: string
           last_name?: string | null
           phone?: string | null
-          search_vector?: never
+          search_name_key?: never
+          search_phone_key?: never
           updated_at?: string | null
           user_id?: string | null
         }
@@ -489,7 +491,8 @@ export type Database = {
           id?: string
           last_name?: string | null
           phone?: string | null
-          search_vector?: never
+          search_name_key?: never
+          search_phone_key?: never
           updated_at?: string | null
           user_id?: string | null
         }
@@ -3333,16 +3336,6 @@ export type Database = {
         }
         Returns: Json
       }
-      search_clients: {
-        Args: { search_term: string }
-        Returns: {
-          email: string
-          first_name: string
-          id: string
-          last_name: string
-          rank: number
-        }[]
-      }
       search_clients_by_company: {
         Args: { p_company_id?: string; search_term: string }
         Returns: {
@@ -3351,6 +3344,28 @@ export type Database = {
           id: string
           last_name: string
           rank: number
+        }[]
+      }
+      search_company_clients: {
+        Args: {
+          p_company_id: string
+          p_descending?: boolean
+          p_limit?: number
+          p_location_id?: string
+          p_offset?: number
+          p_search?: string
+          p_sort?: string
+        }
+        Returns: {
+          created_at: string
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+          phone: string
+          rank: number
+          total_count: number
+          updated_at: string
         }[]
       }
       search_companies: {

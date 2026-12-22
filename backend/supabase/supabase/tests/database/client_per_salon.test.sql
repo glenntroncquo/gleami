@@ -243,7 +243,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"30000000-0000-4000-a000-000000000001","role":"authenticated"}';
 
 select is((select count(*)::int from public.client where email = 'pat@client.test'), 1, 'an owner only sees the clients of their salon');
-select is((select count(*)::int from public.search_clients('Pat')), 1, 'search only finds clients of their salon');
+select is((select count(*)::int from public.search_company_clients('30000000-0000-4000-b000-000000000002', 'Pat')), 0, 'search does not reach clients of another salon');
 update public.client set first_name = 'Hacked' where id = pg_temp.client_of('b1');
 select throws_ok(
   $$insert into public.client (first_name) values ('No salon')$$,

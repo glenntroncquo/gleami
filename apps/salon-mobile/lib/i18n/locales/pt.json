@@ -208,7 +208,9 @@
     "cancelConfirmMessage": "O cliente receberá um e-mail de confirmação.",
     "cancelConfirmAction": "Cancelar agendamento",
     "cancelFailed": "Falha ao cancelar o agendamento. Tente novamente.",
-    "canceled": "Cancelado"
+    "canceled": "Cancelado",
+    "searchFailed": "A busca falhou",
+    "searchFailedHint": "Verifique sua conexão e tente novamente."
   },
   "client": {
     "title": "Clientes",

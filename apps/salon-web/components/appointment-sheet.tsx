@@ -44,6 +44,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useFileUpload } from "@/hooks/use-file-upload";
 import { useClientSearch, type ClientSearchResult } from "@/hooks/use-client-search";
 import { ClientSearchListbox } from "@/components/client-search-listbox";
+import { TreatmentFichePanel } from "@/components/treatment-fiche-panel";
 import { cn } from "@/lib/utils";
 
 import type { CalendarEvent } from "@/components/event-calendar";
@@ -1295,10 +1296,10 @@ export function AppointmentSheet({
         .eq("company_id", companyId);
 
       const [productsRes, treatmentsRes] = await Promise.all([
-        supabase
+        inventoryClient(supabase)
           .from("product")
           .select(
-            "id, name, price_gross, stock_qty, sku, vat_rate, barcode, product_line_id, product_category_id, product_line(id, name), product_category(id, name)",
+            "id, name, price_gross, stock_qty, sku, vat_rate, barcode, kind, product_line_id, product_category_id, product_line(id, name), product_category(id, name)",
           )
           .eq("active", true)
           .eq("company_id", companyId)
@@ -1310,7 +1311,11 @@ export function AppointmentSheet({
             : servicesQuery,
       ]);
 
-      setPosProducts((productsRes.data || []) as AppointmentPickerProduct[]);
+      setPosProducts(
+        ((productsRes.data || []) as Array<AppointmentPickerProduct & { kind?: string | null }>).filter(
+          (product) => product.kind !== "professional",
+        ),
+      );
       // Transform treatments data to match POSService type
       const transformedTreatments: POSService[] = (
         treatmentsRes.data || []
@@ -4281,6 +4286,14 @@ export function AppointmentSheet({
                       className="text-base"
                     />
                   </div>
+
+                  {appointmentRecordId ? (
+                    <TreatmentFichePanel
+                      appointmentId={appointmentRecordId}
+                      clientId={pickedClient?.id ?? event?.client?.id ?? null}
+                      companyId={companyId}
+                    />
+                  ) : null}
 
                   {/* Result photos belong on an existing visit, after the work. */}
                   {appointmentRecordId && (

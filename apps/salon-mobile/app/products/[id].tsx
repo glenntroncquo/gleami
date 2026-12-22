@@ -29,6 +29,10 @@ import {
   fetchProductLines,
   generateInstoreBarcode,
   updateProduct,
+  fetchLocationReorder,
+  updateLocationReorder,
+  type ProductKind,
+  type ProductUnit,
 } from '@/lib/api/products';
 import { applyStockCount } from '@/lib/api/stock';
 
@@ -75,6 +79,12 @@ export default function ProductDetailScreen() {
   const [active, setActive] = React.useState(true);
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
   const [lineId, setLineId] = React.useState<string | null>(null);
+  const [kind, setKind] = React.useState<ProductKind>('retail');
+  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('piece');
+  const [contentSize, setContentSize] = React.useState('');
+  const [trackInventory, setTrackInventory] = React.useState(true);
+  const [reorderPoint, setReorderPoint] = React.useState('');
+  const [reorderQty, setReorderQty] = React.useState('');
   const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
   const [lines, setLines] = React.useState<ProductTaxonomyRow[]>([]);
 
@@ -84,6 +94,15 @@ export default function ProductDetailScreen() {
   const loadStock = React.useCallback(async (productId: string) => {
     const defaultVariant = await fetchDefaultVariant(productId);
     setVariant(defaultVariant);
+    if (defaultVariant) {
+      setUnitOfMeasure(
+        defaultVariant.unit_of_measure === 'ml' || defaultVariant.unit_of_measure === 'g'
+          ? defaultVariant.unit_of_measure
+          : 'piece',
+      );
+      setContentSize(defaultVariant.content_size == null ? '' : String(defaultVariant.content_size));
+      setTrackInventory(defaultVariant.track_inventory);
+    }
     if (!defaultVariant || !locationId) {
       setLocationStock(null);
       setMovements([]);
@@ -98,6 +117,9 @@ export default function ProductDetailScreen() {
       setStockQty(String(stock?.on_hand ?? 0));
     }
     setMovements(history);
+    const reorder = await fetchLocationReorder(defaultVariant.id, locationId);
+    setReorderPoint(reorder.reorderPoint == null ? '' : String(reorder.reorderPoint));
+    setReorderQty(reorder.reorderQty == null ? '' : String(reorder.reorderQty));
   }, [locationId]);
 
   const load = React.useCallback(async () => {
@@ -119,6 +141,7 @@ export default function ProductDetailScreen() {
       setActive(data.active ?? true);
       setCategoryId(data.product_category_id);
       setLineId(data.product_line_id);
+      setKind(data.kind === 'professional' || data.kind === 'both' ? data.kind : 'retail');
       await loadStock(data.id);
       setErrorMessage(null);
     } catch {
@@ -193,7 +216,20 @@ export default function ProductDetailScreen() {
         active,
         productCategoryId: categoryId,
         productLineId: lineId,
+        kind,
+        unitOfMeasure,
+        contentSize: parseDecimal(contentSize),
+        trackInventory,
       });
+      if (variant && locationId && companyId) {
+        await updateLocationReorder({
+          variantId: variant.id,
+          locationId,
+          companyId,
+          reorderPoint: parseDecimal(reorderPoint),
+          reorderQty: parseDecimal(reorderQty),
+        });
+      }
       router.back();
     } catch {
       setErrorMessage(t('products.failedToSave'));
@@ -296,6 +332,54 @@ export default function ProductDetailScreen() {
           onChangeText={setDescription}
           multiline
         />
+
+        <Field label={t('products.form.kind')}>
+          <TaxonomyChipPicker
+            options={[
+              { id: 'retail', name: t('products.form.kindRetail') },
+              { id: 'professional', name: t('products.form.kindProfessional') },
+              { id: 'both', name: t('products.form.kindBoth') },
+            ]}
+            selectedId={kind}
+            onSelect={(id) => setKind((id as ProductKind) || 'retail')}
+            noneLabel={t('products.form.kindRetail')}
+            theme={theme}
+          />
+        </Field>
+        <Field label={t('products.form.unit')}>
+          <TaxonomyChipPicker
+            options={[
+              { id: 'piece', name: t('products.form.unitPiece') },
+              { id: 'ml', name: t('products.form.unitMl') },
+              { id: 'g', name: t('products.form.unitG') },
+            ]}
+            selectedId={unitOfMeasure}
+            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'piece')}
+            noneLabel={t('products.form.unitPiece')}
+            theme={theme}
+          />
+        </Field>
+        <TextField
+          label={t('products.form.contentSize')}
+          value={contentSize}
+          onChangeText={setContentSize}
+          keyboardType="decimal-pad"
+        />
+        <TextField
+          label={t('products.form.reorderPoint')}
+          value={reorderPoint}
+          onChangeText={setReorderPoint}
+          keyboardType="decimal-pad"
+        />
+        <TextField
+          label={t('products.form.reorderQty')}
+          value={reorderQty}
+          onChangeText={setReorderQty}
+          keyboardType="decimal-pad"
+        />
+        <ListGroup>
+          <SwitchRow title={t('products.form.trackInventory')} value={trackInventory} onValueChange={setTrackInventory} />
+        </ListGroup>
 
         <Field label={t('products.form.productCategory')}>
           <TaxonomyChipPicker

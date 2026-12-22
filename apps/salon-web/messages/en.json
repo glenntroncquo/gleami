@@ -855,7 +855,19 @@
       "productLinePlaceholder": "Select a line",
       "noneOption": "None",
       "locationStock": "Location stock",
-      "openingBalance": "Opening balance"
+      "openingBalance": "Opening balance",
+      "kind": "Use",
+      "kindRetail": "Retail",
+      "kindProfessional": "Professional",
+      "kindBoth": "Retail and professional",
+      "unit": "Unit",
+      "unitPiece": "Piece",
+      "unitMl": "ml",
+      "unitG": "g",
+      "contentSize": "Content size",
+      "reorderPoint": "Reorder point",
+      "reorderQty": "Reorder quantity",
+      "trackInventory": "Track inventory"
     },
     "success": {
       "productCreated": "Product created successfully!",
@@ -907,14 +919,14 @@
       "needLocation": "Select a location to add stock."
     },
     "backbar": {
-      "open": "Backbar usage",
-      "title": "Backbar usage",
-      "description": "Record how much of {name} was used in the salon.",
-      "quantity": "Quantity",
+      "open": "Open bottle",
+      "title": "Open bottle",
+      "description": "Take sealed bottles of {name} into salon use. Using some of an open bottle does not change stock.",
+      "quantity": "Bottles opened",
       "currentStock": "Current stock",
-      "save": "Record usage",
-      "success": "Usage recorded.",
-      "invalidQty": "Enter a quantity greater than zero.",
+      "save": "Open bottle",
+      "success": "Bottle opened.",
+      "invalidQty": "Enter a whole number of bottles greater than zero.",
       "needLocation": "Select a location to record usage.",
       "failed": "Could not record usage.",
       "missingVariant": "This product has no stock record."
@@ -1858,8 +1870,8 @@
     "unscannedStay": "Unscanned products stay unchanged unless you count them as zero.",
     "countUnscannedAsZero": "Count unscanned as zero",
     "unknownCode": "Unknown barcode",
-    "backbarTitle": "Back-bar usage",
-    "recordBackbar": "Record usage",
+    "backbarTitle": "Open bottle",
+    "recordBackbar": "Open bottle",
     "backbarSaved": "Back-bar usage recorded."
   },
   "kasboek": {
@@ -1926,5 +1938,34 @@
     "bancontact": "Bancontact",
     "voucher": "Gift card",
     "unknownMethod": "Other"
+  },
+  "fiche": {
+    "title": "Treatment fiche",
+    "description": "Record what was used so the next visit can repeat it. This does not change stock.",
+    "previous": "Previous fiche",
+    "notes": "Notes",
+    "notesPlaceholder": "Technique, timing, or other details",
+    "product": "Product",
+    "productPlaceholder": "Choose a product",
+    "typedProduct": "Type a product",
+    "typedName": "Product name",
+    "typedNamePlaceholder": "Name if it is not in the catalog",
+    "unnamedProduct": "Unnamed product",
+    "specification": "Specification",
+    "specificationPlaceholder": "e.g. 7/1 + 6%, gellak 142",
+    "quantity": "Amount",
+    "unit": "Unit",
+    "unitPlaceholder": "ml, g, piece",
+    "lineNote": "Line note",
+    "addLine": "Add product",
+    "removeLine": "Remove",
+    "copyPrevious": "Copy previous",
+    "save": "Save fiche",
+    "saving": "Saving...",
+    "saved": "Fiche saved.",
+    "saveFailed": "Could not save the fiche.",
+    "loadFailed": "Could not load the fiche.",
+    "loading": "Loading fiche...",
+    "needsClient": "A treatment fiche needs a client on this visit."
   }
 }

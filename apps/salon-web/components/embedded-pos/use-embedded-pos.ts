@@ -539,10 +539,10 @@ export function useEmbeddedPos({
         .eq("is_deleted", false)
         .eq("company_id", companyId);
       const [productsRes, treatmentsRes] = await Promise.all([
-        supabase
+        inventoryClient(supabase)
           .from("product")
           .select(
-            "id, name, price_gross, stock_qty, sku, vat_rate, barcode, product_line_id, product_category_id, product_line(id, name), product_category(id, name)",
+            "id, name, price_gross, stock_qty, sku, vat_rate, barcode, kind, product_line_id, product_category_id, product_line(id, name), product_category(id, name)",
           )
           .eq("active", true)
           .eq("company_id", companyId)
@@ -555,7 +555,9 @@ export function useEmbeddedPos({
       ]);
 
       const withStock = await attachLocationStock(
-        (productsRes.data || []) as PickerProduct[],
+        ((productsRes.data || []) as Array<PickerProduct & { kind?: string | null }>).filter(
+          (product) => product.kind !== "professional",
+        ),
         companyId,
         locationId,
       );

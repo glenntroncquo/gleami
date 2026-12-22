@@ -850,7 +850,19 @@
       "productLinePlaceholder": "Choisir une gamme",
       "noneOption": "Aucune",
       "locationStock": "Stock du lieu",
-      "openingBalance": "Stock d'ouverture"
+      "openingBalance": "Stock d'ouverture",
+      "kind": "Usage",
+      "kindRetail": "Vente",
+      "kindProfessional": "Professionnel",
+      "kindBoth": "Vente et professionnel",
+      "unit": "Unité",
+      "unitPiece": "Pièce",
+      "unitMl": "ml",
+      "unitG": "g",
+      "contentSize": "Contenance",
+      "reorderPoint": "Seuil de réassort",
+      "reorderQty": "Quantité de réassort",
+      "trackInventory": "Suivre le stock"
     },
     "success": {
       "productCreated": "Produit créé avec succès !",
@@ -902,14 +914,14 @@
       "needLocation": "Sélectionnez un lieu pour ajouter du stock."
     },
     "backbar": {
-      "open": "Consommation cabine",
-      "title": "Consommation cabine",
-      "description": "Notez la quantité de {name} utilisée dans le salon.",
-      "quantity": "Quantité",
+      "open": "Ouvrir un flacon",
+      "title": "Ouvrir un flacon",
+      "description": "Prenez des flacons scellés de {name} pour l'usage en salon. Utiliser une partie d'un flacon ouvert ne change pas le stock.",
+      "quantity": "Flacons ouverts",
       "currentStock": "Stock actuel",
-      "save": "Enregistrer la consommation",
-      "success": "Consommation enregistrée.",
-      "invalidQty": "Saisissez une quantité supérieure à zéro.",
+      "save": "Ouvrir un flacon",
+      "success": "Flacon ouvert.",
+      "invalidQty": "Saisissez un nombre entier de flacons supérieur à zéro.",
       "needLocation": "Sélectionnez un lieu pour enregistrer la consommation.",
       "failed": "Impossible d'enregistrer la consommation.",
       "missingVariant": "Ce produit n'a pas de fiche de stock."
@@ -1858,8 +1870,8 @@
     "unscannedStay": "Les produits non scannés restent inchangés, sauf si vous les comptez à zéro.",
     "countUnscannedAsZero": "Compter les non scannés à zéro",
     "unknownCode": "Code-barres inconnu",
-    "backbarTitle": "Consommation cabine",
-    "recordBackbar": "Enregistrer la consommation",
+    "backbarTitle": "Ouvrir un flacon",
+    "recordBackbar": "Ouvrir un flacon",
     "backbarSaved": "Consommation enregistrée."
   },
   "kasboek": {
@@ -1926,5 +1938,34 @@
     "bancontact": "Bancontact",
     "voucher": "Bon cadeau",
     "unknownMethod": "Autre"
+  },
+  "fiche": {
+    "title": "Fiche de soin",
+    "description": "Notez ce qui a été utilisé pour pouvoir répéter le soin. Cela ne change pas le stock.",
+    "previous": "Fiche précédente",
+    "notes": "Notes",
+    "notesPlaceholder": "Technique, timing ou autres détails",
+    "product": "Produit",
+    "productPlaceholder": "Choisir un produit",
+    "typedProduct": "Saisir un produit",
+    "typedName": "Nom du produit",
+    "typedNamePlaceholder": "Nom s'il n'est pas dans le catalogue",
+    "unnamedProduct": "Produit sans nom",
+    "specification": "Spécification",
+    "specificationPlaceholder": "ex. 7/1 + 6%, vernis 142",
+    "quantity": "Quantité",
+    "unit": "Unité",
+    "unitPlaceholder": "ml, g, pièce",
+    "lineNote": "Note produit",
+    "addLine": "Ajouter un produit",
+    "removeLine": "Retirer",
+    "copyPrevious": "Copier la précédente",
+    "save": "Enregistrer la fiche",
+    "saving": "Enregistrement...",
+    "saved": "Fiche enregistrée.",
+    "saveFailed": "Impossible d'enregistrer la fiche.",
+    "loadFailed": "Impossible de charger la fiche.",
+    "loading": "Chargement de la fiche...",
+    "needsClient": "Une fiche de soin nécessite un client pour cette visite."
   }
 }

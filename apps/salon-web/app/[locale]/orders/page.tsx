@@ -1774,11 +1774,14 @@ function OrdersPage() {
         asLocationClient(supabase),
         locationId,
       );
-      const { data: productsData } = await supabase
+      const { data: productsData } = await asLocationClient(supabase)
         .from("product")
-        .select("id, name, price_gross, stock_qty, sku, vat_rate")
+        .select("id, name, price_gross, stock_qty, sku, vat_rate, kind")
         .eq("active", true)
         .eq("company_id", companyId);
+      const sellableProducts = ((productsData || []) as Array<{ kind?: string | null }>).filter(
+        (product) => product.kind !== "professional",
+      );
 
       const servicesQuery = supabase
         .from("service")
@@ -1799,7 +1802,7 @@ function OrdersPage() {
               ? servicesQuery.in("id", offeredIds)
               : servicesQuery);
 
-      setPosProducts((productsData || []) as POSProduct[]);
+      setPosProducts(sellableProducts as POSProduct[]);
       const transformed: POSTreatment[] = (treatmentsData || []).map(
         (row: {
           id: string;

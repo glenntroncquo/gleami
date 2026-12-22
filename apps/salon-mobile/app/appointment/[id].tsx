@@ -21,6 +21,7 @@ import { cancelAppointment } from '@/lib/api/appointment-cancel';
 import { isAppointmentCanceled } from '@/lib/api/appointment-status';
 import { fetchAppointmentById, fetchClientAppointments, type AppointmentRow } from '@/lib/api/calendar';
 import { addClientNote, Client, ClientNote, deleteClientNote, fetchClient, fetchClientNotes } from '@/lib/api/clients';
+import { TreatmentFichePanel } from '@/components/treatment-fiche-panel';
 import { getInitialsFromLabel } from '@/lib/text';
 
 import { appointmentToEvent, visitDurationMinutes } from '@/components/calendar/calendar-data';
@@ -400,6 +401,14 @@ export default function AppointmentDetailScreen() {
                   <ListGroup>
                     <ListRow icon="person" title={event.staffName} />
                   </ListGroup>
+                </View>
+
+                <View style={styles.section}>
+                  <TreatmentFichePanel
+                    appointmentId={event.appointmentId}
+                    clientId={event.clientId ?? null}
+                    companyId={companyId}
+                  />
                 </View>
 
                 {!canceled ? (

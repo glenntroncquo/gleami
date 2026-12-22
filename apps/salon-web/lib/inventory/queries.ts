@@ -61,6 +61,129 @@ export async function fetchDefaultVariants(
   return (data || []) as DefaultVariant[];
 }
 
+export type ProductKind = "retail" | "professional" | "both";
+export type ProductUnit = "piece" | "ml" | "g";
+
+export type DefaultVariantCatalog = {
+  id: string;
+  unit_of_measure: ProductUnit;
+  content_size: number | null;
+  track_inventory: boolean;
+};
+
+export function isSellableProductKind(kind: string | null | undefined): boolean {
+  return kind !== "professional";
+}
+
+export async function fetchDefaultVariantCatalog(
+  productId: string,
+): Promise<DefaultVariantCatalog | null> {
+  const db = inventoryClient();
+  const { data } = await db
+    .from("product_variant")
+    .select("id, unit_of_measure, content_size, track_inventory")
+    .eq("product_id", productId)
+    .eq("is_default", true)
+    .maybeSingle();
+  if (!data) return null;
+  const row = data as {
+    id: string;
+    unit_of_measure?: string | null;
+    content_size?: number | null;
+    track_inventory?: boolean | null;
+  };
+  const unit = row.unit_of_measure === "ml" || row.unit_of_measure === "g" ? row.unit_of_measure : "piece";
+  return {
+    id: row.id,
+    unit_of_measure: unit,
+    content_size: row.content_size ?? null,
+    track_inventory: row.track_inventory ?? true,
+  };
+}
+
+export async function updateDefaultVariantCatalog(
+  productId: string,
+  fields: {
+    unitOfMeasure: ProductUnit;
+    contentSize: number | null;
+    trackInventory: boolean;
+  },
+): Promise<void> {
+  const variant = await fetchDefaultVariantCatalog(productId);
+  if (!variant) throw new Error("Default variant not found");
+  const db = inventoryClient();
+  const { error } = await db
+    .from("product_variant")
+    .update({
+      unit_of_measure: fields.unitOfMeasure,
+      content_size: fields.contentSize,
+      track_inventory: fields.trackInventory,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", variant.id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchLocationReorder(
+  variantId: string,
+  locationId: string,
+): Promise<{ reorderPoint: number | null; reorderQty: number | null }> {
+  const db = inventoryClient();
+  const { data } = await db
+    .from("inventory_level")
+    .select("reorder_point, reorder_qty")
+    .eq("variant_id", variantId)
+    .eq("location_id", locationId)
+    .maybeSingle();
+  const row = data as { reorder_point?: number | null; reorder_qty?: number | null } | null;
+  return {
+    reorderPoint: row?.reorder_point ?? null,
+    reorderQty: row?.reorder_qty ?? null,
+  };
+}
+
+export async function updateLocationReorder(input: {
+  variantId: string;
+  locationId: string;
+  companyId: string;
+  reorderPoint: number | null;
+  reorderQty: number | null;
+}): Promise<void> {
+  const supabase = createClient() as unknown as {
+    from: (table: string) => {
+      upsert: (
+        values: Record<string, unknown>,
+        options: { onConflict: string },
+      ) => PromiseLike<{ error: { message?: string } | null }>;
+    };
+  };
+  const { error } = await supabase.from("inventory_level").upsert(
+    {
+      variant_id: input.variantId,
+      location_id: input.locationId,
+      company_id: input.companyId,
+      reorder_point: input.reorderPoint,
+      reorder_qty: input.reorderQty,
+    },
+    { onConflict: "variant_id,location_id" },
+  );
+  if (error) throw new Error(error.message || "Could not save reorder levels");
+}
+
+export async function generateInstoreBarcode(productId: string): Promise<string> {
+  const variantId = await fetchDefaultVariantId(productId);
+  if (!variantId) throw new Error("Default variant not found");
+  const supabase = createClient();
+  const { data, error } = await callUntypedRpc(supabase, "generate_instore_barcode", {
+    p_variant_id: variantId,
+  });
+  if (error) throw new Error(error.message);
+  if (typeof data !== "string" || !data) throw new Error("Barcode generation failed");
+  const { error: updateError } = await supabase.from("product").update({ barcode: data }).eq("id", productId);
+  if (updateError) throw new Error(updateError.message);
+  return data;
+}
+
 export async function fetchDefaultVariantId(
   productId: string,
 ): Promise<string | null> {

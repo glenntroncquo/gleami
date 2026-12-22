@@ -25,7 +25,11 @@ export type ManagedProduct = {
   product_line_id: string | null;
   product_category: ProductTaxonomyRow | null;
   product_line: ProductTaxonomyRow | null;
+  kind?: string | null;
 };
+
+export type ProductKind = 'retail' | 'professional' | 'both';
+export type ProductUnit = 'piece' | 'ml' | 'g';
 
 export type ProductFields = {
   name: string;
@@ -40,6 +44,10 @@ export type ProductFields = {
   active: boolean;
   productCategoryId: string | null;
   productLineId: string | null;
+  kind: ProductKind;
+  unitOfMeasure: ProductUnit;
+  contentSize: number | null;
+  trackInventory: boolean;
 };
 
 export type ProductVariant = {
@@ -52,6 +60,8 @@ export type ProductVariant = {
   is_default: boolean;
   track_inventory: boolean;
   active: boolean;
+  unit_of_measure: string | null;
+  content_size: number | null;
 };
 
 export type LocationStock = {
@@ -79,7 +89,7 @@ export type AdjustStockReason =
 
 const MANAGED_PRODUCT_SELECT = `
   id, name, sku, barcode, description, cost_price, price_net, price_gross, vat_rate,
-  stock_qty, active, product_category_id, product_line_id,
+  stock_qty, active, product_category_id, product_line_id, kind,
   product_category:product_category_id ( id, name ),
   product_line:product_line_id ( id, name )
 `;
@@ -129,7 +139,7 @@ export async function findProductByBarcode(companyId: string, barcode: string): 
 export async function fetchDefaultVariant(productId: string): Promise<ProductVariant | null> {
   const { data, error } = await live
     .from('product_variant')
-    .select('id, company_id, product_id, name, sku, cost_price, is_default, track_inventory, active')
+    .select('id, company_id, product_id, name, sku, cost_price, is_default, track_inventory, active, unit_of_measure, content_size')
     .eq('product_id', productId)
     .eq('is_default', true)
     .maybeSingle();
@@ -302,7 +312,7 @@ export async function createProduct(
   locationId?: string | null
 ): Promise<ManagedProduct> {
   const openingQty = locationId ? 0 : fields.stockQty;
-  const { data, error } = await supabase
+  const { data, error } = await live
     .from('product')
     .insert({
       company_id: companyId,
@@ -318,6 +328,7 @@ export async function createProduct(
       active: fields.active,
       product_category_id: fields.productCategoryId,
       product_line_id: fields.productLineId,
+      kind: fields.kind,
       created_at: new Date().toISOString(),
     })
     .select(MANAGED_PRODUCT_SELECT)
@@ -325,6 +336,11 @@ export async function createProduct(
 
   if (error) throw error;
   const product = data as unknown as ManagedProduct;
+  await updateDefaultVariantCatalog(product.id, {
+    unitOfMeasure: fields.unitOfMeasure,
+    contentSize: fields.contentSize,
+    trackInventory: fields.trackInventory,
+  });
   if (locationId && fields.stockQty !== 0) {
     const variant = await fetchDefaultVariant(product.id);
     if (!variant) throw new Error('Default variant not found');
@@ -339,7 +355,7 @@ export async function createProduct(
 }
 
 export async function updateProduct(productId: string, fields: Omit<ProductFields, 'stockQty'>): Promise<void> {
-  const { error } = await supabase
+  const { error } = await live
     .from('product')
     .update({
       name: fields.name,
@@ -353,10 +369,71 @@ export async function updateProduct(productId: string, fields: Omit<ProductField
       active: fields.active,
       product_category_id: fields.productCategoryId,
       product_line_id: fields.productLineId,
+      kind: fields.kind,
       updated_at: new Date().toISOString(),
     })
     .eq('id', productId);
 
+  if (error) throw error;
+  await updateDefaultVariantCatalog(productId, {
+    unitOfMeasure: fields.unitOfMeasure,
+    contentSize: fields.contentSize,
+    trackInventory: fields.trackInventory,
+  });
+}
+
+export async function updateDefaultVariantCatalog(
+  productId: string,
+  fields: { unitOfMeasure: ProductUnit; contentSize: number | null; trackInventory: boolean },
+): Promise<void> {
+  const variant = await fetchDefaultVariant(productId);
+  if (!variant) throw new Error('Default variant not found');
+  const { error } = await live
+    .from('product_variant')
+    .update({
+      unit_of_measure: fields.unitOfMeasure,
+      content_size: fields.contentSize,
+      track_inventory: fields.trackInventory,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', variant.id);
+  if (error) throw error;
+}
+
+export async function fetchLocationReorder(
+  variantId: string,
+  locationId: string,
+): Promise<{ reorderPoint: number | null; reorderQty: number | null }> {
+  const { data, error } = await live
+    .from('inventory_level')
+    .select('reorder_point, reorder_qty')
+    .eq('variant_id', variantId)
+    .eq('location_id', locationId)
+    .maybeSingle();
+  if (error) throw error;
+  return {
+    reorderPoint: data?.reorder_point ?? null,
+    reorderQty: data?.reorder_qty ?? null,
+  };
+}
+
+export async function updateLocationReorder(input: {
+  variantId: string;
+  locationId: string;
+  companyId: string;
+  reorderPoint: number | null;
+  reorderQty: number | null;
+}): Promise<void> {
+  const { error } = await live.from('inventory_level').upsert(
+    {
+      variant_id: input.variantId,
+      location_id: input.locationId,
+      company_id: input.companyId,
+      reorder_point: input.reorderPoint,
+      reorder_qty: input.reorderQty,
+    },
+    { onConflict: 'variant_id,location_id' },
+  );
   if (error) throw error;
 }
 

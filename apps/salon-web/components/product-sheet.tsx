@@ -7,6 +7,7 @@ import {
   RiDeleteBinLine,
 } from "@remixicon/react";
 import { createClient } from "@/lib/supabase/client";
+import { inventoryClient } from "@/lib/inventory";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -14,6 +15,13 @@ import { useCompanyId, useLocationId } from "@/lib/company-util";
 import {
   fetchProductLocationStock,
   fetchDefaultVariantId,
+  fetchDefaultVariantCatalog,
+  fetchLocationReorder,
+  generateInstoreBarcode,
+  updateDefaultVariantCatalog,
+  updateLocationReorder,
+  type ProductKind,
+  type ProductUnit,
 } from "@/lib/inventory";
 import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 
@@ -65,6 +73,7 @@ export type ProductEditorProduct = {
   product_line_id?: string | null;
   product_category?: { id: string; name: string | null } | null;
   product_line?: { id: string; name: string | null } | null;
+  kind?: string | null;
 };
 
 type Product = ProductEditorProduct;
@@ -112,6 +121,13 @@ export function ProductSheet({
     null,
   );
   const [createdProductId, setCreatedProductId] = useState<string | null>(null);
+  const [kind, setKind] = useState<ProductKind>("retail");
+  const [unitOfMeasure, setUnitOfMeasure] = useState<ProductUnit>("piece");
+  const [contentSize, setContentSize] = useState("");
+  const [trackInventory, setTrackInventory] = useState(true);
+  const [reorderPoint, setReorderPoint] = useState("");
+  const [reorderQty, setReorderQty] = useState("");
+  const [generatingBarcode, setGeneratingBarcode] = useState(false);
 
   const loadTaxonomy = useCallback(async () => {
     if (!companyId) return;
@@ -210,6 +226,9 @@ export function ProductSheet({
     setActive(value.active ?? true);
     setProductCategoryId(value.product_category_id ?? null);
     setProductLineId(value.product_line_id ?? null);
+    setKind(
+      value.kind === "professional" || value.kind === "both" ? value.kind : "retail",
+    );
     setError(null);
   };
 
@@ -255,6 +274,15 @@ export function ProductSheet({
     try {
       const stock = await fetchProductLocationStock(product.id, locationId);
       setLocationAvailable(stock?.available ?? 0);
+      const variant = await fetchDefaultVariantCatalog(product.id);
+      if (variant) {
+        setUnitOfMeasure(variant.unit_of_measure);
+        setContentSize(variant.content_size == null ? "" : String(variant.content_size));
+        setTrackInventory(variant.track_inventory);
+        const reorder = await fetchLocationReorder(variant.id, locationId);
+        setReorderPoint(reorder.reorderPoint == null ? "" : String(reorder.reorderPoint));
+        setReorderQty(reorder.reorderQty == null ? "" : String(reorder.reorderQty));
+      }
     } catch (stockError) {
       console.error("Error loading location stock:", stockError);
       setLocationAvailable(null);
@@ -283,6 +311,13 @@ export function ProductSheet({
     setNewLineName("");
     setLocationAvailable(null);
     setCreatedProductId(null);
+    setKind("retail");
+    setUnitOfMeasure("piece");
+    setContentSize("");
+    setTrackInventory(true);
+    setReorderPoint("");
+    setReorderQty("");
+    setGeneratingBarcode(false);
   };
 
   const handleInclVatPriceChange = (value: string) => {
@@ -295,6 +330,7 @@ export function ProductSheet({
 
   const persistProduct = async (): Promise<string | null> => {
     const supabase = createClient();
+    const db = inventoryClient();
     if (!companyId) {
       toast.error(t("products.error.productCreateFailed"));
       return null;
@@ -318,13 +354,14 @@ export function ProductSheet({
       updated_at: new Date().toISOString(),
       product_category_id: productCategoryId,
       product_line_id: productLineId,
+      kind,
     };
 
     const existingId = product?.id ?? createdProductId;
     if (existingId) {
       const { company_id: _companyId, ...updateData } = productData;
       void _companyId;
-      const { error } = await supabase
+      const { error } = await db
         .from("product")
         .update(updateData)
         .eq("id", existingId);
@@ -337,7 +374,7 @@ export function ProductSheet({
     }
 
     const openingQty = parseInt(stockQty) || 0;
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("product")
       .insert({
         ...productData,
@@ -347,13 +384,14 @@ export function ProductSheet({
       .select("id")
       .single();
 
-    if (error || !data?.id) {
+    const createdId = (data as { id?: string } | null)?.id;
+    if (error || !createdId) {
       console.error("Error creating product:", error);
       toast.error(t("products.error.productCreateFailed"));
       return null;
     }
     if (locationId && openingQty !== 0) {
-      const variantId = await fetchDefaultVariantId(data.id);
+      const variantId = await fetchDefaultVariantId(createdId);
       if (!variantId) {
         toast.error(t("products.error.productCreateFailed"));
         return null;
@@ -374,8 +412,8 @@ export function ProductSheet({
         return null;
       }
     }
-    setCreatedProductId(data.id);
-    return data.id;
+    setCreatedProductId(createdId);
+    return createdId;
   };
 
   const handleSave = async () => {
@@ -387,6 +425,23 @@ export function ProductSheet({
       if (!savedId) {
         setIsLoading(false);
         return;
+      }
+      await updateDefaultVariantCatalog(savedId, {
+        unitOfMeasure,
+        contentSize: contentSize.trim() ? Number(contentSize.replace(",", ".")) : null,
+        trackInventory,
+      });
+      if (locationId && companyId) {
+        const variantId = await fetchDefaultVariantId(savedId);
+        if (variantId) {
+          await updateLocationReorder({
+            variantId,
+            locationId,
+            companyId,
+            reorderPoint: reorderPoint.trim() ? Number(reorderPoint.replace(",", ".")) : null,
+            reorderQty: reorderQty.trim() ? Number(reorderQty.replace(",", ".")) : null,
+          });
+        }
       }
 
       toast.success(
@@ -572,14 +627,81 @@ export function ProductSheet({
             <Label htmlFor="product-barcode">
               {t("products.form.barcode")}
             </Label>
-            <Input
-              id="product-barcode"
-              type="text"
-              placeholder={t("products.form.barcodePlaceholder")}
-              value={barcode}
-              onChange={(e) => setBarcode(e.target.value)}
-              className="text-base"
-            />
+            <div className="flex gap-2">
+              <Input
+                id="product-barcode"
+                type="text"
+                placeholder={t("products.form.barcodePlaceholder")}
+                value={barcode}
+                onChange={(e) => setBarcode(e.target.value)}
+                className="text-base"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={generatingBarcode || !(product?.id || createdProductId)}
+                onClick={() => {
+                  const productId = product?.id ?? createdProductId;
+                  if (!productId) {
+                    toast.error(t("products.barcode.saveFirst"));
+                    return;
+                  }
+                  setGeneratingBarcode(true);
+                  generateInstoreBarcode(productId)
+                    .then((code) => {
+                      setBarcode(code);
+                      toast.success(t("products.barcode.generated"));
+                    })
+                    .catch(() => toast.error(t("products.barcode.generateFailed")))
+                    .finally(() => setGeneratingBarcode(false));
+                }}
+              >
+                {t("products.barcode.generate")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="*:not-first:mt-1.5">
+            <Label htmlFor="product-kind">{t("products.form.kind")}</Label>
+            <Select value={kind} onValueChange={(value) => setKind(value as ProductKind)}>
+              <SelectTrigger id="product-kind" className="w-full text-base">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="retail">{t("products.form.kindRetail")}</SelectItem>
+                <SelectItem value="professional">{t("products.form.kindProfessional")}</SelectItem>
+                <SelectItem value="both">{t("products.form.kindBoth")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="*:not-first:mt-1.5">
+              <Label htmlFor="product-unit">{t("products.form.unit")}</Label>
+              <Select
+                value={unitOfMeasure}
+                onValueChange={(value) => setUnitOfMeasure(value as ProductUnit)}
+              >
+                <SelectTrigger id="product-unit" className="w-full text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="piece">{t("products.form.unitPiece")}</SelectItem>
+                  <SelectItem value="ml">{t("products.form.unitMl")}</SelectItem>
+                  <SelectItem value="g">{t("products.form.unitG")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="*:not-first:mt-1.5">
+              <Label htmlFor="product-content-size">{t("products.form.contentSize")}</Label>
+              <Input
+                id="product-content-size"
+                inputMode="decimal"
+                value={contentSize}
+                onChange={(e) => setContentSize(e.target.value)}
+                className="text-base"
+              />
+            </div>
           </div>
 
           <div className="*:not-first:mt-1.5">
@@ -792,6 +914,40 @@ export function ProductSheet({
                 </>
               )}
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="*:not-first:mt-1.5">
+              <Label htmlFor="product-reorder-point">{t("products.form.reorderPoint")}</Label>
+              <Input
+                id="product-reorder-point"
+                inputMode="decimal"
+                value={reorderPoint}
+                onChange={(e) => setReorderPoint(e.target.value)}
+                className="text-base"
+              />
+            </div>
+            <div className="*:not-first:mt-1.5">
+              <Label htmlFor="product-reorder-qty">{t("products.form.reorderQty")}</Label>
+              <Input
+                id="product-reorder-qty"
+                inputMode="decimal"
+                value={reorderQty}
+                onChange={(e) => setReorderQty(e.target.value)}
+                className="text-base"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="product-track-inventory" className="cursor-pointer">
+              {t("products.form.trackInventory")}
+            </Label>
+            <Switch
+              id="product-track-inventory"
+              checked={trackInventory}
+              onCheckedChange={setTrackInventory}
+            />
           </div>
 
           <div className="flex items-center justify-between">

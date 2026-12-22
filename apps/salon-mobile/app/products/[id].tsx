@@ -7,6 +7,7 @@ import { Alert, DeviceEventEmitter, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { BottleOpened } from '@/components/bottle-opened';
 import { FormSkeleton } from '@/components/content-skeletons';
 import { TaxonomyChipPicker } from '@/components/taxonomy-chip-picker';
 import { Colors, Design } from '@/constants/theme';
@@ -33,6 +34,7 @@ import {
   type ProductKind,
   type ProductUnit,
 } from '@/lib/api/products';
+import { withLine } from '@/lib/product-lines';
 import { applyStockCount } from '@/lib/api/stock';
 
 const BARCODE_SCAN_EVENT = 'product-barcode-scanned';
@@ -88,6 +90,18 @@ export default function ProductDetailScreen() {
   const [stockQty, setStockQty] = React.useState('0');
   const stockDirtyRef = React.useRef(false);
 
+  const loadLevels = React.useCallback(async (variantId: string, stockLocationId: string) => {
+    const [stock, history] = await Promise.all([
+      fetchLocationStock(variantId, stockLocationId),
+      fetchMovements(variantId, stockLocationId),
+    ]);
+    setLocationStock(stock);
+    if (!stockDirtyRef.current) {
+      setStockQty(String(stock?.on_hand ?? 0));
+    }
+    setMovements(history);
+  }, []);
+
   const loadStock = React.useCallback(async (productId: string) => {
     const defaultVariant = await fetchDefaultVariant(productId);
     setVariant(defaultVariant);
@@ -104,19 +118,11 @@ export default function ProductDetailScreen() {
       setMovements([]);
       return;
     }
-    const [stock, history] = await Promise.all([
-      fetchLocationStock(defaultVariant.id, locationId),
-      fetchMovements(defaultVariant.id, locationId),
-    ]);
-    setLocationStock(stock);
-    if (!stockDirtyRef.current) {
-      setStockQty(String(stock?.on_hand ?? 0));
-    }
-    setMovements(history);
+    await loadLevels(defaultVariant.id, locationId);
     const reorder = await fetchLocationReorder(defaultVariant.id, locationId);
     setReorderPoint(reorder.reorderPoint == null ? '' : String(reorder.reorderPoint));
     setReorderQty(reorder.reorderQty == null ? '' : String(reorder.reorderQty));
-  }, [locationId]);
+  }, [loadLevels, locationId]);
 
   const load = React.useCallback(async () => {
     if (!id) return;
@@ -182,6 +188,12 @@ export default function ProductDetailScreen() {
     priceInclVat.trim().length > 0 &&
     !saving &&
     (!tracksStock || (parsedStockQty != null && parsedStockQty >= 0));
+
+  const handleCreateLine = async (newName: string) => {
+    const line = await createProductLine(companyId!, newName);
+    setLines((current) => withLine(current, line));
+    return line;
+  };
 
   const handleSave = async () => {
     if (!id || !canSave) return;
@@ -377,7 +389,8 @@ export default function ProductDetailScreen() {
             theme={theme}
             createLabel={t('products.addLine.trigger')}
             createPlaceholder={t('products.addLine.namePlaceholder')}
-            onCreate={(newName) => createProductLine(companyId!, newName)}
+            createErrorLabel={t('products.addLine.error')}
+            onCreate={handleCreateLine}
           />
         </Field>
 
@@ -415,6 +428,14 @@ export default function ProductDetailScreen() {
               setStockQty(value);
             }}
             keyboardType="decimal-pad"
+          />
+        ) : null}
+
+        {id && variant && locationId && kind !== 'retail' ? (
+          <BottleOpened
+            productId={id}
+            locationId={locationId}
+            onChange={() => void loadLevels(variant.id, locationId).catch(() => {})}
           />
         ) : null}
 

@@ -24,6 +24,7 @@ export {
   fetchProductLocationStock,
   findVariantByCode,
   recordBackbarUsage,
+  undoBackbarUsage,
   recordPurchaseReceipt,
   type CountApplyLine,
   type CountCatalogItem,

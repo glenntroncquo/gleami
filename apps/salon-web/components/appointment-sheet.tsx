@@ -44,7 +44,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useFileUpload } from "@/hooks/use-file-upload";
 import { useClientSearch, type ClientSearchResult } from "@/hooks/use-client-search";
 import { ClientSearchListbox } from "@/components/client-search-listbox";
-import { TreatmentFichePanel } from "@/components/treatment-fiche-panel";
+import { FicheCountBadge, FichePanel } from "@/components/fiche/fiche-panel";
+import { useVisitFiche } from "@/hooks/use-fiche-session";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -440,6 +441,9 @@ export function AppointmentSheet({
   const [detailTab, setDetailTab] = useState<
     "overview" | "history" | "fiche" | "payment"
   >("overview");
+  const fiche = useVisitFiche(
+    isOpen && !isEditMode && appointmentRecordId ? appointmentRecordId : null,
+  );
 
   // History panel states
   const [clientHistory, setClientHistory] = useState<ClientHistory | null>(null);
@@ -3132,6 +3136,7 @@ export function AppointmentSheet({
                     </TabsTrigger>
                     <TabsTrigger variant="line" value="fiche">
                       {t("sheet.tabs.fiche")}
+                      <FicheCountBadge session={fiche} />
                     </TabsTrigger>
                     <TabsTrigger variant="line" value="payment">
                       {t("sheet.tabs.payment")}
@@ -3329,13 +3334,7 @@ export function AppointmentSheet({
                   </>
                   ) : null}
 
-                  {detailTab === "fiche" ? (
-                  <TreatmentFichePanel
-                    appointmentId={appointmentRecordId}
-                    clientId={pickedClient?.id ?? event?.client?.id ?? null}
-                    companyId={companyId}
-                  />
-                  ) : null}
+                  {detailTab === "fiche" ? <FichePanel session={fiche} /> : null}
 
                   {detailTab === "overview" ? (
                   <>

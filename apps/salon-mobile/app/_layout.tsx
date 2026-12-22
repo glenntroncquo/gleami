@@ -192,7 +192,7 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="appointment/fiche-line"
-          options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7], sheetGrabberVisible: true, headerShown: false }}
+          options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75], sheetGrabberVisible: true, headerShown: false }}
         />
         <Stack.Screen name="client/[id]" />
         <Stack.Screen name="client/new" options={{ presentation: 'modal', headerShown: false }} />

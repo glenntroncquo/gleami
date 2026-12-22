@@ -1,3 +1,4 @@
+import { findLineByName } from '@/lib/product-lines';
 import { supabase } from '@/lib/supabase';
 
 /** Live inventory tables/RPCs exist; generated types in this repo predate them. */
@@ -210,6 +211,41 @@ export async function adjustStock(input: {
     committed,
     available: onHand - committed,
   };
+}
+
+/** The bottle opened during a visit, if any. Undoing removes the usage, so what is left counts. */
+export async function fetchOpenedBottle(appointmentId: string, variantId: string): Promise<string | null> {
+  const { data, error } = await live
+    .from('backbar_usage')
+    .select('id')
+    .eq('appointment_id', appointmentId)
+    .eq('variant_id', variantId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id ?? null;
+}
+
+/** Takes one bottle out of stock and returns the usage, which undoBottleOpened puts back. */
+export async function recordBottleOpened(input: {
+  variantId: string;
+  locationId: string;
+  appointmentId?: string | null;
+}): Promise<string> {
+  const { data, error } = await live.rpc('record_backbar_usage', {
+    p_location_id: input.locationId,
+    p_variant_id: input.variantId,
+    p_quantity: 1,
+    p_appointment_id: input.appointmentId ?? null,
+  });
+  if (error) throw error;
+  return data.id;
+}
+
+export async function undoBottleOpened(usageId: string): Promise<void> {
+  const { error } = await live.rpc('undo_backbar_usage', { p_usage_id: usageId });
+  if (error) throw error;
 }
 
 export async function recordOpeningBalance(input: {
@@ -446,7 +482,22 @@ export async function fetchProductLines(companyId: string): Promise<ProductTaxon
   return (data as unknown as ProductTaxonomyRow[] | null) ?? [];
 }
 
+/** Creates a line, or returns the one that already has this name. */
 export async function createProductLine(companyId: string, name: string): Promise<ProductTaxonomyRow> {
+  const { data: lines, error: linesError } = await supabase
+    .from('product_line')
+    .select('id, name, is_active')
+    .eq('company_id', companyId);
+  if (linesError) throw linesError;
+  const existing = findLineByName(lines ?? [], name);
+  if (existing) {
+    if (!existing.is_active) {
+      const { error } = await supabase.from('product_line').update({ is_active: true }).eq('id', existing.id);
+      if (error) throw error;
+    }
+    return { id: existing.id, name: existing.name };
+  }
+
   const { data, error } = await supabase
     .from('product_line')
     .insert({

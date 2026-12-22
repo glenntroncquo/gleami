@@ -370,14 +370,25 @@ export async function recordBackbarUsage(input: {
   locationId: string;
   variantId: string;
   quantity: number;
+  appointmentId?: string | null;
   note?: string | null;
-}): Promise<void> {
+}): Promise<string> {
   const supabase = createClient();
-  const { error } = await callUntypedRpc(supabase, "record_backbar_usage", {
+  const { data, error } = await callUntypedRpc(supabase, "record_backbar_usage", {
     p_location_id: input.locationId,
     p_variant_id: input.variantId,
     p_quantity: input.quantity,
+    p_appointment_id: input.appointmentId ?? null,
     p_note: input.note ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return (data as { id: string }).id;
+}
+
+/** Puts recorded usage back into stock. */
+export async function undoBackbarUsage(usageId: string): Promise<void> {
+  const { error } = await callUntypedRpc(createClient(), "undo_backbar_usage", {
+    p_usage_id: usageId,
   });
   if (error) throw new Error(error.message);
 }

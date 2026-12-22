@@ -26,3 +26,16 @@ export function productCategoryLabel(
   }
   return name;
 }
+
+const normalizeLineName = (name: string | null) =>
+  (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** The line already using this name, ignoring case and spacing. An active one wins over a hidden one. */
+export function findProductLineByName<
+  T extends { name: string | null; is_active: boolean | null },
+>(lines: T[], name: string): T | null {
+  const matches = lines.filter(
+    (line) => normalizeLineName(line.name) === normalizeLineName(name),
+  );
+  return matches.find((line) => line.is_active) ?? matches[0] ?? null;
+}

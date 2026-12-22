@@ -20,6 +20,7 @@ import {
   type ProductKind,
   type ProductUnit,
 } from '@/lib/api/products';
+import { withLine } from '@/lib/product-lines';
 
 const BARCODE_SCAN_EVENT = 'product-barcode-scanned';
 
@@ -77,6 +78,12 @@ export default function NewProductScreen() {
   }, []);
 
   const canSave = name.trim().length > 0 && priceInclVat.trim().length > 0 && stockQty.trim().length > 0 && !saving;
+
+  const handleCreateLine = async (newName: string) => {
+    const line = await createProductLine(companyId!, newName);
+    setLines((current) => withLine(current, line));
+    return line;
+  };
 
   const handleSave = async () => {
     if (!companyId || !canSave) return;
@@ -219,7 +226,8 @@ export default function NewProductScreen() {
             theme={theme}
             createLabel={t('products.addLine.trigger')}
             createPlaceholder={t('products.addLine.namePlaceholder')}
-            onCreate={(newName) => createProductLine(companyId!, newName)}
+            createErrorLabel={t('products.addLine.error')}
+            onCreate={handleCreateLine}
           />
         </Field>
 

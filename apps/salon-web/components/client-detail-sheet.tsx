@@ -33,8 +33,9 @@ import {
 import { useLocationId } from "@/lib/company-util";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { fetchClientFiches, type TreatmentFiche } from "@/lib/api/client/treatment-fiche";
-import { TreatmentFicheSummary } from "@/components/treatment-fiche-panel";
+import { FicheSummary } from "@/components/fiche/fiche-summary";
+import type { FicheContent } from "@/lib/fiche/draft";
+import { fetchClientFiches } from "@/lib/fiche/queries";
 import { isDuplicateClientEmail } from "@/lib/api/client/client-errors";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,7 +85,7 @@ export function ClientDetailSheet({
     Set<string>
   >(new Set());
   const [fichesByAppointment, setFichesByAppointment] = useState<
-    Record<string, TreatmentFiche>
+    Record<string, FicheContent>
   >({});
 
   const fetchHistory = useCallback(async () => {
@@ -106,10 +107,7 @@ export function ClientDetailSheet({
         return;
       }
       setHistory(data);
-      const fiches = await fetchClientFiches(clientId);
-      setFichesByAppointment(
-        Object.fromEntries(fiches.map((fiche) => [fiche.appointment_id, fiche])),
-      );
+      setFichesByAppointment(await fetchClientFiches(clientId));
     } catch (err) {
       console.error("Error fetching client history:", err);
       setError(err instanceof Error ? err.message : "Failed to load");
@@ -875,7 +873,7 @@ export function ClientDetailSheet({
                                     </div>
                                   )}
                                   {fichesByAppointment[appointment.id] ? (
-                                    <TreatmentFicheSummary
+                                    <FicheSummary
                                       fiche={fichesByAppointment[appointment.id]}
                                     />
                                   ) : null}

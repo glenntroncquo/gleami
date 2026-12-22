@@ -12,17 +12,21 @@ import { useTranslation } from 'react-i18next';
 
 import { DetailSkeleton } from '@/components/content-skeletons';
 import { EmptyState } from '@/components/empty-state';
-import { Button, DetailRow, ErrorBanner, ListGroup, ListRow, SectionHeader, TextField } from '@/components/ui';
+import { Button, DetailRow, ErrorBanner, ListGroup, ListRow, SectionHeader, TextField, useTheme } from '@/components/ui';
 import { Colors, Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useFicheSnapshot, useVisitFiche } from '@/hooks/use-fiche-session';
 import { cancelAppointment } from '@/lib/api/appointment-cancel';
 import { isAppointmentCanceled } from '@/lib/api/appointment-status';
 import { fetchAppointmentById, fetchClientAppointments, type AppointmentRow } from '@/lib/api/calendar';
 import { addClientNote, Client, ClientNote, deleteClientNote, fetchClient, fetchClientNotes } from '@/lib/api/clients';
 import { StaffAvatar } from '@/components/staff-avatar';
 import { TreatmentFichePanel } from '@/components/treatment-fiche-panel';
+import { ficheCount, type FicheSession } from '@/lib/fiche-draft';
+import { otherAppointments } from '@/lib/appointment-history';
+import { describeVisit } from '@/lib/fiche-history';
 import { getInitialsFromLabel } from '@/lib/text';
 
 import { appointmentToEvent, visitDurationMinutes } from '@/components/calendar/calendar-data';
@@ -46,7 +50,7 @@ export default function AppointmentDetailScreen() {
   const [newNote, setNewNote] = React.useState('');
   const [noteComposerOpen, setNoteComposerOpen] = React.useState(false);
   const [addingNote, setAddingNote] = React.useState(false);
-  const [history, setHistory] = React.useState<EventItem[]>([]);
+  const [otherVisits, setOtherVisits] = React.useState<EventItem[]>([]);
   const [activeTab, setActiveTab] = React.useState<DetailTab>('overview');
   const [loading, setLoading] = React.useState(true);
   const [cancelling, setCancelling] = React.useState(false);
@@ -78,8 +82,11 @@ export default function AppointmentDetailScreen() {
         ]);
         setClient(clientData);
         setNotes(notesData);
-        const historyEvents = appointmentsData.map((row) => appointmentToEvent(row, colorScheme)).filter((item) => item.appointmentId !== nextEvent.appointmentId);
-        setHistory(historyEvents);
+        setOtherVisits(
+          otherAppointments(appointmentsData, appointment, toDateKey(new Date())).map((row) =>
+            appointmentToEvent(row, colorScheme),
+          ),
+        );
       }
       setError(null);
     } catch (err) {
@@ -168,6 +175,13 @@ export default function AppointmentDetailScreen() {
     ]);
   };
 
+  const fiche = useVisitFiche({
+    appointmentId: appointment?.id ?? null,
+    clientId: appointment?.client_id ?? null,
+    companyId: appointment?.company_id ?? companyId,
+    start: appointment?.start ?? null,
+  });
+
   const duration = event ? visitDurationMinutes(event) : 0;
 
   const canceled = event?.canceled || (appointment ? isAppointmentCanceled(appointment) : false);
@@ -195,13 +209,13 @@ export default function AppointmentDetailScreen() {
   const tabs: Array<{ key: DetailTab; label: string }> = [
     { key: 'overview', label: t('appointment.tabs.overview') },
     { key: 'client', label: t('appointment.tabs.client') },
-    { key: 'notes', label: t('appointment.tabs.notes') },
+    { key: 'fiche', label: t('appointment.tabs.fiche') },
     { key: 'payment', label: t('appointment.tabs.payment') },
   ];
 
   const renderNotes = () => (
     <View style={styles.section}>
-      <SectionHeader title={t('client.notes')} />
+      <SectionHeader title={t('fiche.clientNotes')} />
       {notes.length === 0 ? (
         <EmptyState compact title={t('client.noNotes')} subtitle={t('client.noNotesHint')} />
       ) : (
@@ -315,11 +329,8 @@ export default function AppointmentDetailScreen() {
                   style={[styles.tab, selected && { borderBottomColor: theme.text }]}>
                   <View style={styles.tabLabelRow}>
                     <Text style={[styles.tabLabel, { color: selected ? theme.text : theme.muted }]}>{tab.label}</Text>
-                    {tab.key === 'notes' && notes.length > 0 ? (
-                      <View style={[styles.tabBadge, { backgroundColor: theme.text }]}>
-                        <Text style={[styles.tabBadgeText, { color: theme.background }]}>{notes.length}</Text>
-                      </View>
-                    ) : null}
+                    {tab.key === 'client' ? <TabBadge count={notes.length} /> : null}
+                    {tab.key === 'fiche' ? <FicheTabBadge session={fiche} /> : null}
                   </View>
                 </Pressable>
               );
@@ -429,39 +440,33 @@ export default function AppointmentDetailScreen() {
                   <DetailRow label={t('client.email')} value={client?.email} />
                   <DetailRow label={t('client.phone')} value={client?.phone} />
                 </ListGroup>
-                <View style={styles.section}>
-                  <SectionHeader title={t('client.history')} />
-                  {history.length === 0 ? (
-                    <EmptyState compact icon="eventBusy" title={t('client.noHistory')} subtitle={t('client.noHistoryHint')} />
-                  ) : (
-                    <View style={[styles.scrollGroup, { backgroundColor: theme.card }]}>
-                      <ScrollView style={styles.historyList} nestedScrollEnabled showsVerticalScrollIndicator>
-                        <ListGroup style={styles.innerGroup} inset={32}>
-                          {history.map((historyEvent) => (
-                            <ListRow
-                              key={historyEvent.id}
-                              title={historyEvent.label}
-                              subtitle={`${getListHeaderLabel(toDateKeyFromSalonClock(historyEvent.startISO))} · ${historyEvent.startTime}–${historyEvent.endTime}`}
-                              leading={<View style={[styles.historyColorBar, { backgroundColor: historyEvent.color }]} />}
-                              onPress={() => router.replace({ pathname: '/appointment/[id]', params: { id: historyEvent.appointmentId } })}
-                            />
-                          ))}
-                        </ListGroup>
-                      </ScrollView>
-                    </View>
-                  )}
-                </View>
-              </>
-            ) : activeTab === 'notes' ? (
-              <>
                 {renderNotes()}
-                <View style={styles.section}>
+                {otherVisits.length > 0 ? (
+                  <View style={styles.section}>
+                    <SectionHeader title={t('appointment.otherAppointments')} />
+                    <ListGroup inset={32}>
+                      {otherVisits.map((visit) => (
+                        <ListRow
+                          key={visit.id}
+                          title={visit.label}
+                          subtitle={`${getListHeaderLabel(toDateKeyFromSalonClock(visit.startISO))} · ${visit.startTime}–${visit.endTime}`}
+                          leading={<View style={[styles.colorBar, { backgroundColor: visit.color }]} />}
+                          onPress={() => router.replace({ pathname: '/appointment/[id]', params: { id: visit.appointmentId } })}
+                        />
+                      ))}
+                    </ListGroup>
+                  </View>
+                ) : null}
+              </>
+            ) : activeTab === 'fiche' ? (
+              <>
+                {appointment ? (
                   <TreatmentFichePanel
-                    appointmentId={event.appointmentId}
-                    clientId={event.clientId ?? null}
-                    companyId={companyId}
+                    visit={describeVisit(appointment)}
+                    session={fiche}
+                    locationId={appointment.location_id ?? locationId}
                   />
-                </View>
+                ) : null}
               </>
             ) : (
               null
@@ -474,7 +479,22 @@ export default function AppointmentDetailScreen() {
   );
 }
 
-type DetailTab = 'overview' | 'client' | 'notes' | 'payment';
+function TabBadge({ count }: { count: number | null }) {
+  const theme = useTheme();
+  if (!count) return null;
+  return (
+    <View style={[styles.tabBadge, { backgroundColor: theme.text }]}>
+      <Text style={[styles.tabBadgeText, { color: theme.background }]}>{count}</Text>
+    </View>
+  );
+}
+
+/** Reads the fiche itself, so typing in it does not redraw the whole screen. */
+function FicheTabBadge({ session }: { session: FicheSession | null }) {
+  return <TabBadge count={ficheCount(useFicheSnapshot(session))} />;
+}
+
+type DetailTab = 'overview' | 'client' | 'fiche' | 'payment';
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -567,8 +587,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   innerGroup: { borderWidth: 0, borderRadius: 0 },
-  historyList: { maxHeight: 280 },
-  historyColorBar: {
+  colorBar: {
     width: 4,
     height: 32,
     borderRadius: 2,

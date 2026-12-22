@@ -1,3 +1,5 @@
+import { parseQuantity } from '@/lib/fiche-draft';
+import { describeVisit, type FicheVisit, type VisitRow } from '@/lib/fiche-history';
 import { supabase } from '@/lib/supabase';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -12,17 +14,11 @@ export type TreatmentFicheLine = {
   unit: string | null;
   note: string | null;
   sort_order: number;
+  product?: { product_line: { name: string | null } | null } | null;
 };
 
-export type TreatmentFiche = {
-  id: string;
-  company_id: string;
-  client_id: string;
-  appointment_id: string;
-  staff_id: string | null;
+export type FicheContent = {
   notes: string | null;
-  created_at: string;
-  updated_at: string;
   lines: TreatmentFicheLine[];
 };
 
@@ -39,65 +35,104 @@ export type CatalogProductOption = {
   id: string;
   name: string | null;
   kind: string | null;
+  product_line: { id: string; name: string | null } | null;
+  unit_of_measure: string | null;
 };
 
-async function attachLines(fiches: Array<Record<string, unknown>>): Promise<TreatmentFiche[]> {
-  if (fiches.length === 0) return [];
-  const { data: lines, error } = await live
-    .from('client_treatment_fiche_line')
-    .select('id, fiche_id, product_id, product_name, specification, quantity, unit, note, sort_order')
-    .in('fiche_id', fiches.map((fiche) => String(fiche.id)))
-    .order('sort_order', { ascending: true });
-  if (error) throw error;
+const FICHE_SELECT = `
+  notes,
+  client_treatment_fiche_line (
+    id, product_id, product_name, specification, quantity, unit, note, sort_order,
+    product:product_id ( product_line:product_line_id ( name ) )
+  )
+`;
 
-  const linesByFiche = new Map<string, TreatmentFicheLine[]>();
-  for (const line of (lines || []) as Array<TreatmentFicheLine & { fiche_id: string }>) {
-    const list = linesByFiche.get(line.fiche_id) ?? [];
-    list.push(line);
-    linesByFiche.set(line.fiche_id, list);
-  }
+type FicheRow = { notes: string | null; client_treatment_fiche_line: TreatmentFicheLine[] | null };
 
-  return fiches.map((fiche) => ({
-    id: String(fiche.id),
-    company_id: String(fiche.company_id),
-    client_id: String(fiche.client_id),
-    appointment_id: String(fiche.appointment_id),
-    staff_id: (fiche.staff_id as string | null) ?? null,
-    notes: (fiche.notes as string | null) ?? null,
-    created_at: String(fiche.created_at),
-    updated_at: String(fiche.updated_at),
-    lines: linesByFiche.get(String(fiche.id)) ?? [],
-  }));
+/** Clearing a fiche leaves an empty row behind. */
+function hasContent(row: { notes: string | null; client_treatment_fiche_line: unknown[] | null }): boolean {
+  return Boolean(row.notes?.trim() || row.client_treatment_fiche_line?.length);
 }
 
-export async function fetchAppointmentFiche(appointmentId: string): Promise<TreatmentFiche | null> {
+function toFiche(row: FicheRow | null | undefined): FicheContent | null {
+  if (!row) return null;
+  return {
+    notes: row.notes,
+    lines: [...(row.client_treatment_fiche_line ?? [])].sort((a, b) => a.sort_order - b.sort_order),
+  };
+}
+
+export async function fetchAppointmentFiche(appointmentId: string): Promise<FicheContent | null> {
   const { data, error } = await live
     .from('client_treatment_fiche')
-    .select('id, company_id, client_id, appointment_id, staff_id, notes, created_at, updated_at')
+    .select(FICHE_SELECT)
     .eq('appointment_id', appointmentId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) return null;
-  const [fiche] = await attachLines([data as Record<string, unknown>]);
-  return fiche ?? null;
+  return toFiche(data as FicheRow | null);
 }
 
-export async function fetchClientFiches(clientId: string): Promise<TreatmentFiche[]> {
-  const { data, error } = await live
-    .from('client_treatment_fiche')
-    .select('id, company_id, client_id, appointment_id, staff_id, notes, created_at, updated_at')
+export type FicheVisitPage = { visits: FicheVisit[]; hasMore: boolean };
+
+/** A client's visits, newest first. Canceled visits and no-shows are left out: nothing was done. */
+export async function fetchClientVisits({
+  clientId,
+  beforeDay,
+  onlyWithFiche = false,
+  offset = 0,
+  limit,
+}: {
+  clientId: string;
+  /** Only visits before this day (YYYY-MM-DD, salon clock). */
+  beforeDay?: string;
+  onlyWithFiche?: boolean;
+  offset?: number;
+  limit: number;
+}): Promise<FicheVisitPage> {
+  let query = live
+    .from('appointment')
+    .select(
+      `id, start,
+      staff:staff_id ( id, first_name, last_name ),
+      appointment_segment (
+        sequence,
+        service:service_id ( id, name, color ),
+        service_variant:service_variant_id ( name ),
+        staff:staff_id ( id, first_name, last_name )
+      ),
+      fiche:client_treatment_fiche${onlyWithFiche ? '!inner' : ''} ( ${FICHE_SELECT} )`,
+    )
     .eq('client_id', clientId)
-    .order('created_at', { ascending: false });
+    .eq('is_canceled', false)
+    .or('status.is.null,status.not.in.(canceled,no_show)');
+  if (beforeDay) query = query.lt('start', `${beforeDay}T00:00:00`);
+  const { data, error } = await query
+    .order('start', { ascending: false })
+    .order('id', { ascending: false })
+    // One extra row tells whether there is a next page.
+    .range(offset, offset + limit);
   if (error) throw error;
-  return attachLines((data || []) as Array<Record<string, unknown>>);
+  const rows = (data ?? []) as (VisitRow & { fiche: FicheRow | FicheRow[] | null })[];
+  return {
+    visits: rows
+      .slice(0, limit)
+      .map((row) => describeVisit(row, toFiche(Array.isArray(row.fiche) ? row.fiche[0] : row.fiche))),
+    hasMore: rows.length > limit,
+  };
 }
 
-export async function fetchPreviousClientFiche(
-  clientId: string,
-  appointmentId: string,
-): Promise<TreatmentFiche | null> {
-  const fiches = await fetchClientFiches(clientId);
-  return fiches.find((fiche) => fiche.appointment_id !== appointmentId) ?? null;
+/** How many visits before this day have a filled-in fiche. Same visits as fetchClientVisits. */
+export async function countEarlierFiches(clientId: string, beforeDay: string): Promise<number> {
+  const { data, error } = await live
+    .from('appointment')
+    .select('id, fiche:client_treatment_fiche!inner ( notes, client_treatment_fiche_line ( id ) )')
+    .eq('client_id', clientId)
+    .eq('is_canceled', false)
+    .or('status.is.null,status.not.in.(canceled,no_show)')
+    .lt('start', `${beforeDay}T00:00:00`);
+  if (error) throw error;
+  type Row = { notes: string | null; client_treatment_fiche_line: { id: string }[] | null };
+  return ((data ?? []) as { fiche: Row | Row[] }[]).filter(({ fiche }) => [fiche].flat().some(hasContent)).length;
 }
 
 export async function saveTreatmentFiche(input: {
@@ -109,12 +144,12 @@ export async function saveTreatmentFiche(input: {
     p_appointment_id: input.appointmentId,
     p_notes: input.notes.trim() || null,
     p_lines: input.lines
-      .filter((line) => Boolean(line.productId))
+      .filter((line) => Boolean(line.productId || line.productName.trim()))
       .map((line, index) => ({
         product_id: line.productId,
         product_name: line.productName.trim(),
         specification: line.specification.trim() || null,
-        quantity: line.quantity.trim() ? Number(line.quantity.replace(',', '.')) : null,
+        quantity: parseQuantity(line.quantity),
         unit: line.unit.trim() || null,
         note: line.note.trim() || null,
         sort_order: index,
@@ -126,34 +161,17 @@ export async function saveTreatmentFiche(input: {
 export async function fetchFicheCatalogProducts(companyId: string): Promise<CatalogProductOption[]> {
   const { data, error } = await live
     .from('product')
-    .select('id, name, kind')
+    .select('id, name, kind, product_line:product_line_id ( id, name ), product_variant ( unit_of_measure, is_default )')
     .eq('company_id', companyId)
     .eq('active', true)
     .in('kind', ['professional', 'both'])
     .order('name');
   if (error) throw error;
-  return (data || []) as CatalogProductOption[];
-}
-
-export function emptyFicheLine(): TreatmentFicheDraftLine {
-  return {
-    productId: null,
-    productName: '',
-    specification: '',
-    quantity: '',
-    unit: '',
-    note: '',
+  type Row = Omit<CatalogProductOption, 'unit_of_measure'> & {
+    product_variant: { unit_of_measure: string | null; is_default: boolean }[];
   };
-}
-
-export function draftLinesFromFiche(fiche: TreatmentFiche | null): TreatmentFicheDraftLine[] {
-  if (!fiche || fiche.lines.length === 0) return [emptyFicheLine()];
-  return fiche.lines.map((line) => ({
-    productId: line.product_id,
-    productName: line.product_name,
-    specification: line.specification ?? '',
-    quantity: line.quantity == null ? '' : String(line.quantity),
-    unit: line.unit ?? '',
-    note: line.note ?? '',
+  return ((data || []) as Row[]).map(({ product_variant: variants, ...product }) => ({
+    ...product,
+    unit_of_measure: variants.find((variant) => variant.is_default)?.unit_of_measure ?? null,
   }));
 }

@@ -18,7 +18,7 @@ import {
   type ProductKind,
   type ProductUnit,
 } from "@/lib/inventory";
-import { productCategoryLabel } from "@/lib/product-taxonomy";
+import { findProductLineByName, productCategoryLabel } from "@/lib/product-taxonomy";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -438,6 +438,7 @@ export function ProductSheet({
   };
 
   const handleCreateProductLine = async () => {
+    if (savingLine) return;
     const trimmed = newLineName.trim();
     if (!trimmed || !companyId) {
       toast.error(t("products.addLine.validation"));
@@ -446,6 +447,28 @@ export function ProductSheet({
     setSavingLine(true);
     try {
       const supabase = createClient();
+      const { data: allLines, error: linesError } = await supabase
+        .from("product_line")
+        .select("id, name, is_active")
+        .eq("company_id", companyId);
+      if (linesError) throw linesError;
+
+      const existing = findProductLineByName(allLines ?? [], trimmed);
+      if (existing) {
+        if (!existing.is_active) {
+          const { error: activateError } = await supabase
+            .from("product_line")
+            .update({ is_active: true })
+            .eq("id", existing.id);
+          if (activateError) throw activateError;
+        }
+        setNewLineName("");
+        setAddLineOpen(false);
+        await loadTaxonomy();
+        setProductLineId(existing.id);
+        return;
+      }
+
       const { data, error } = await supabase
         .from("product_line")
         .insert({

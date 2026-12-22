@@ -21,6 +21,7 @@ import { cancelAppointment } from '@/lib/api/appointment-cancel';
 import { isAppointmentCanceled } from '@/lib/api/appointment-status';
 import { fetchAppointmentById, fetchClientAppointments, type AppointmentRow } from '@/lib/api/calendar';
 import { addClientNote, Client, ClientNote, deleteClientNote, fetchClient, fetchClientNotes } from '@/lib/api/clients';
+import { StaffAvatar } from '@/components/staff-avatar';
 import { TreatmentFichePanel } from '@/components/treatment-fiche-panel';
 import { getInitialsFromLabel } from '@/lib/text';
 
@@ -180,6 +181,17 @@ export default function AppointmentDetailScreen() {
     price: segment.price ?? segment.service_variant?.price ?? 0,
   })) ?? [];
   const serviceTotal = serviceLines.reduce((sum, line) => sum + line.price, 0);
+  const overviewStaff = (() => {
+    const seen = new Set<string>();
+    const staff: NonNullable<AppointmentRow['staff']>[] = [];
+    for (const segment of appointment?.appointment_segment ?? []) {
+      if (!segment.staff || seen.has(segment.staff.id)) continue;
+      seen.add(segment.staff.id);
+      staff.push(segment.staff);
+    }
+    if (staff.length === 0 && appointment?.staff) staff.push(appointment.staff);
+    return staff;
+  })();
   const tabs: Array<{ key: DetailTab; label: string }> = [
     { key: 'overview', label: t('appointment.tabs.overview') },
     { key: 'client', label: t('appointment.tabs.client') },
@@ -264,37 +276,8 @@ export default function AppointmentDetailScreen() {
               <AppIcon name="close" size={18} color={theme.text} />
             </HeaderButton>
           ),
-          unstable_headerRightItems: () =>
-            canCheckout && event && appointment && !canceled
-              ? [
-                  {
-                    type: 'button',
-                    label: t('checkout.title'),
-                    icon: { type: 'sfSymbol', name: 'creditcard' },
-                    tintColor: theme.tint,
-                    onPress: () => {
-                      router.push({
-                        pathname: '/checkout/[appointmentId]',
-                        params: { appointmentId: event.appointmentId },
-                      });
-                    },
-                  },
-                ]
-              : [],
-          headerRight: () =>
-            canCheckout && event && appointment && !canceled ? (
-              <HeaderButton
-                accessibilityLabel={t('checkout.title')}
-                onPress={() =>
-                  router.push({
-                    pathname: '/checkout/[appointmentId]',
-                    params: { appointmentId: event.appointmentId },
-                  })
-                }
-                hitSlop={8}>
-                <AppIcon name="pointOfSale" size={22} color={theme.tint} />
-              </HeaderButton>
-            ) : null,
+          unstable_headerRightItems: () => [],
+          headerRight: () => null,
         }}
       />
 
@@ -398,17 +381,25 @@ export default function AppointmentDetailScreen() {
 
                 <View style={styles.section}>
                   <SectionHeader title={t('appointment.staffMember')} />
-                  <ListGroup>
-                    <ListRow icon="person" title={event.staffName} />
+                  <ListGroup inset={68}>
+                    {overviewStaff.length > 0 ? (
+                      overviewStaff.map((staff) => {
+                        const name = `${staff.first_name ?? ''} ${staff.last_name ?? ''}`.trim() || event.staffName;
+                        return (
+                          <ListRow
+                            key={staff.id}
+                            title={name}
+                            leading={<StaffAvatar imagePath={staff.image_path} name={name} size={40} fontSize={14} />}
+                          />
+                        );
+                      })
+                    ) : (
+                      <ListRow
+                        title={event.staffName}
+                        leading={<StaffAvatar imagePath={null} name={event.staffName} size={40} fontSize={14} />}
+                      />
+                    )}
                   </ListGroup>
-                </View>
-
-                <View style={styles.section}>
-                  <TreatmentFichePanel
-                    appointmentId={event.appointmentId}
-                    clientId={event.clientId ?? null}
-                    companyId={companyId}
-                  />
                 </View>
 
                 {!canceled ? (
@@ -462,7 +453,16 @@ export default function AppointmentDetailScreen() {
                 </View>
               </>
             ) : activeTab === 'notes' ? (
-              renderNotes()
+              <>
+                {renderNotes()}
+                <View style={styles.section}>
+                  <TreatmentFichePanel
+                    appointmentId={event.appointmentId}
+                    clientId={event.clientId ?? null}
+                    companyId={companyId}
+                  />
+                </View>
+              </>
             ) : (
               null
             )}

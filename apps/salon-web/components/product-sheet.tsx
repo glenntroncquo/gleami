@@ -11,19 +11,14 @@ import { inventoryClient } from "@/lib/inventory";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useCompanyId, useLocationId } from "@/lib/company-util";
+import { useCompanyId } from "@/lib/company-util";
 import {
-  fetchProductLocationStock,
-  fetchDefaultVariantId,
   fetchDefaultVariantCatalog,
-  fetchLocationReorder,
-  generateInstoreBarcode,
   updateDefaultVariantCatalog,
-  updateLocationReorder,
   type ProductKind,
   type ProductUnit,
 } from "@/lib/inventory";
-import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
+import { productCategoryLabel } from "@/lib/product-taxonomy";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -50,7 +45,6 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 
 const SELECT_EMPTY = "_empty";
 
@@ -94,7 +88,6 @@ export function ProductSheet({
   const t = useTranslations();
   const isMobile = useIsMobile();
   const companyId = useCompanyId();
-  const locationId = useLocationId();
 
   const [name, setName] = useState<string>("");
   const [sku, setSku] = useState<string>("");
@@ -103,7 +96,6 @@ export function ProductSheet({
   const [priceInclVat, setPriceInclVat] = useState<string>("");
   const [costPrice, setCostPrice] = useState<string>("");
   const [vatRate, setVatRate] = useState<string>("21");
-  const [stockQty, setStockQty] = useState<string>("");
   const [active, setActive] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,17 +109,10 @@ export function ProductSheet({
   const [addLineOpen, setAddLineOpen] = useState(false);
   const [newLineName, setNewLineName] = useState("");
   const [savingLine, setSavingLine] = useState(false);
-  const [locationAvailable, setLocationAvailable] = useState<number | null>(
-    null,
-  );
   const [createdProductId, setCreatedProductId] = useState<string | null>(null);
   const [kind, setKind] = useState<ProductKind>("retail");
-  const [unitOfMeasure, setUnitOfMeasure] = useState<ProductUnit>("piece");
+  const [unitOfMeasure, setUnitOfMeasure] = useState<ProductUnit>("ml");
   const [contentSize, setContentSize] = useState("");
-  const [trackInventory, setTrackInventory] = useState(true);
-  const [reorderPoint, setReorderPoint] = useState("");
-  const [reorderQty, setReorderQty] = useState("");
-  const [generatingBarcode, setGeneratingBarcode] = useState(false);
 
   const loadTaxonomy = useCallback(async () => {
     if (!companyId) return;
@@ -137,6 +122,7 @@ export function ProductSheet({
         .from("product_category")
         .select("id, name")
         .eq("is_active", true)
+        .or(`company_id.eq.${companyId},company_id.is.null`)
         .order("sort_order", { ascending: true, nullsFirst: false })
         .order("name"),
       supabase
@@ -168,10 +154,9 @@ export function ProductSheet({
     return (
       !isLoading &&
       name.trim() !== "" &&
-      priceInclVat.trim() !== "" &&
-      (product?.id ? true : stockQty.trim() !== "")
+      priceInclVat.trim() !== ""
     );
-  }, [isLoading, name, priceInclVat, stockQty, product?.id]);
+  }, [isLoading, name, priceInclVat]);
 
   // Net (excl. VAT) from inclusive selling price
   const calculateGrossPrice = (
@@ -222,7 +207,6 @@ export function ProductSheet({
     setPriceInclVat(formatPrice(inclVat));
     setCostPrice(value.cost_price?.toString() || "");
     setVatRate((value.vat_rate ?? 21).toString());
-    setStockQty(value.stock_qty?.toString() || "");
     setActive(value.active ?? true);
     setProductCategoryId(value.product_category_id ?? null);
     setProductLineId(value.product_line_id ?? null);
@@ -266,32 +250,22 @@ export function ProductSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, product?.id]);
 
-  const loadLocationStock = useCallback(async () => {
-    if (!isOpen || !product?.id || !locationId) {
-      setLocationAvailable(null);
-      return;
-    }
+  const loadVariantCatalog = useCallback(async () => {
+    if (!isOpen || !product?.id) return;
     try {
-      const stock = await fetchProductLocationStock(product.id, locationId);
-      setLocationAvailable(stock?.available ?? 0);
       const variant = await fetchDefaultVariantCatalog(product.id);
       if (variant) {
         setUnitOfMeasure(variant.unit_of_measure);
         setContentSize(variant.content_size == null ? "" : String(variant.content_size));
-        setTrackInventory(variant.track_inventory);
-        const reorder = await fetchLocationReorder(variant.id, locationId);
-        setReorderPoint(reorder.reorderPoint == null ? "" : String(reorder.reorderPoint));
-        setReorderQty(reorder.reorderQty == null ? "" : String(reorder.reorderQty));
       }
-    } catch (stockError) {
-      console.error("Error loading location stock:", stockError);
-      setLocationAvailable(null);
+    } catch (catalogError) {
+      console.error("Error loading product catalog:", catalogError);
     }
-  }, [isOpen, product?.id, locationId]);
+  }, [isOpen, product?.id]);
 
   useEffect(() => {
-    void loadLocationStock();
-  }, [loadLocationStock]);
+    void loadVariantCatalog();
+  }, [loadVariantCatalog]);
 
   const resetForm = () => {
     setName("");
@@ -301,7 +275,6 @@ export function ProductSheet({
     setPriceInclVat("");
     setCostPrice("");
     setVatRate("21");
-    setStockQty("0");
     setActive(true);
     setProductCategoryId(null);
     setProductLineId(null);
@@ -309,15 +282,10 @@ export function ProductSheet({
     setIsLoading(false);
     setAddLineOpen(false);
     setNewLineName("");
-    setLocationAvailable(null);
     setCreatedProductId(null);
     setKind("retail");
-    setUnitOfMeasure("piece");
+    setUnitOfMeasure("ml");
     setContentSize("");
-    setTrackInventory(true);
-    setReorderPoint("");
-    setReorderQty("");
-    setGeneratingBarcode(false);
   };
 
   const handleInclVatPriceChange = (value: string) => {
@@ -329,7 +297,6 @@ export function ProductSheet({
   };
 
   const persistProduct = async (): Promise<string | null> => {
-    const supabase = createClient();
     const db = inventoryClient();
     if (!companyId) {
       toast.error(t("products.error.productCreateFailed"));
@@ -373,12 +340,11 @@ export function ProductSheet({
       return existingId;
     }
 
-    const openingQty = parseInt(stockQty) || 0;
     const { data, error } = await db
       .from("product")
       .insert({
         ...productData,
-        stock_qty: locationId ? 0 : openingQty,
+        stock_qty: 0,
         created_at: new Date().toISOString(),
       })
       .select("id")
@@ -389,28 +355,6 @@ export function ProductSheet({
       console.error("Error creating product:", error);
       toast.error(t("products.error.productCreateFailed"));
       return null;
-    }
-    if (locationId && openingQty !== 0) {
-      const variantId = await fetchDefaultVariantId(createdId);
-      if (!variantId) {
-        toast.error(t("products.error.productCreateFailed"));
-        return null;
-      }
-      const { error: openingError } = await callUntypedRpc(
-        supabase,
-        "record_opening_balance",
-        {
-          p_variant_id: variantId,
-          p_location_id: locationId,
-          p_quantity: openingQty,
-          p_unit_cost: productData.cost_price,
-        },
-      );
-      if (openingError) {
-        console.error("record_opening_balance failed:", openingError);
-        toast.error(t("products.error.productCreateFailed"));
-        return null;
-      }
     }
     setCreatedProductId(createdId);
     return createdId;
@@ -429,20 +373,8 @@ export function ProductSheet({
       await updateDefaultVariantCatalog(savedId, {
         unitOfMeasure,
         contentSize: contentSize.trim() ? Number(contentSize.replace(",", ".")) : null,
-        trackInventory,
+        trackInventory: true,
       });
-      if (locationId && companyId) {
-        const variantId = await fetchDefaultVariantId(savedId);
-        if (variantId) {
-          await updateLocationReorder({
-            variantId,
-            locationId,
-            companyId,
-            reorderPoint: reorderPoint.trim() ? Number(reorderPoint.replace(",", ".")) : null,
-            reorderQty: reorderQty.trim() ? Number(reorderQty.replace(",", ".")) : null,
-          });
-        }
-      }
 
       toast.success(
         product?.id
@@ -554,8 +486,8 @@ export function ProductSheet({
         side={isMobile ? "bottom" : "right"}
         className={`[&>button:first-of-type]:hidden ${
           isMobile
-            ? "h-[90vh] max-h-[90vh] rounded-t-xl border-t-2 border-t-gray-200 bg-white/95 backdrop-blur-sm"
-            : "sm:top-4 sm:bottom-4 sm:right-4 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl sm:border sm:border-border sm:overflow-hidden"
+            ? "h-[90vh] max-h-[90vh] w-full max-w-full rounded-t-xl border-t-2 border-t-gray-200 bg-white/95 backdrop-blur-sm"
+            : "w-full sm:w-[480px] sm:max-w-[480px] sm:top-4 sm:bottom-4 sm:right-4 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl sm:border sm:border-border sm:overflow-hidden"
         }`}
       >
         <div className="border-b-1">
@@ -627,38 +559,14 @@ export function ProductSheet({
             <Label htmlFor="product-barcode">
               {t("products.form.barcode")}
             </Label>
-            <div className="flex gap-2">
-              <Input
-                id="product-barcode"
-                type="text"
-                placeholder={t("products.form.barcodePlaceholder")}
-                value={barcode}
-                onChange={(e) => setBarcode(e.target.value)}
-                className="text-base"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={generatingBarcode || !(product?.id || createdProductId)}
-                onClick={() => {
-                  const productId = product?.id ?? createdProductId;
-                  if (!productId) {
-                    toast.error(t("products.barcode.saveFirst"));
-                    return;
-                  }
-                  setGeneratingBarcode(true);
-                  generateInstoreBarcode(productId)
-                    .then((code) => {
-                      setBarcode(code);
-                      toast.success(t("products.barcode.generated"));
-                    })
-                    .catch(() => toast.error(t("products.barcode.generateFailed")))
-                    .finally(() => setGeneratingBarcode(false));
-                }}
-              >
-                {t("products.barcode.generate")}
-              </Button>
-            </div>
+            <Input
+              id="product-barcode"
+              type="text"
+              placeholder={t("products.form.barcodePlaceholder")}
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              className="text-base"
+            />
           </div>
 
           <div className="*:not-first:mt-1.5">
@@ -705,19 +613,6 @@ export function ProductSheet({
           </div>
 
           <div className="*:not-first:mt-1.5">
-            <Label htmlFor="product-description">
-              {t("products.form.description")}
-            </Label>
-            <Textarea
-              id="product-description"
-              placeholder={t("products.form.descriptionPlaceholder")}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="text-base min-h-[80px]"
-            />
-          </div>
-
-          <div className="*:not-first:mt-1.5">
             <Label htmlFor="product-category">
               {t("products.form.productCategory")}
             </Label>
@@ -738,7 +633,7 @@ export function ProductSheet({
                 </SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name || t("common.unknown")}
+                    {productCategoryLabel(c.name, t, t("common.unknown"))}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -835,118 +730,50 @@ export function ProductSheet({
             </DialogContent>
           </Dialog>
 
-          <div className="*:not-first:mt-1.5">
-            <Label htmlFor="product-cost">{t("products.form.costPrice")}</Label>
-            <Input
-              id="product-cost"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={costPrice}
-              onChange={(e) =>
-                setCostPrice(normalizePriceFieldInput(e.target.value))
-              }
-              className="text-base"
-            />
-          </div>
-
-          <div className="*:not-first:mt-1.5">
-            <Label htmlFor="product-price-incl-vat">
-              {t("products.form.priceInclVat")}{" "}
-              <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="product-price-incl-vat"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={priceInclVat}
-              onChange={(e) => handleInclVatPriceChange(e.target.value)}
-              className="text-base"
-            />
-          </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div className="*:not-first:mt-1.5">
-              <Label htmlFor="product-vat">{t("products.form.vatRate")}</Label>
+              <Label htmlFor="product-cost">{t("products.form.costPrice")}</Label>
               <Input
-                id="product-vat"
-                type="number"
-                step="0.01"
-                placeholder="21.00"
-                value={vatRate}
-                onChange={(e) => handleVatRateChange(e.target.value)}
-                className="text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
-              />
-            </div>
-            <div className="*:not-first:mt-1.5">
-              {product?.id ? (
-                <>
-                  <Label>{t("products.form.locationStock")}</Label>
-                  <Input
-                    id="product-stock"
-                    type="text"
-                    readOnly
-                    value={
-                      locationAvailable == null
-                        ? t("common.notAvailable")
-                        : String(locationAvailable)
-                    }
-                    className="text-base"
-                  />
-                </>
-              ) : (
-                <>
-                  <Label htmlFor="product-stock">
-                    {t("products.form.openingBalance")}{" "}
-                    <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="product-stock"
-                    type="number"
-                    placeholder="0"
-                    value={stockQty}
-                    onChange={(e) => setStockQty(e.target.value)}
-                    className="text-base"
-                  />
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="*:not-first:mt-1.5">
-              <Label htmlFor="product-reorder-point">{t("products.form.reorderPoint")}</Label>
-              <Input
-                id="product-reorder-point"
+                id="product-cost"
+                type="text"
                 inputMode="decimal"
-                value={reorderPoint}
-                onChange={(e) => setReorderPoint(e.target.value)}
+                autoComplete="off"
+                placeholder="0.00"
+                value={costPrice}
+                onChange={(e) =>
+                  setCostPrice(normalizePriceFieldInput(e.target.value))
+                }
                 className="text-base"
               />
             </div>
             <div className="*:not-first:mt-1.5">
-              <Label htmlFor="product-reorder-qty">{t("products.form.reorderQty")}</Label>
+              <Label htmlFor="product-price-incl-vat">
+                {t("products.form.priceInclVat")}{" "}
+                <span className="text-red-500">*</span>
+              </Label>
               <Input
-                id="product-reorder-qty"
+                id="product-price-incl-vat"
+                type="text"
                 inputMode="decimal"
-                value={reorderQty}
-                onChange={(e) => setReorderQty(e.target.value)}
+                autoComplete="off"
+                placeholder="0.00"
+                value={priceInclVat}
+                onChange={(e) => handleInclVatPriceChange(e.target.value)}
                 className="text-base"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <Label htmlFor="product-track-inventory" className="cursor-pointer">
-              {t("products.form.trackInventory")}
-            </Label>
-            <Switch
-              id="product-track-inventory"
-              checked={trackInventory}
-              onCheckedChange={setTrackInventory}
+          <div className="*:not-first:mt-1.5">
+            <Label htmlFor="product-vat">{t("products.form.vatRate")}</Label>
+            <Input
+              id="product-vat"
+              type="number"
+              step="0.01"
+              placeholder="21.00"
+              value={vatRate}
+              onChange={(e) => handleVatRateChange(e.target.value)}
+              className="text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
             />
           </div>
 

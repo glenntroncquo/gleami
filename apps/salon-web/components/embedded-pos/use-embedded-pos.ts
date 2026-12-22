@@ -1070,7 +1070,7 @@ export function useEmbeddedPos({
   const handleSaveOrderPayment = useCallback(async () => {
     if (!selectedOrderDetail || !companyId) {
       toast.error(t("orderPanel.errors.missingOrderOrCompany"));
-      return;
+      return false;
     }
 
     setIsSavingOrderPayment(true);
@@ -1080,16 +1080,16 @@ export function useEmbeddedPos({
       if (editingPaymentId) {
         if (!editingPaymentAmount.trim()) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
         const amount = parseMoneyInput(editingPaymentAmount);
         if (amount === null || amount <= 0) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
         const originalAmount =
           orderPayments.find((p) => p.id === editingPaymentId)?.amount_gross || 0;
-        if (Math.abs(originalAmount - amount) < 0.0001) return;
+        if (Math.abs(originalAmount - amount) < 0.0001) return true;
 
         const { error: updateError } = await supabase
           .from("payment")
@@ -1100,17 +1100,17 @@ export function useEmbeddedPos({
 
         if (updateError) {
           toast.error(`${tPos("orders.error.paymentFailed")}: ${updateError.message}`);
-          return;
+          return false;
         }
       } else {
         if (!newPaymentAmount.trim()) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
         const amount = parseMoneyInput(newPaymentAmount);
         if (amount === null || amount <= 0) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
 
         const resolved = await resolveManualPaymentPaidAt({
@@ -1120,7 +1120,7 @@ export function useEmbeddedPos({
         });
         if ("error" in resolved) {
           toast.error(t(`orderPanel.errors.${paymentDateErrorKey(resolved.error)}`));
-          return;
+          return false;
         }
 
         const { error: insertError } = await supabase.from("payment").insert({
@@ -1138,7 +1138,7 @@ export function useEmbeddedPos({
 
         if (insertError) {
           toast.error(`${tPos("orders.error.paymentFailed")}: ${insertError.message}`);
-          return;
+          return false;
         }
       }
 
@@ -1165,9 +1165,11 @@ export function useEmbeddedPos({
       );
       resetOrderPaymentForm();
       await onHistoryRefresh?.();
+      return true;
     } catch (error) {
       console.error("Error saving order payment:", error);
       toast.error(tPos("orders.error.paymentFailed"));
+      return false;
     } finally {
       setIsSavingOrderPayment(false);
     }

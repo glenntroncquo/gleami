@@ -819,6 +819,8 @@
       "allCategories": "All categories",
       "filterByProductLine": "Filter by product line",
       "filterByCategory": "Filter by category",
+      "allKinds": "All uses",
+      "filterByKind": "Filter by use",
       "noLine": "No product line",
       "noCategory": "No category",
       "lowStock": "Low stock"
@@ -868,6 +870,16 @@
       "reorderPoint": "Reorder point",
       "reorderQty": "Reorder quantity",
       "trackInventory": "Track inventory"
+    },
+    "categories": {
+      "conditioner": "Conditioner",
+      "gelatina": "Gelatina",
+      "hair_care_set": "Hair care set",
+      "hair_mask": "Hair mask",
+      "keratin": "Keratin",
+      "leave_in": "Leave-in",
+      "serum": "Serum",
+      "shampoo": "Shampoo"
     },
     "success": {
       "productCreated": "Product created successfully!",
@@ -1366,6 +1378,18 @@
     },
     "sheet": {
       "titleDetails": "Appointment Details",
+      "tabs": {
+        "overview": "Overview",
+        "history": "History",
+        "fiche": "Fiche",
+        "payment": "Payment"
+      },
+      "paymentUnpaid": "Unpaid",
+      "paymentUnknown": "Unknown",
+      "lastVisit": "Last visit",
+      "allVisits": "All visits",
+      "addNote": "Add note",
+      "noNotes": "No notes",
       "treatment": "Treatment",
       "noTreatment": "No treatment",
       "noServicesSelected": "No services selected",
@@ -1947,9 +1971,7 @@
     "notesPlaceholder": "Technique, timing, or other details",
     "product": "Product",
     "productPlaceholder": "Choose a product",
-    "typedProduct": "Type a product",
-    "typedName": "Product name",
-    "typedNamePlaceholder": "Name if it is not in the catalog",
+    "noProfessionalProducts": "No products",
     "unnamedProduct": "Unnamed product",
     "specification": "Specification",
     "specificationPlaceholder": "e.g. 7/1 + 6%, gellak 142",
@@ -1959,6 +1981,8 @@
     "lineNote": "Line note",
     "addLine": "Add product",
     "removeLine": "Remove",
+    "editLine": "Edit product",
+    "doneEditing": "Done",
     "copyPrevious": "Copy previous",
     "save": "Save fiche",
     "saving": "Saving...",

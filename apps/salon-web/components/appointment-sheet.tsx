@@ -45,6 +45,7 @@ import { useFileUpload } from "@/hooks/use-file-upload";
 import { useClientSearch, type ClientSearchResult } from "@/hooks/use-client-search";
 import { ClientSearchListbox } from "@/components/client-search-listbox";
 import { TreatmentFichePanel } from "@/components/treatment-fiche-panel";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 import type { CalendarEvent } from "@/components/event-calendar";
@@ -243,6 +244,63 @@ interface Service {
   service_variant: ServiceVariant[];
 }
 
+function variantFromEvent(
+  variant:
+    | NonNullable<CalendarEvent["service"]>["serviceVariant"]
+    | undefined,
+): ServiceVariant | null {
+  if (!variant) return null;
+  return {
+    id: variant.id,
+    name: variant.name,
+    price: variant.price,
+    duration_in_minutes: variant.durationInMinutes,
+  };
+}
+
+function selectedServicesFromEvent(
+  event: CalendarEvent,
+  catalog: Service[],
+): SelectedService[] {
+  const source =
+    event.services && event.services.length > 0
+      ? event.services
+      : event.service
+        ? [event.service]
+        : [];
+
+  return source.flatMap((eventTreatment, index) => {
+    const catalogService = catalog.find((item) => item.id === eventTreatment.id);
+    const catalogVariant = catalogService?.service_variant.find(
+      (item) => item.id === eventTreatment.serviceVariant?.id,
+    );
+    const fallbackVariant = variantFromEvent(eventTreatment.serviceVariant);
+    const serviceVariant = catalogVariant ?? fallbackVariant;
+    if (!serviceVariant) return [];
+
+    const service =
+      catalogService ??
+      ({
+        id: eventTreatment.id,
+        name: eventTreatment.name,
+        description: null,
+        company_id: "",
+        service_variant: [serviceVariant],
+      } satisfies Service);
+
+    return [
+      {
+        id: `existing-${eventTreatment.id}-${serviceVariant.id}-${index}`,
+        serviceId: eventTreatment.id,
+        serviceVariantId: serviceVariant.id,
+        staffId: eventTreatment.staffId || event.staff?.id || "",
+        service,
+        serviceVariant,
+      },
+    ];
+  });
+}
+
 interface OrderPaymentEntry {
   id: string;
   payment_method: "cash" | "card" | "invoice" | "bank_transfer" | null;
@@ -379,10 +437,16 @@ export function AppointmentSheet({
 
   // View/Edit mode state
   const [isEditMode, setIsEditMode] = useState(false);
+  const [detailTab, setDetailTab] = useState<
+    "overview" | "history" | "fiche" | "payment"
+  >("overview");
 
   // History panel states
   const [clientHistory, setClientHistory] = useState<ClientHistory | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [clientPhoneReady, setClientPhoneReady] = useState(false);
+  const phoneFetchedForClientIdRef = useRef<string | null>(null);
   const [historyPage, setHistoryPage] = useState(0);
   const [historyHasMore, setHistoryHasMore] = useState(false);
   const [isLoadingMoreHistory, setIsLoadingMoreHistory] = useState(false);
@@ -527,9 +591,24 @@ export function AppointmentSheet({
   };
 
   // A visit can have a different staff member per treatment.
+  const eventTreatments = event
+    ? selectedServicesFromEvent(event, services)
+    : [];
+  const storedTreatments = appointmentServices.filter((item) => item.serviceId);
+  const viewTreatments =
+    storedTreatments.length > 0 &&
+    (eventTreatments.length === 0 ||
+      (storedTreatments.length === eventTreatments.length &&
+        storedTreatments.every(
+          (item, index) => item.serviceId === eventTreatments[index]?.serviceId,
+        )))
+      ? storedTreatments
+      : eventTreatments.length > 0
+        ? eventTreatments
+        : storedTreatments;
   const assignedStaffIds = [
     ...new Set(
-      appointmentServices
+      (appointmentRecordId && !isEditMode ? viewTreatments : appointmentServices)
         .map((item) => item.staffId || selectedStaffId)
         .filter(Boolean),
     ),
@@ -589,9 +668,11 @@ export function AppointmentSheet({
     if (!isOpen) {
       setIsEditMode(false); // Reset to view mode when closing
       setShowCart(false); // Close cart panel when sheet closes
+      setDetailTab("overview");
     } else if (appointmentRecordId) {
       // For existing appointments, start in view mode
       setIsEditMode(false);
+      setDetailTab("overview");
     } else {
       // For new appointments, start in edit mode
       setIsEditMode(true);
@@ -602,10 +683,12 @@ export function AppointmentSheet({
   const fetchClientHistory = useCallback(async (email: string) => {
     if (!email || !email.trim() || !companyId) {
       setClientHistory(null);
+      setHistoryReady(true);
       return;
     }
 
     setIsLoadingHistory(true);
+    setHistoryReady(false);
     historyClientIdRef.current = null;
     setHistoryPage(0);
     setHistoryHasMore(false);
@@ -643,6 +726,7 @@ export function AppointmentSheet({
       setClientHistory(null);
     } finally {
       setIsLoadingHistory(false);
+      setHistoryReady(true);
     }
   }, [companyId, locationId]);
 
@@ -704,6 +788,9 @@ export function AppointmentSheet({
   useEffect(() => {
     if (clientEmail.trim()) {
       fetchClientHistory(clientEmail);
+    } else {
+      setClientHistory(null);
+      setHistoryReady(true);
     }
   }, [clientEmail, fetchClientHistory]);
 
@@ -1288,7 +1375,7 @@ export function AppointmentSheet({
           `
           id,
           name,
-          service_variants:service_variant(id, name, price, client_duration_minutes, vat_rate)
+          service_variants:service_variant(id, name, price, client_duration_minutes, vat_rate, is_active, is_deleted)
         `,
         )
         .eq("is_active", true)
@@ -1330,6 +1417,8 @@ export function AppointmentSheet({
             client_duration_minutes?: number;
             duration_in_minutes?: number;
             vat_rate: number | null;
+            is_active?: boolean | null;
+            is_deleted?: boolean | null;
           }>;
           service_variants?: Array<{
             id: string;
@@ -1337,12 +1426,18 @@ export function AppointmentSheet({
             price: number;
             client_duration_minutes: number;
             vat_rate: number | null;
+            is_active?: boolean | null;
+            is_deleted?: boolean | null;
           }>;
         }) => ({
           id: t.id,
           name: t.name,
-          service_variants: (t.service_variants || t.price_options || []).map(
-            (option) => ({
+          service_variants: (t.service_variants || t.price_options || [])
+            .filter(
+              (option) =>
+                option.is_deleted !== true && option.is_active !== false,
+            )
+            .map((option) => ({
               id: option.id,
               name: option.name,
               price: option.price,
@@ -1354,8 +1449,7 @@ export function AppointmentSheet({
                     : 0) ??
                   0,
               ),
-            }),
-          ),
+            })),
         }),
       );
       setPosServices(transformedTreatments);
@@ -1833,6 +1927,7 @@ export function AppointmentSheet({
     setClientFirstName("");
     setClientLastName("");
     setClientPhone("");
+    phoneFetchedForClientIdRef.current = null;
     setPickedClient(null);
     setNotes("");
     setStaffNotes("");
@@ -1852,6 +1947,8 @@ export function AppointmentSheet({
     // Reset history states
     setClientHistory(null);
     setIsLoadingHistory(false);
+    setHistoryReady(false);
+    setClientPhoneReady(false);
     setHistoryPage(0);
     setHistoryHasMore(false);
     historyClientIdRef.current = null;
@@ -2492,11 +2589,17 @@ export function AppointmentSheet({
   // Fetch staff and treatments when sheet opens
   useEffect(() => {
     async function fetchData() {
+      if (!companyId) {
+        setStaffList([]);
+        setServices([]);
+        return;
+      }
       const supabase = createClient();
 
       let staffQuery = supabase
         .from("staff")
-        .select("id, first_name, last_name, image_path, user_id");
+        .select("id, first_name, last_name, image_path, user_id")
+        .eq("company_id", companyId);
       let skipStaffQuery = false;
       if (locationId) {
         const scopedIds = await resolveLocationScopeIds(
@@ -2549,12 +2652,15 @@ export function AppointmentSheet({
             name,
             price,
             client_duration_minutes,
-            staff_duration_minutes
+            staff_duration_minutes,
+            is_active,
+            is_deleted
           )
         `,
         )
         .eq("is_active", true)
         .eq("is_deleted", false)
+        .eq("company_id", companyId)
         .order("name");
 
       if (locationId) {
@@ -2576,23 +2682,29 @@ export function AppointmentSheet({
 
       if (!treatmentsError && treatmentsData) {
         setServices(
-          treatmentsData.map((service) => ({
-            ...service,
-            service_variant: (service.service_variant || []).map((option) => ({
-              id: option.id,
-              name: option.name,
-              price: Number(option.price),
-              duration_in_minutes: Number(option.client_duration_minutes),
-              actual_duration_in_minutes: option.staff_duration_minutes,
-            })),
-          })),
+          treatmentsData.flatMap((service) => {
+            const service_variant = (service.service_variant || [])
+              .filter(
+                (option) =>
+                  option.is_deleted !== true && option.is_active !== false,
+              )
+              .map((option) => ({
+                id: option.id,
+                name: option.name,
+                price: Number(option.price),
+                duration_in_minutes: Number(option.client_duration_minutes),
+                actual_duration_in_minutes: option.staff_duration_minutes,
+              }));
+            if (service_variant.length === 0) return [];
+            return [{ ...service, service_variant }];
+          }),
         );
       }
     }
     if (isOpen) {
       void fetchData();
     }
-  }, [isOpen, locationId]);
+  }, [companyId, isOpen, locationId]);
 
   // New visits start on the signed-in staff member when they belong to this salon.
   useEffect(() => {
@@ -2648,51 +2760,11 @@ export function AppointmentSheet({
   // Set selected staff and treatment when event changes
   useEffect(() => {
     if (event) {
-      // Handle multiple treatments if available
-      if (event.services && event.services.length > 0) {
-        const loadedTreatments: SelectedService[] = [];
-
-        event.services.forEach((eventTreatment, index) => {
-          const treatment = services.find((t) => t.id === eventTreatment.id);
-          const serviceVariant = treatment?.service_variant?.find(
-            (p) => p.id === eventTreatment.serviceVariant?.id,
-          );
-
-          if (treatment && serviceVariant && eventTreatment.serviceVariant) {
-            loadedTreatments.push({
-              id: `existing-${eventTreatment.id}-${eventTreatment.serviceVariant.id}-${index}`,
-              serviceId: eventTreatment.id,
-              serviceVariantId: eventTreatment.serviceVariant.id,
-              staffId: eventTreatment.staffId || event.staff?.id || "",
-              service: treatment,
-              serviceVariant,
-            });
-          }
-        });
-
+      const loadedTreatments = selectedServicesFromEvent(event, services);
+      if (loadedTreatments.length > 0) {
         setAppointmentServices(loadedTreatments);
-        setEditingIndex(0); // Edit the first treatment by default
-        setIsTreatmentEditorOpen(false);
-      } else if (event.serviceId) {
-        // Fallback to single treatment for backward compatibility
-        const treatment = services.find((t) => t.id === event.serviceId);
-        const serviceVariant = treatment?.service_variant?.find(
-          (p) => p.id === event.service?.serviceVariant?.id,
-        );
-
-        if (treatment && serviceVariant) {
-          setAppointmentServices([
-            {
-              id: `existing-${event.serviceId}`,
-              serviceId: event.serviceId,
-              serviceVariantId: event.service!.serviceVariant!.id,
-              staffId: event.staff?.id || "",
-              service: treatment,
-              serviceVariant,
-            },
-          ]);
-        }
         setEditingIndex(0);
+        setIsTreatmentEditorOpen(false);
       }
 
       // Set staff if available
@@ -2720,25 +2792,44 @@ export function AppointmentSheet({
         setClientLastName(event.client.last_name);
       }
 
-      // Fetch client phone number if client ID is available
-      if (event.client?.id) {
-        const fetchClientPhone = async () => {
-          try {
-            const supabase = createClient();
-            const { data } = await supabase
-              .from("client")
-              .select("phone")
-              .eq("id", event.client!.id)
-              .single();
+      if (event.client?.phone) {
+        setClientPhone(event.client.phone);
+        setClientPhoneReady(true);
+      }
 
-            if (data?.phone) {
-              setClientPhone(data.phone);
-            }
-          } catch (error: unknown) {
-            console.error("Error fetching client phone:", error);
+      // Phone is already on the calendar event. Fetch only when this client
+      // was opened without one, and never hide a number that is already shown.
+      if (event.client?.id) {
+        if (phoneFetchedForClientIdRef.current !== event.client.id) {
+          phoneFetchedForClientIdRef.current = event.client.id;
+          if (!event.client.phone) {
+            setClientPhoneReady(false);
           }
-        };
-        fetchClientPhone();
+          const clientId = event.client.id;
+          const fetchClientPhone = async () => {
+            try {
+              const supabase = createClient();
+              const { data } = await supabase
+                .from("client")
+                .select("phone")
+                .eq("id", clientId)
+                .single();
+
+              if (data?.phone) {
+                setClientPhone(data.phone);
+              }
+            } catch (error: unknown) {
+              console.error("Error fetching client phone:", error);
+            } finally {
+              setClientPhoneReady(true);
+            }
+          };
+          void fetchClientPhone();
+        }
+      } else {
+        phoneFetchedForClientIdRef.current = null;
+        setClientPhone("");
+        setClientPhoneReady(true);
       }
 
       // Fetch notes, staff_notes, staff_image_path, and image_path directly from database if event has an ID
@@ -2971,6 +3062,85 @@ export function AppointmentSheet({
               </div>
             )}
 
+            {appointmentRecordId && !isEditMode ? (
+              <>
+                <div className={cn("shrink-0", isMobile ? "px-4 pt-4 pb-4" : "px-6 pt-5 pb-4")}>
+                  <div className="flex items-start gap-3">
+                    <div
+                      aria-hidden="true"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-semibold text-gray-700"
+                    >
+                      {(clientFirstName || event?.client?.first_name)?.[0]?.toUpperCase() || ""}
+                      {(clientLastName || event?.client?.last_name)?.[0]?.toUpperCase() || ""}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="truncate text-base font-semibold text-gray-900">
+                        {clientFirstName || event?.client?.first_name}{" "}
+                        {clientLastName || event?.client?.last_name}
+                      </h4>
+                      <div className="mt-0.5 flex items-center gap-2 text-sm text-gray-500">
+                        {(() => {
+                          const headerPhone = clientPhone || event?.client?.phone || "";
+                          const headerEmail = clientEmail || event?.client?.email || "";
+                          return (
+                            <>
+                              {!headerPhone && !clientPhoneReady && event?.client?.id ? (
+                                <Skeleton className="h-4 w-28" />
+                              ) : headerPhone ? (
+                                <button
+                                  type="button"
+                                  onClick={() => copyToClipboard(headerPhone)}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-sm hover:text-gray-900"
+                                >
+                                  <RiPhoneLine size={14} aria-hidden="true" />
+                                  {headerPhone}
+                                </button>
+                              ) : null}
+                              {headerPhone && headerEmail ? (
+                                <span aria-hidden="true">·</span>
+                              ) : null}
+                              {headerEmail ? (
+                                <button
+                                  type="button"
+                                  onClick={() => copyToClipboard(headerEmail)}
+                                  className="inline-flex min-w-0 cursor-pointer items-center gap-1 truncate rounded-sm hover:text-gray-900"
+                                >
+                                  <RiMailLine size={14} className="shrink-0" aria-hidden="true" />
+                                  <span className="truncate">{headerEmail}</span>
+                                </button>
+                              ) : null}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <Tabs
+                  value={detailTab}
+                  onValueChange={(value) =>
+                    setDetailTab(value as "overview" | "history" | "fiche" | "payment")
+                  }
+                  className={cn("shrink-0 border-b border-gray-200", isMobile ? "px-4" : "px-6")}
+                >
+                  <TabsList variant="line" className="w-full justify-start gap-5">
+                    <TabsTrigger variant="line" value="overview">
+                      {t("sheet.tabs.overview")}
+                    </TabsTrigger>
+                    <TabsTrigger variant="line" value="history">
+                      {t("sheet.tabs.history")}
+                    </TabsTrigger>
+                    <TabsTrigger variant="line" value="fiche">
+                      {t("sheet.tabs.fiche")}
+                    </TabsTrigger>
+                    <TabsTrigger variant="line" value="payment">
+                      {t("sheet.tabs.payment")}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </>
+            ) : null}
+
             <div
               className={cn(
                 "flex-1 overflow-y-auto min-h-0",
@@ -2979,116 +3149,10 @@ export function AppointmentSheet({
             >
               {appointmentRecordId && !isEditMode ? (
                 // Summary/View Mode - Clean Layout
-                <div className={cn("space-y-8", isMobile ? "py-4" : "py-6")}>
-                  {/* Client Info */}
-                  <div className="flex items-start gap-4">
-                    {/* Avatar with initials */}
-                    <div
-                      aria-hidden="true"
-                      className="w-14 h-14 rounded-full bg-gray-200 flex items-center justify-center text-gray-700 font-semibold text-lg flex-shrink-0">
-                      {clientFirstName?.[0]?.toUpperCase() || ""}
-                      {clientLastName?.[0]?.toUpperCase() || ""}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-lg font-semibold text-gray-900 mb-2">
-                        {clientFirstName} {clientLastName}
-                      </h4>
-                      {/* Phone and Email on same line with separator */}
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        {clientPhone && (
-                          <>
-                            <RiPhoneLine
-                              size={16}
-                              className="text-gray-400"
-                              aria-hidden="true"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                copyToClipboard(clientPhone)
-                              }
-                              className="cursor-pointer rounded-sm hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              title={t("sheet.actions.clickToCopy")}
-                              aria-label={t("sheet.actions.copyValue", {
-                                value: clientPhone,
-                              })}
-                            >
-                              {clientPhone}
-                            </button>
-                          </>
-                        )}
-                        {clientPhone && clientEmail && (
-                          <span className="text-gray-400" aria-hidden="true">
-                            •
-                          </span>
-                        )}
-                        {clientEmail && (
-                          <>
-                            <RiMailLine
-                              size={16}
-                              className="text-gray-400 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                copyToClipboard(clientEmail)
-                              }
-                              className="min-w-0 cursor-pointer truncate rounded-sm text-left hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              title={t("sheet.actions.clickToCopy")}
-                              aria-label={t("sheet.actions.copyValue", {
-                                value: clientEmail,
-                              })}
-                            >
-                              {clientEmail}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Treatment */}
-                  <div>
-                    <h3 className="text-xs font-medium text-gray-500 mb-2">
-                      {t("sheet.treatment")}
-                    </h3>
-                    <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
-                      <div className="text-sm text-gray-700 leading-relaxed space-y-2">
-                        {appointmentServices.length > 0 ? (
-                          appointmentServices.map((treatment) => (
-                            <div key={treatment.id}>
-                              <span className="font-medium">
-                                {treatment.service?.name ||
-                                  t("sheet.noTreatment")}
-                              </span>
-                              {treatment.serviceVariant && (
-                                <span className="text-gray-600 ml-2">
-                                  ({treatment.serviceVariant.name} - €
-                                  {treatment.serviceVariant.price},{" "}
-                                  {treatment.serviceVariant.duration_in_minutes}{" "}
-                                  min)
-                                </span>
-                              )}
-                              {treatment.staffId && (
-                                <div className="text-xs text-gray-500 mt-1">
-                                  {staffDisplayName(treatment.staffId)}
-                                </div>
-                              )}
-                            </div>
-                          ))
-                        ) : (
-                          <span className="text-gray-500">
-                            {t("sheet.noServicesSelected")}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Booking Information */}
-                  <div className="space-y-4">
-                    {/* Date & Time */}
+                <div className={cn("space-y-6", isMobile ? "py-4" : "py-5")}>
+                  {detailTab === "overview" ? (
+                  <>
+                  <div className="space-y-3">
                     <div className="flex items-start gap-3">
                       <RiCalendarLine
                         size={18}
@@ -3097,72 +3161,191 @@ export function AppointmentSheet({
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-gray-900">
-                          {startDate?.toLocaleDateString("en-US", {
-                            weekday: "short",
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
+                          {startDate
+                            ? format(startDate, "EEE, MMM d, yyyy", {
+                                locale: dateFnsLocale,
+                              })
+                            : ""}
                         </p>
                         <p className="text-sm text-gray-600 mt-0.5">
                           {startTime} - {endTime}
                         </p>
                       </div>
                     </div>
-
-                    {/* Staff */}
-                    {assignedStaffIds.length > 0 && (
-                      <div className="flex items-start gap-3">
-                        <RiUserLine
-                          size={18}
-                          className="text-gray-400 mt-0.5 flex-shrink-0"
-                          aria-hidden="true"
-                        />
-                        <div className="flex-1 min-w-0">
-                          {assignedStaffIds.map((staffId) => (
-                            <p
-                              key={staffId}
-                              className="text-sm font-semibold text-gray-900"
-                            >
-                              {staffDisplayName(staffId)}
-                            </p>
-                          ))}
+                    {assignedStaffIds.map((staffId) => {
+                      const staff = staffList.find((item) => item.id === staffId);
+                      return (
+                        <div key={staffId} className="flex items-center gap-3">
+                          {staff ? (
+                            <StaffSelectAvatar staff={staff} />
+                          ) : (
+                            <Avatar className="size-6 shrink-0 ring-1 ring-border">
+                              <AvatarFallback className="bg-accent text-[10px] font-semibold">
+                                {staffDisplayName(staffId).slice(0, 1).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                          )}
+                          <p className="text-sm font-semibold text-gray-900">
+                            {staffDisplayName(staffId)}
+                          </p>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })}
                   </div>
 
-                  {/* Client Notes */}
-                  {notes && (
-                    <div>
-                      <h3 className="text-xs font-medium text-gray-500 mb-2">
-                        {t("form.clientNotes")}
-                      </h3>
-                      <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-                        {notes}
-                      </p>
+                  <div>
+                    <h3 className="text-xs font-medium text-gray-500 mb-2">
+                      {t("sheet.treatment")}
+                    </h3>
+                    <div className="space-y-2">
+                      {viewTreatments.length > 0 ? (
+                        viewTreatments.map((treatment) => (
+                          <div
+                            key={treatment.id}
+                            className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-gray-900">
+                                {treatment.service?.name || t("sheet.noTreatment")}
+                              </p>
+                              {treatment.serviceVariant ? (
+                                <p className="text-sm text-gray-500">
+                                  {treatment.serviceVariant.name}
+                                </p>
+                              ) : null}
+                            </div>
+                            {treatment.serviceVariant ? (
+                              <div className="shrink-0 text-right">
+                                <p className="text-sm font-semibold text-gray-900">
+                                  €{treatment.serviceVariant.price}
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  {treatment.serviceVariant.duration_in_minutes} min
+                                </p>
+                              </div>
+                            ) : null}
+                          </div>
+                        ))
+                      ) : event?.services?.length || event?.segments?.length || event?.service ? (
+                        <div
+                          className="space-y-2"
+                          role="status"
+                          aria-busy="true"
+                          aria-label={tPos("common.loading")}
+                        >
+                          {(
+                            (event.services?.length ||
+                              event.segments?.length ||
+                              1) > 1
+                              ? [0, 1]
+                              : [0]
+                          ).map((index) => (
+                            <div
+                              key={index}
+                              className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3"
+                            >
+                              <div className="min-w-0 flex-1 space-y-2">
+                                <Skeleton className="h-4 w-32" />
+                                <Skeleton className="h-4 w-24" />
+                              </div>
+                              <div className="space-y-2">
+                                <Skeleton className="ml-auto h-4 w-12" />
+                                <Skeleton className="ml-auto h-3 w-10" />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-500">
+                          {t("sheet.noServicesSelected")}
+                        </p>
+                      )}
                     </div>
-                  )}
+                  </div>
 
-                  {/* Staff Notes */}
-                  {staffNotes && (
-                    <div>
-                      <h3 className="text-xs font-medium text-gray-500 mb-2">
-                        {t("form.staffNotes")}
+                  <div className="border-t border-gray-200 pt-4">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <h3 className="text-xs font-medium text-gray-500">
+                        {t("sheet.lastVisit")}
                       </h3>
-                      <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-                        {staffNotes}
-                      </p>
+                      <button
+                        type="button"
+                        className="cursor-pointer text-xs font-medium text-gray-700 hover:text-gray-900"
+                        onClick={() => setDetailTab("history")}
+                      >
+                        {t("sheet.allVisits")}
+                      </button>
                     </div>
-                  )}
+                    {(() => {
+                      if (
+                        !historyReady &&
+                        Boolean(event?.client?.email || clientEmail.trim())
+                      ) {
+                        return (
+                          <div
+                            className="space-y-2"
+                            role="status"
+                            aria-busy="true"
+                            aria-label={tPos("common.loading")}
+                          >
+                            <Skeleton className="h-4 w-40" />
+                            <Skeleton className="h-3 w-52" />
+                          </div>
+                        );
+                      }
+                      const lastVisit = clientHistory?.appointments.find(
+                        (appointment) =>
+                          appointment.id !== appointmentRecordId &&
+                          !appointment.is_canceled,
+                      );
+                      if (!lastVisit) {
+                        return (
+                          <p className="text-sm text-gray-500">
+                            {t("sheet.noAppointmentHistory")}
+                          </p>
+                        );
+                      }
+                      const visitStart = new Date(lastVisit.start);
+                      const visitEnd = new Date(lastVisit.end);
+                      return (
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">
+                            {formatHistoryAppointmentTitle(
+                              lastVisit,
+                              t("sheet.noTreatment"),
+                            )}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            {format(visitStart, "MMM d, yyyy", {
+                              locale: dateFnsLocale,
+                            })}{" "}
+                            {t("sheet.at")} {format(visitStart, "HH:mm")} -{" "}
+                            {format(visitEnd, "HH:mm")}
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                  </>
+                  ) : null}
 
+                  {detailTab === "fiche" ? (
+                  <TreatmentFichePanel
+                    appointmentId={appointmentRecordId}
+                    clientId={pickedClient?.id ?? event?.client?.id ?? null}
+                    companyId={companyId}
+                  />
+                  ) : null}
+
+                  {detailTab === "overview" ? (
+                  <>
                   {/* Result Image */}
                   {staffImagePath && (
                     <Collapsible
                       open={isStaffImageOpen}
                       onOpenChange={setIsStaffImageOpen}
                     >
-                      <CollapsibleTrigger className="flex items-center gap-2 w-full text-left">
+                      <CollapsibleTrigger className="flex cursor-pointer items-center gap-2 w-full text-left">
                         {isStaffImageOpen ? (
                           <RiArrowDownSLine
                             className="h-4 w-4 text-gray-500"
@@ -3196,7 +3379,7 @@ export function AppointmentSheet({
                       open={isClientImageOpen}
                       onOpenChange={setIsClientImageOpen}
                     >
-                      <CollapsibleTrigger className="flex items-center gap-2 w-full text-left">
+                      <CollapsibleTrigger className="flex cursor-pointer items-center gap-2 w-full text-left">
                         {isClientImageOpen ? (
                           <RiArrowDownSLine
                             className="h-4 w-4 text-gray-500"
@@ -3223,14 +3406,18 @@ export function AppointmentSheet({
                       </CollapsibleContent>
                     </Collapsible>
                   )}
+                  </>
+                  ) : null}
 
+                  {detailTab === "history" ? (
+                  <>
                   {/* History Section */}
                   {clientEmail.trim() && (
-                    <div className="pt-6 border-t border-gray-200">
+                    <div>
                       <h3 className="text-base font-semibold text-gray-900 mb-4">
                         {t("sheet.clientHistory")}
                       </h3>
-                      {isLoadingHistory ? (
+                      {!historyReady || isLoadingHistory ? (
                         <div
                           className="space-y-5"
                           role="status"
@@ -3252,29 +3439,17 @@ export function AppointmentSheet({
                         <div
                           role="list"
                           aria-label={t("sheet.clientHistory")}
-                          className="space-y-4 max-h-96 overflow-y-auto overflow-x-hidden overscroll-x-none pr-1"
+                          className="space-y-1"
                         >
                           {clientHistory.timeline.length > 0 ? (
                             clientHistory.timeline.map((entry, index) => {
                               if (entry.type === "order") {
                                 const order = entry.order;
                                 const orderDate = new Date(order.date);
-                                const formattedDate = orderDate.toLocaleDateString(
-                                  "en-US",
-                                  {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  },
-                                );
-                                const formattedTime = orderDate.toLocaleTimeString(
-                                  "en-US",
-                                  {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                    hour12: false,
-                                  },
-                                );
+                                const formattedDate = format(orderDate, "d MMM yyyy", {
+                                  locale: dateFnsLocale,
+                                });
+                                const formattedTime = format(orderDate, "HH:mm");
                                 const paymentVisual =
                                   getHistoryOrderPaymentVisualState({ order });
                                 const itemSummary = order.orderItems
@@ -3330,7 +3505,7 @@ export function AppointmentSheet({
                                           role="button"
                                           tabIndex={0}
                                           onKeyDown={activateWithKeyboard}
-                                          className="space-y-2 mb-2 cursor-pointer rounded-md p-2 bg-gray-50 overflow-x-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                          className="mt-2 cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                           onClick={() =>
                                             setPosSession({
                                               mode: "order",
@@ -3357,7 +3532,7 @@ export function AppointmentSheet({
                                             </div>
                                           )}
                                           {order.orderItems.length > 0 && (
-                                            <div className="space-y-1 mt-2 p-2 bg-gray-50 rounded-md overflow-x-hidden">
+                                            <div className="mt-2 space-y-1">
                                               <div className="text-xs font-medium text-gray-700 mb-1">
                                                 {t("sheet.items")}:
                                               </div>
@@ -3396,14 +3571,21 @@ export function AppointmentSheet({
                                               })}
                                             </div>
                                           )}
-                                          <div className="text-xs text-gray-500 font-medium">
-                                            {t("sheet.total")}: €
-                                            {order.total_amount?.toFixed(2) ||
-                                              t("common.notAvailable")}
-                                          </div>
-                                          <div className="text-xs text-gray-500 font-medium">
-                                            {t("orderPanel.summary.paid")}: €
-                                            {order.amount_paid.toFixed(2)}
+                                          <div className="mt-2 space-y-1 border-t border-gray-200 pt-2">
+                                            <div className="flex items-center justify-between text-xs text-gray-700">
+                                              <span>{t("sheet.total")}</span>
+                                              <span className="font-medium tabular-nums">
+                                                €
+                                                {order.total_amount?.toFixed(2) ||
+                                                  t("common.notAvailable")}
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-xs text-gray-500">
+                                              <span>{t("orderPanel.summary.paid")}</span>
+                                              <span className="tabular-nums">
+                                                €{order.amount_paid.toFixed(2)}
+                                              </span>
+                                            </div>
                                           </div>
                                         </div>
                                       </div>
@@ -3416,33 +3598,28 @@ export function AppointmentSheet({
                               const appointmentDate = new Date(
                                 appointment.start,
                               );
-                                const appointmentEnd = new Date(
-                                  appointment.end,
-                                );
-                                const formattedDate =
-                                  appointmentDate.toLocaleDateString("en-US", {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  });
-                                const formattedTime =
-                                  appointmentDate.toLocaleTimeString("en-US", {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                    hour12: false,
-                                  });
-                                const formattedEndTime =
-                                  appointmentEnd.toLocaleTimeString("en-US", {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                    hour12: false,
-                                  });
-                                const paymentVisual =
-                                  getHistoryPaymentVisualState(appointment);
-                                const bookedAs = formatBookedAsName(
-                                  appointment.booked_contact,
-                                  clientHistory.client,
-                                );
+                              const appointmentEnd = new Date(
+                                appointment.end,
+                              );
+                              const formattedDate = format(
+                                appointmentDate,
+                                "d MMM yyyy",
+                                { locale: dateFnsLocale },
+                              );
+                              const formattedTime = format(
+                                appointmentDate,
+                                "HH:mm",
+                              );
+                              const formattedEndTime = format(
+                                appointmentEnd,
+                                "HH:mm",
+                              );
+                              const paymentVisual =
+                                getHistoryPaymentVisualState(appointment);
+                              const bookedAs = formatBookedAsName(
+                                appointment.booked_contact,
+                                clientHistory.client,
+                              );
 
                                 return (
                                   <div
@@ -3503,7 +3680,7 @@ export function AppointmentSheet({
                                             role="button"
                                             tabIndex={0}
                                             onKeyDown={activateWithKeyboard}
-                                            className="space-y-2 mb-2 cursor-pointer rounded-md p-2 bg-gray-50 overflow-x-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            className="mt-2 cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             onClick={() =>
                                               setPosSession({
                                                 mode: "order",
@@ -3546,7 +3723,7 @@ export function AppointmentSheet({
                                             {appointment.orderItems &&
                                               appointment.orderItems.length >
                                                 0 && (
-                                                <div className="space-y-1 mt-2 p-2 bg-gray-50 rounded-md overflow-x-hidden">
+                                                <div className="mt-2 space-y-1">
                                                   <div className="text-xs font-medium text-gray-700 mb-1">
                                                     {t("sheet.items")}:
                                                   </div>
@@ -3642,32 +3819,39 @@ export function AppointmentSheet({
                                                   )}
                                                 </div>
                                               )}
-                                            <div className="text-xs text-gray-500 font-medium">
-                                              {t("sheet.total")}: €
-                                              {appointment.order.total_amount?.toFixed(
-                                                2,
-                                              ) || t("common.notAvailable")}
-                                            </div>
-                                            <div className="text-xs text-gray-500 font-medium">
-                                              {t("orderPanel.summary.paid")}: €
-                                              {(appointment.order.amount_paid || 0).toFixed(2)}
-                                            </div>
-                                            {appointment.order
-                                              .payment_status && (
-                                              <div className="text-xs">
-                                                <span className="text-gray-500">
-                                                  {t("sheet.status")}:{" "}
-                                                </span>
-                                                <span
-                                                  className={cn(
-                                                    "font-medium",
-                                                    paymentVisual.labelClass,
-                                                  )}
-                                                >
-                                                  {paymentVisual.label}
+                                            <div className="mt-2 space-y-1 border-t border-gray-200 pt-2">
+                                              <div className="flex items-center justify-between text-xs text-gray-700">
+                                                <span>{t("sheet.total")}</span>
+                                                <span className="font-medium tabular-nums">
+                                                  €
+                                                  {appointment.order.total_amount?.toFixed(
+                                                    2,
+                                                  ) || t("common.notAvailable")}
                                                 </span>
                                               </div>
-                                            )}
+                                              <div className="flex items-center justify-between text-xs text-gray-500">
+                                                <span>{t("orderPanel.summary.paid")}</span>
+                                                <span className="tabular-nums">
+                                                  €
+                                                  {(appointment.order.amount_paid || 0).toFixed(2)}
+                                                </span>
+                                              </div>
+                                              {appointment.order.payment_status && (
+                                                <div className="flex items-center justify-between text-xs">
+                                                  <span className="text-gray-500">
+                                                    {t("sheet.status")}
+                                                  </span>
+                                                  <span
+                                                    className={cn(
+                                                      "font-medium",
+                                                      paymentVisual.labelClass,
+                                                    )}
+                                                  >
+                                                    {paymentVisual.label}
+                                                  </span>
+                                                </div>
+                                              )}
+                                            </div>
                                           </div>
                                         )}
                                         {appointment.notes && (
@@ -3707,7 +3891,7 @@ export function AppointmentSheet({
                                               setExpandedHistoryImages(newSet);
                                             }}
                                           >
-                                            <CollapsibleTrigger className="flex items-center gap-2 w-full text-left mt-2">
+                                            <CollapsibleTrigger className="flex cursor-pointer items-center gap-2 w-full text-left mt-2">
                                               {expandedHistoryImages.has(
                                                 appointment.id,
                                               ) ? (
@@ -3781,6 +3965,95 @@ export function AppointmentSheet({
                       )}
                     </div>
                   )}
+                  </>
+                  ) : null}
+
+                  {detailTab === "payment" ? (
+                    <div className="space-y-4">
+                      <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                        <p className="text-xs font-medium text-gray-500 mb-1">
+                          {t("sheet.status")}
+                        </p>
+                        {orderStatus.isLoading ? (
+                          <div
+                            className="space-y-2"
+                            role="status"
+                            aria-busy="true"
+                            aria-label={tPos("common.loading")}
+                          >
+                            <Skeleton className="h-4 w-24" />
+                            <Skeleton className="h-4 w-16" />
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-sm font-semibold text-gray-900">
+                              {orderStatus.hasOrder
+                                ? orderStatus.currentAppointmentOrder?.payment_status ||
+                                  t("sheet.paymentUnknown")
+                                : t("sheet.paymentUnpaid")}
+                            </p>
+                            {orderStatus.currentAppointmentOrder?.total_amount != null ? (
+                              <p className="text-sm text-gray-600 mt-1">
+                                €{Number(orderStatus.currentAppointmentOrder.total_amount).toFixed(2)}
+                              </p>
+                            ) : null}
+                          </>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={async () => {
+                          if (!orderStatus.hasOrder) {
+                            const treatments = mapAppointmentSegmentsToInput(
+                              appointmentServices
+                                .filter(
+                                  (tr) =>
+                                    tr.serviceId &&
+                                    tr.serviceVariantId &&
+                                    tr.service &&
+                                    tr.serviceVariant,
+                                )
+                                .map((tr) => ({
+                                  serviceId: tr.serviceId,
+                                  service: {
+                                    id: tr.service.id,
+                                    name: tr.service.name,
+                                  },
+                                  serviceVariant: {
+                                    id: tr.serviceVariant.id,
+                                    name: tr.serviceVariant.name,
+                                    price: tr.serviceVariant.price,
+                                    vat_rate: tr.serviceVariant.vat_rate,
+                                  },
+                                })),
+                            );
+                            setPosSession({ mode: "checkout", services: treatments });
+                            return;
+                          }
+                          if (orderStatus.currentAppointmentOrder) {
+                            setPosSession({
+                              mode: "order",
+                              order: orderStatus.currentAppointmentOrder,
+                            });
+                            return;
+                          }
+                          const fetched = await orderStatus.fetchOrderForAppointment(
+                            appointmentRecordId,
+                          );
+                          if (fetched) {
+                            setPosSession({ mode: "order", order: fetched });
+                          } else {
+                            toast.error(t("orderPanel.errors.orderNotFound"));
+                          }
+                        }}
+                      >
+                        {orderStatus.hasOrder
+                          ? t("orderPanel.actions.openOrder")
+                          : t("sheet.actions.viewCart")}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 // Edit Mode (Form)
@@ -4287,14 +4560,6 @@ export function AppointmentSheet({
                     />
                   </div>
 
-                  {appointmentRecordId ? (
-                    <TreatmentFichePanel
-                      appointmentId={appointmentRecordId}
-                      clientId={pickedClient?.id ?? event?.client?.id ?? null}
-                      companyId={companyId}
-                    />
-                  ) : null}
-
                   {/* Result photos belong on an existing visit, after the work. */}
                   {appointmentRecordId && (
                   <div className="*:not-first:mt-1.5">
@@ -4639,7 +4904,7 @@ export function AppointmentSheet({
                         }
                       }}
                       className={cn(
-                        "flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap",
+                        "flex-shrink-0 cursor-pointer px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap",
                         selectedServiceNav === treatment.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200",

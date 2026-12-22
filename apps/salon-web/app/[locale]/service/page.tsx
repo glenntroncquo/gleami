@@ -82,7 +82,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
-import { useLocationId } from "@/lib/company-util";
+import { useCompanyId, useLocationId } from "@/lib/company-util";
 import {
   asLocationClient,
   fetchServiceIdsForLocation,
@@ -440,6 +440,7 @@ export default function TreatmentPage() {
   const t = useTranslations();
   const id = useId();
   const isMobile = useIsMobile();
+  const companyId = useCompanyId();
   const locationId = useLocationId();
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
@@ -608,6 +609,10 @@ export default function TreatmentPage() {
   ) => {
     try {
       if (showLoading) setLoading(true);
+      if (!companyId) {
+        if (!isCancelled?.()) setData([]);
+        return;
+      }
       const supabase = createClient();
       let query = supabase
         .from("service")
@@ -649,6 +654,7 @@ export default function TreatmentPage() {
           `
         )
         .eq("is_deleted", false)
+        .eq("company_id", companyId)
         .order("display_order", { ascending: true, nullsFirst: false })
         .order("name", { ascending: true });
 
@@ -744,7 +750,7 @@ export default function TreatmentPage() {
       { label: "services" },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locationId]);
+  }, [companyId, locationId]);
 
   const table = useReactTable({
     data: visibleData,

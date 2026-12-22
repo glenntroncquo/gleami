@@ -54,6 +54,7 @@ export type AppointmentCalendarEvent = {
     first_name: string | null;
     last_name: string | null;
     email: string | null;
+    phone: string | null;
   } | null;
   appointment_segment: AppointmentSegment[];
 };
@@ -70,7 +71,8 @@ const APPOINTMENT_SELECT = `
       id,
       first_name,
       last_name,
-      email
+      email,
+      phone
     ),
     appointment_segment (
       id,
@@ -106,19 +108,24 @@ const APPOINTMENT_SELECT = `
     )
 `;
 
-export async function fetchAppointments(locationId?: string | null): Promise<{
+export async function fetchAppointments(
+  locationId?: string | null,
+  companyId?: string | null,
+): Promise<{
   data: AppointmentCalendarEvent[];
   error: PostgrestError | null;
 }> {
   const supabase = createClient();
 
-  const { data, error } = await withLocationId(
-    supabase
-      .from("appointment")
-      .select(APPOINTMENT_SELECT)
-      .eq("is_canceled", false),
-    locationId,
-  );
+  let query = supabase
+    .from("appointment")
+    .select(APPOINTMENT_SELECT)
+    .eq("is_canceled", false);
+  if (companyId) {
+    query = query.eq("company_id", companyId);
+  }
+
+  const { data, error } = await withLocationId(query, locationId);
 
   return {
     data: (data as unknown as AppointmentCalendarEvent[]) || [],

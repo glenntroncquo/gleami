@@ -212,22 +212,6 @@ export async function adjustStock(input: {
   };
 }
 
-export async function generateInstoreBarcode(productId: string): Promise<string> {
-  const variant = await fetchDefaultVariant(productId);
-  if (!variant) throw new Error('Default variant not found');
-  const { data, error } = await live.rpc('generate_instore_barcode', {
-    p_variant_id: variant.id,
-  });
-  if (error) throw error;
-  if (typeof data !== 'string' || !data) throw new Error('Barcode generation failed');
-  const product = await fetchProduct(productId);
-  if (product && !product.barcode) {
-    const { error: updateError } = await supabase.from('product').update({ barcode: data }).eq('id', productId);
-    if (updateError) throw updateError;
-  }
-  return data;
-}
-
 export async function recordOpeningBalance(input: {
   variantId: string;
   locationId: string;
@@ -424,16 +408,12 @@ export async function updateLocationReorder(input: {
   reorderPoint: number | null;
   reorderQty: number | null;
 }): Promise<void> {
-  const { error } = await live.from('inventory_level').upsert(
-    {
-      variant_id: input.variantId,
-      location_id: input.locationId,
-      company_id: input.companyId,
-      reorder_point: input.reorderPoint,
-      reorder_qty: input.reorderQty,
-    },
-    { onConflict: 'variant_id,location_id' },
-  );
+  const { error } = await live.rpc('set_location_reorder', {
+    p_variant_id: input.variantId,
+    p_location_id: input.locationId,
+    p_reorder_point: input.reorderPoint,
+    p_reorder_qty: input.reorderQty,
+  });
   if (error) throw error;
 }
 

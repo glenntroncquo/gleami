@@ -98,14 +98,22 @@ export async function fetchAppointmentPaymentItems(companyId: string, appointmen
   if (!orderIds.length) return items;
   const { data: payments, error: paymentError } = await supabase
     .from('payment')
-    .select('order_id, status, payment_status, amount_gross')
+    .select('id, order_id, status, payment_status, amount_gross, payment_method, paid_at')
     .eq('company_id', companyId)
     .in('order_id', orderIds);
   if (paymentError || !payments) return items;
-  const byOrder = new Map<string, Array<{ status: string | null; payment_status: string | null; amount: number | null; amount_gross: number | null }>>();
+  const byOrder = new Map<string, Array<{ id: string; status: string | null; payment_status: string | null; amount: number | null; amount_gross: number | null; payment_method: string | null; paid_at: string | null }>>();
   payments.forEach(payment => {
     if (!payment.order_id) return;
-    const row = { status: payment.status, payment_status: payment.payment_status, amount: payment.amount_gross, amount_gross: payment.amount_gross };
+    const row = {
+      id: payment.id,
+      status: payment.status,
+      payment_status: payment.payment_status,
+      amount: payment.amount_gross,
+      amount_gross: payment.amount_gross,
+      payment_method: payment.payment_method,
+      paid_at: payment.paid_at,
+    };
     byOrder.set(payment.order_id, [...(byOrder.get(payment.order_id) ?? []), row]);
   });
   return items.map(item => {

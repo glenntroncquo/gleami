@@ -92,7 +92,7 @@ export async function fetchDefaultVariantCatalog(
     content_size?: number | null;
     track_inventory?: boolean | null;
   };
-  const unit = row.unit_of_measure === "ml" || row.unit_of_measure === "g" ? row.unit_of_measure : "piece";
+  const unit = row.unit_of_measure === "piece" || row.unit_of_measure === "g" ? row.unit_of_measure : "ml";
   return {
     id: row.id,
     unit_of_measure: unit,
@@ -149,24 +149,12 @@ export async function updateLocationReorder(input: {
   reorderPoint: number | null;
   reorderQty: number | null;
 }): Promise<void> {
-  const supabase = createClient() as unknown as {
-    from: (table: string) => {
-      upsert: (
-        values: Record<string, unknown>,
-        options: { onConflict: string },
-      ) => PromiseLike<{ error: { message?: string } | null }>;
-    };
-  };
-  const { error } = await supabase.from("inventory_level").upsert(
-    {
-      variant_id: input.variantId,
-      location_id: input.locationId,
-      company_id: input.companyId,
-      reorder_point: input.reorderPoint,
-      reorder_qty: input.reorderQty,
-    },
-    { onConflict: "variant_id,location_id" },
-  );
+  const { error } = await callUntypedRpc(createClient(), "set_location_reorder", {
+    p_variant_id: input.variantId,
+    p_location_id: input.locationId,
+    p_reorder_point: input.reorderPoint,
+    p_reorder_qty: input.reorderQty,
+  });
   if (error) throw new Error(error.message || "Could not save reorder levels");
 }
 

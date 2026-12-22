@@ -5,7 +5,15 @@ export function normalizePaymentStatus(status: string | null | undefined): Appoi
   if (status === 'partial' || status === 'partially_paid') return 'partial';
   return 'unpaid';
 }
-type LinkedPayment = { status: string | null; payment_status: string | null; amount: number | null; amount_gross?: number | null };
+type LinkedPayment = {
+  id?: string;
+  status: string | null;
+  payment_status: string | null;
+  amount: number | null;
+  amount_gross?: number | null;
+  payment_method?: string | null;
+  paid_at?: string | null;
+};
 export type LinkedOrder = {
   id: string;
   payment_status: string | null;

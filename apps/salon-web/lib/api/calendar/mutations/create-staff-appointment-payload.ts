@@ -93,5 +93,14 @@ export function createStaffAppointmentErrorCode(body: unknown): string | null {
     const value = record[field];
     if (typeof value === "string" && value) return value;
   }
+  const message = [record.error, record.message].find(
+    (value) => typeof value === "string" && value,
+  );
+  if (
+    typeof message === "string" &&
+    message.startsWith("Could not retrieve duration from service variant")
+  ) {
+    return "INVALID_SERVICE_VARIANT";
+  }
   return null;
 }

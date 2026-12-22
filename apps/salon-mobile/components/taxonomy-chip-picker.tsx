@@ -12,6 +12,7 @@ type Props = {
   onSelect: (id: string | null) => void;
   noneLabel: string;
   theme: typeof Colors.light;
+  allowNone?: boolean;
   createLabel?: string;
   createPlaceholder?: string;
   onCreate?: (name: string) => Promise<ProductTaxonomyRow>;
@@ -28,6 +29,7 @@ export function TaxonomyChipPicker({
   onSelect,
   noneLabel,
   theme,
+  allowNone = true,
   createLabel,
   createPlaceholder,
   onCreate,
@@ -54,11 +56,13 @@ export function TaxonomyChipPicker({
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Pressable
-          style={[styles.chip, selectedId === null && styles.chipSelected]}
-          onPress={() => onSelect(null)}>
-          <Text style={[styles.chipText, selectedId === null && styles.chipTextSelected]}>{noneLabel}</Text>
-        </Pressable>
+        {allowNone ? (
+          <Pressable
+            style={[styles.chip, selectedId === null && styles.chipSelected]}
+            onPress={() => onSelect(null)}>
+            <Text style={[styles.chipText, selectedId === null && styles.chipTextSelected]}>{noneLabel}</Text>
+          </Pressable>
+        ) : null}
         {options.map((option) => {
           const isSelected = selectedId === option.id;
           return (

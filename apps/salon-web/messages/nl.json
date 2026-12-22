@@ -819,6 +819,8 @@
       "allCategories": "Alle categorieën",
       "filterByProductLine": "Filter op productlijn",
       "filterByCategory": "Filter op categorie",
+      "allKinds": "Alle gebruiken",
+      "filterByKind": "Filter op gebruik",
       "noLine": "Geen productlijn",
       "noCategory": "Geen categorie",
       "lowStock": "Lage voorraad"
@@ -868,6 +870,16 @@
       "reorderPoint": "Bestelpunt",
       "reorderQty": "Bestelhoeveelheid",
       "trackInventory": "Voorraad bijhouden"
+    },
+    "categories": {
+      "conditioner": "Conditioner",
+      "gelatina": "Gelatina",
+      "hair_care_set": "Haarverzorgingsset",
+      "hair_mask": "Haarmasker",
+      "keratin": "Keratine",
+      "leave_in": "Leave-in",
+      "serum": "Serum",
+      "shampoo": "Shampoo"
     },
     "success": {
       "productCreated": "Product succesvol aangemaakt!",
@@ -1366,6 +1378,18 @@
     },
     "sheet": {
       "titleDetails": "Afspraakdetails",
+      "tabs": {
+        "overview": "Overzicht",
+        "history": "Historie",
+        "fiche": "Fiche",
+        "payment": "Betaling"
+      },
+      "paymentUnpaid": "Onbetaald",
+      "paymentUnknown": "Onbekend",
+      "lastVisit": "Laatste bezoek",
+      "allVisits": "Alle bezoeken",
+      "addNote": "Notitie toevoegen",
+      "noNotes": "Geen notities",
       "treatment": "Behandeling",
       "noTreatment": "Geen behandeling",
       "noServicesSelected": "Geen diensten geselecteerd",
@@ -1947,9 +1971,7 @@
     "notesPlaceholder": "Techniek, timing of andere details",
     "product": "Product",
     "productPlaceholder": "Kies een product",
-    "typedProduct": "Product typen",
-    "typedName": "Productnaam",
-    "typedNamePlaceholder": "Naam als het niet in de catalogus staat",
+    "noProfessionalProducts": "Geen producten",
     "unnamedProduct": "Naamloos product",
     "specification": "Specificatie",
     "specificationPlaceholder": "bv. 7/1 + 6%, gellak 142",
@@ -1959,6 +1981,8 @@
     "lineNote": "Notitie bij product",
     "addLine": "Product toevoegen",
     "removeLine": "Verwijderen",
+    "editLine": "Product bewerken",
+    "doneEditing": "Klaar",
     "copyPrevious": "Vorige kopiëren",
     "save": "Fiche opslaan",
     "saving": "Opslaan...",

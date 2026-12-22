@@ -48,6 +48,8 @@ Deno.serve(async (req) => {
         return new BadResponse(
           `Could not retrieve duration from service variant ${result.serviceVariantId}`,
           400,
+          "INVALID_SERVICE_VARIANT",
+          "INVALID_SERVICE_VARIANT",
         );
       case "invalid_image_data":
         return new BadResponse("Invalid image data format", 400);

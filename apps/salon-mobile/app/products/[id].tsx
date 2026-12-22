@@ -27,7 +27,6 @@ import {
   fetchProduct,
   fetchProductCategories,
   fetchProductLines,
-  generateInstoreBarcode,
   updateProduct,
   fetchLocationReorder,
   updateLocationReorder,
@@ -65,7 +64,6 @@ export default function ProductDetailScreen() {
   const [movements, setMovements] = React.useState<InventoryMovement[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [generatingBarcode, setGeneratingBarcode] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -80,9 +78,8 @@ export default function ProductDetailScreen() {
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
   const [lineId, setLineId] = React.useState<string | null>(null);
   const [kind, setKind] = React.useState<ProductKind>('retail');
-  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('piece');
+  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('ml');
   const [contentSize, setContentSize] = React.useState('');
-  const [trackInventory, setTrackInventory] = React.useState(true);
   const [reorderPoint, setReorderPoint] = React.useState('');
   const [reorderQty, setReorderQty] = React.useState('');
   const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
@@ -96,12 +93,11 @@ export default function ProductDetailScreen() {
     setVariant(defaultVariant);
     if (defaultVariant) {
       setUnitOfMeasure(
-        defaultVariant.unit_of_measure === 'ml' || defaultVariant.unit_of_measure === 'g'
+        defaultVariant.unit_of_measure === 'piece' || defaultVariant.unit_of_measure === 'g'
           ? defaultVariant.unit_of_measure
-          : 'piece',
+          : 'ml',
       );
       setContentSize(defaultVariant.content_size == null ? '' : String(defaultVariant.content_size));
-      setTrackInventory(defaultVariant.track_inventory);
     }
     if (!defaultVariant || !locationId) {
       setLocationStock(null);
@@ -219,7 +215,7 @@ export default function ProductDetailScreen() {
         kind,
         unitOfMeasure,
         contentSize: parseDecimal(contentSize),
-        trackInventory,
+        trackInventory: true,
       });
       if (variant && locationId && companyId) {
         await updateLocationReorder({
@@ -309,21 +305,6 @@ export default function ProductDetailScreen() {
             </Pressable>
           </View>
         </Field>
-        {!barcode.trim() ? (
-          <Button
-            label={t('products.generateBarcode')}
-            variant="secondary"
-            loading={generatingBarcode}
-            onPress={() => {
-              if (!id) return;
-              setGeneratingBarcode(true);
-              generateInstoreBarcode(id)
-                .then(setBarcode)
-                .catch(() => setErrorMessage(t('products.generateBarcodeFailed')))
-                .finally(() => setGeneratingBarcode(false));
-            }}
-          />
-        ) : null}
 
         <TextField
           label={t('products.form.description')}
@@ -354,8 +335,8 @@ export default function ProductDetailScreen() {
               { id: 'g', name: t('products.form.unitG') },
             ]}
             selectedId={unitOfMeasure}
-            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'piece')}
-            noneLabel={t('products.form.unitPiece')}
+            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'ml')}
+            noneLabel={t('products.form.unitMl')}
             theme={theme}
           />
         </Field>
@@ -377,10 +358,6 @@ export default function ProductDetailScreen() {
           onChangeText={setReorderQty}
           keyboardType="decimal-pad"
         />
-        <ListGroup>
-          <SwitchRow title={t('products.form.trackInventory')} value={trackInventory} onValueChange={setTrackInventory} />
-        </ListGroup>
-
         <Field label={t('products.form.productCategory')}>
           <TaxonomyChipPicker
             options={categories}

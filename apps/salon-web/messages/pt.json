@@ -819,6 +819,8 @@
       "allCategories": "Todas as categorias",
       "filterByProductLine": "Filtrar por linha",
       "filterByCategory": "Filtrar por categoria",
+      "allKinds": "Todos os usos",
+      "filterByKind": "Filtrar por uso",
       "noLine": "Sem linha de produto",
       "noCategory": "Sem categoria",
       "lowStock": "Stock baixo"
@@ -868,6 +870,16 @@
       "reorderPoint": "Ponto de encomenda",
       "reorderQty": "Quantidade de encomenda",
       "trackInventory": "Controlar stock"
+    },
+    "categories": {
+      "conditioner": "Condicionador",
+      "gelatina": "Gelatina",
+      "hair_care_set": "Kit de cuidado",
+      "hair_mask": "Máscara capilar",
+      "keratin": "Queratina",
+      "leave_in": "Leave-in",
+      "serum": "Sérum",
+      "shampoo": "Champô"
     },
     "success": {
       "productCreated": "Produto criado com sucesso!",
@@ -1366,6 +1378,18 @@
     },
     "sheet": {
       "titleDetails": "Detalhes do agendamento",
+      "tabs": {
+        "overview": "Visão geral",
+        "history": "Histórico",
+        "fiche": "Ficha",
+        "payment": "Pagamento"
+      },
+      "paymentUnpaid": "Não pago",
+      "paymentUnknown": "Desconhecido",
+      "lastVisit": "Última visita",
+      "allVisits": "Todas as visitas",
+      "addNote": "Adicionar nota",
+      "noNotes": "Sem notas",
       "treatment": "Tratamento",
       "noTreatment": "Sem tratamento",
       "noServicesSelected": "Nenhum serviço selecionado",
@@ -1947,9 +1971,7 @@
     "notesPlaceholder": "Técnica, tempo ou outros detalhes",
     "product": "Produto",
     "productPlaceholder": "Escolher um produto",
-    "typedProduct": "Escrever um produto",
-    "typedName": "Nome do produto",
-    "typedNamePlaceholder": "Nome se não estiver no catálogo",
+    "noProfessionalProducts": "Sem produtos",
     "unnamedProduct": "Produto sem nome",
     "specification": "Especificação",
     "specificationPlaceholder": "ex. 7/1 + 6%, verniz 142",
@@ -1959,6 +1981,8 @@
     "lineNote": "Nota do produto",
     "addLine": "Adicionar produto",
     "removeLine": "Remover",
+    "editLine": "Editar produto",
+    "doneEditing": "Concluído",
     "copyPrevious": "Copiar anterior",
     "save": "Guardar ficha",
     "saving": "A guardar...",

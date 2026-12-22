@@ -8,7 +8,10 @@ export type Service = {
   color: string | null;
 };
 
-export async function fetchServices(locationId?: string | null): Promise<{
+export async function fetchServices(
+  locationId?: string | null,
+  companyId?: string | null,
+): Promise<{
   data: Service[] | null;
   error: PostgrestError | null;
 }> {
@@ -18,6 +21,9 @@ export async function fetchServices(locationId?: string | null): Promise<{
     .select("id, name, color")
     .eq("is_deleted", false)
     .limit(100);
+  if (companyId) {
+    query = query.eq("company_id", companyId);
+  }
 
   if (locationId) {
     const offered = await fetchServiceIdsForLocation(

@@ -52,9 +52,8 @@ export default function NewProductScreen() {
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
   const [lineId, setLineId] = React.useState<string | null>(null);
   const [kind, setKind] = React.useState<ProductKind>('retail');
-  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('piece');
+  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('ml');
   const [contentSize, setContentSize] = React.useState('');
-  const [trackInventory, setTrackInventory] = React.useState(true);
   const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
   const [lines, setLines] = React.useState<ProductTaxonomyRow[]>([]);
   const [saving, setSaving] = React.useState(false);
@@ -103,7 +102,7 @@ export default function NewProductScreen() {
         kind,
         unitOfMeasure,
         contentSize: parseDecimal(contentSize),
-        trackInventory,
+        trackInventory: true,
       }, locationId);
       if (fromStockScan === '1') {
         router.back();
@@ -190,8 +189,8 @@ export default function NewProductScreen() {
               { id: 'g', name: t('products.form.unitG') },
             ]}
             selectedId={unitOfMeasure}
-            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'piece')}
-            noneLabel={t('products.form.unitPiece')}
+            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'ml')}
+            noneLabel={t('products.form.unitMl')}
             theme={theme}
           />
         </Field>
@@ -201,10 +200,6 @@ export default function NewProductScreen() {
           onChangeText={setContentSize}
           keyboardType="decimal-pad"
         />
-        <ListGroup>
-          <SwitchRow title={t('products.form.trackInventory')} value={trackInventory} onValueChange={setTrackInventory} />
-        </ListGroup>
-
         <Field label={t('products.form.productCategory')}>
           <TaxonomyChipPicker
             options={categories}

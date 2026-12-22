@@ -109,7 +109,7 @@ export async function saveTreatmentFiche(input: {
     p_appointment_id: input.appointmentId,
     p_notes: input.notes.trim() || null,
     p_lines: input.lines
-      .filter((line) => line.productName.trim() || line.productId)
+      .filter((line) => Boolean(line.productId))
       .map((line, index) => ({
         product_id: line.productId,
         product_name: line.productName.trim(),
@@ -129,6 +129,7 @@ export async function fetchFicheCatalogProducts(companyId: string): Promise<Cata
     .select('id, name, kind')
     .eq('company_id', companyId)
     .eq('active', true)
+    .in('kind', ['professional', 'both'])
     .order('name');
   if (error) throw error;
   return (data || []) as CatalogProductOption[];

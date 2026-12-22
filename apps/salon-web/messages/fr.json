@@ -814,6 +814,8 @@
       "allCategories": "Toutes les catégories",
       "filterByProductLine": "Filtrer par gamme",
       "filterByCategory": "Filtrer par catégorie",
+      "allKinds": "Tous les usages",
+      "filterByKind": "Filtrer par usage",
       "noLine": "Sans gamme",
       "noCategory": "Sans catégorie",
       "lowStock": "Stock bas"
@@ -863,6 +865,16 @@
       "reorderPoint": "Seuil de réassort",
       "reorderQty": "Quantité de réassort",
       "trackInventory": "Suivre le stock"
+    },
+    "categories": {
+      "conditioner": "Après-shampooing",
+      "gelatina": "Gelatina",
+      "hair_care_set": "Coffret soin",
+      "hair_mask": "Masque capillaire",
+      "keratin": "Kératine",
+      "leave_in": "Leave-in",
+      "serum": "Sérum",
+      "shampoo": "Shampooing"
     },
     "success": {
       "productCreated": "Produit créé avec succès !",
@@ -1361,6 +1373,18 @@
     },
     "sheet": {
       "titleDetails": "Détails du rendez-vous",
+      "tabs": {
+        "overview": "Aperçu",
+        "history": "Historique",
+        "fiche": "Fiche",
+        "payment": "Paiement"
+      },
+      "paymentUnpaid": "Impayé",
+      "paymentUnknown": "Inconnu",
+      "lastVisit": "Dernière visite",
+      "allVisits": "Toutes les visites",
+      "addNote": "Ajouter une note",
+      "noNotes": "Aucune note",
       "treatment": "Traitement",
       "noTreatment": "Aucun traitement",
       "noServicesSelected": "Aucun service sélectionné",
@@ -1947,9 +1971,7 @@
     "notesPlaceholder": "Technique, timing ou autres détails",
     "product": "Produit",
     "productPlaceholder": "Choisir un produit",
-    "typedProduct": "Saisir un produit",
-    "typedName": "Nom du produit",
-    "typedNamePlaceholder": "Nom s'il n'est pas dans le catalogue",
+    "noProfessionalProducts": "Aucun produit",
     "unnamedProduct": "Produit sans nom",
     "specification": "Spécification",
     "specificationPlaceholder": "ex. 7/1 + 6%, vernis 142",
@@ -1959,6 +1981,8 @@
     "lineNote": "Note produit",
     "addLine": "Ajouter un produit",
     "removeLine": "Retirer",
+    "editLine": "Modifier le produit",
+    "doneEditing": "Terminé",
     "copyPrevious": "Copier la précédente",
     "save": "Enregistrer la fiche",
     "saving": "Enregistrement...",

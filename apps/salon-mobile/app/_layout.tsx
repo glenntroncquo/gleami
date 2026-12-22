@@ -186,6 +186,14 @@ function RootNavigator() {
           options={{ presentation: 'formSheet', sheetAllowedDetents: [0.3], sheetGrabberVisible: true, headerShown: false }}
         />
         <Stack.Screen name="appointment/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="appointment/fiche-product-picker"
+          options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75], sheetGrabberVisible: true, headerShown: false }}
+        />
+        <Stack.Screen
+          name="appointment/fiche-line"
+          options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7], sheetGrabberVisible: true, headerShown: false }}
+        />
         <Stack.Screen name="client/[id]" />
         <Stack.Screen name="client/new" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="services/index" />

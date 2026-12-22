@@ -106,6 +106,10 @@ export function StaffSheet({
 
   // Fetch treatments for the multiselect
   const fetchTreatments = async () => {
+    if (!companyId) {
+      setTreatments([]);
+      return;
+    }
     try {
       console.log("Fetching treatments...");
       const supabase = createClient();
@@ -113,7 +117,8 @@ export function StaffSheet({
         .from("service")
         .select("id, name, color")
         .eq("is_active", true)
-        .eq("is_deleted", false);
+        .eq("is_deleted", false)
+        .eq("company_id", companyId);
       if (locationId) {
         const offered = await fetchServiceIdsForLocation(
           asLocationClient(supabase),

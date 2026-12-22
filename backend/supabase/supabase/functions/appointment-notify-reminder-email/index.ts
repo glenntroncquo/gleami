@@ -140,7 +140,9 @@ serve(async (req)=>{
         end,
         is_canceled,
         reminder_sent
-      `).gte("start", fetchWindow.start.toISOString()).lt("start", fetchWindow.end.toISOString()).eq("reminder_sent", false).eq("is_canceled", false);
+      `).gte("start", fetchWindow.start.toISOString()).lt("start", fetchWindow.end.toISOString()).eq("reminder_sent", false).eq("is_canceled", false)
+      // Walk-ins have no client, so there is nothing to remind (#121).
+      .not("client_id", "is", null);
     if (appointmentsError) {
       throw new Error(`Error fetching appointments: ${appointmentsError.message}`);
     }
@@ -178,7 +180,20 @@ serve(async (req)=>{
           throw new Error(`Client with ID ${appointment.client_id} not found`);
         }
         if (!client.email) {
-          throw new Error(`Client with ID ${appointment.client_id} has no email on file`);
+          // Phone-only client: there is no address to remind (SMS is a
+          // separate channel, #100). Mark the visit handled so the hourly
+          // run does not pick it up forever (#99).
+          const { error: markError } = await supabaseAdmin.from("appointment").update({
+            reminder_sent: true
+          }).eq("id", appointment.id);
+          if (markError) {
+            console.error(`Error marking no-email appointment ${appointment.id}:`, markError);
+          }
+          reminderResults.push({
+            appointmentId: appointment.id,
+            status: "skipped_no_email"
+          });
+          continue;
         }
         // Fetch company data
         const { data: company, error: companyError } = await supabaseAdmin.from("company").select("*").eq("id", appointment.company_id).single();

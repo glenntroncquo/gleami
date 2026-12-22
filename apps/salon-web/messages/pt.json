@@ -756,10 +756,13 @@
     "revenueExclVat": "excl. IVA",
     "noRevenueData": "Nenhum dado de receita disponível",
     "clientsPerMonth": "Clientes por mês",
+    "walkInsPerMonth": "Sem marcação por mês",
     "appointmentsPerMonth": "Agendamentos por mês",
     "clients": "Clientes",
+    "walkIns": "Sem marcação",
     "appointments": "Agendamentos",
     "noClientData": "Nenhum dado de cliente disponível",
+    "noWalkInData": "Nenhum dado de visita sem marcação disponível",
     "noAppointmentData": "Nenhum dado de agendamento disponível"
   },
   "calendar": {
@@ -1429,9 +1432,17 @@
       "staffNotQualified": "O membro da equipe selecionado não oferece este serviço neste local.",
       "serviceNotAtLocation": "Este serviço não é oferecido neste local.",
       "serviceCheckedOut": "Este serviço já foi pago e não pode ser removido.",
-      "invalidClient": "Este cliente não pertence a este salão. Pesquise o cliente novamente."
+      "invalidClient": "Este cliente não pertence a este salão. Pesquise o cliente novamente.",
+      "clientContactRequired": "Adicione um e-mail ou um número de telefone, ou escolha Sem marcação."
     },
+    "walkIn": "Sem marcação",
     "form": {
+      "clientType": "Cliente ou sem marcação",
+      "clientOption": "Cliente",
+      "walkInOption": "Sem marcação",
+      "walkInHint": "Não é criado um registo de cliente. O nome fica nesta visita.",
+      "phoneMatchFound": "É {name}?",
+      "useExistingClient": "Usar este cliente",
       "treatment": "Tratamento",
       "treatments": "Tratamentos",
       "treatmentSummary": "{count, plural, one {# tratamento} other {# tratamentos}} · {minutes} min · €{price}",

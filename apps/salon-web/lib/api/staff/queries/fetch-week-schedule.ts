@@ -26,6 +26,10 @@ type SegmentRow = {
     is_canceled: boolean | null;
     start: string;
     end: string;
+    booked_contact?: {
+      first_name?: string | null;
+      last_name?: string | null;
+    } | null;
     client: {
       first_name: string | null;
       last_name: string | null;
@@ -148,6 +152,7 @@ export async function fetchWeekSchedule(
         is_canceled,
         start,
         end,
+        booked_contact,
         client:client_id ( first_name, last_name ),
         appointment_segment ( id )
       ),
@@ -236,7 +241,13 @@ export async function fetchWeekSchedule(
 
       const clientName = appointment.client
         ? `${appointment.client.first_name || ""} ${appointment.client.last_name || ""}`.trim()
-        : "";
+        : [
+            appointment.booked_contact?.first_name,
+            appointment.booked_contact?.last_name,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
 
       appointments.push({
         id: row.id,

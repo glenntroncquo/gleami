@@ -1,6 +1,7 @@
 export type CancelStaffAppointmentBody = {
   appointmentId: string;
-  clientId: string;
+  /** Absent for a walk-in: it is matched by company and location instead. */
+  clientId?: string;
   companyId: string;
   locationId?: string;
 };
@@ -11,15 +12,16 @@ export type CancelStaffAppointmentBody = {
  */
 export function buildCancelStaffAppointmentBody(input: {
   appointmentId: string;
-  clientId: string;
+  clientId?: string | null;
   companyId: string;
   locationId?: string | null;
 }): CancelStaffAppointmentBody {
   const body: CancelStaffAppointmentBody = {
     appointmentId: input.appointmentId,
-    clientId: input.clientId,
     companyId: input.companyId,
   };
+  const clientId = input.clientId?.trim();
+  if (clientId) body.clientId = clientId;
   const locationId = input.locationId?.trim();
   if (locationId) body.locationId = locationId;
   return body;

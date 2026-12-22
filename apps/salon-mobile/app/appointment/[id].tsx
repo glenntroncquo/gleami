@@ -135,12 +135,15 @@ export default function AppointmentDetailScreen() {
     const clientId = event?.clientId ?? appointment?.client_id;
     const company = appointment?.company_id ?? companyId;
     const shopId = appointment?.location_id ?? locationId;
-    if (!event || !clientId || !company) {
+    if (!event || !company) {
       setError(t('appointment.cancelFailed'));
       return;
     }
 
-    Alert.alert(t('appointment.cancelConfirmTitle'), t('appointment.cancelConfirmMessage'), [
+    Alert.alert(
+      t('appointment.cancelConfirmTitle'),
+      event.isWalkIn ? t('appointment.cancelWalkInConfirmMessage') : t('appointment.cancelConfirmMessage'),
+      [
       { text: t('appointment.cancel'), style: 'cancel' },
       {
         text: t('appointment.cancelConfirmAction'),
@@ -314,7 +317,9 @@ export default function AppointmentDetailScreen() {
                 {clientDisplayName || t('calendar.unknownClient')}
               </Text>
               <Text style={[styles.clientHeaderMeta, { color: theme.muted }]}>
-                {canceled ? t('appointment.canceled') : t('appointment.confirmed')}
+                {[event.isWalkIn ? t('calendar.walkIn') : null, canceled ? t('appointment.canceled') : t('appointment.confirmed')]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Text>
             </View>
           </View>
@@ -423,6 +428,8 @@ export default function AppointmentDetailScreen() {
                   </>
                 ) : null}
               </>
+            ) : activeTab === 'client' && event.isWalkIn ? (
+              <EmptyState compact icon="person" title={t('calendar.walkIn')} subtitle={t('appointment.walkInHint')} />
             ) : activeTab === 'client' ? (
               <>
                 <ListGroup>

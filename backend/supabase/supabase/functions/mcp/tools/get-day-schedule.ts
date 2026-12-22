@@ -63,7 +63,8 @@ export function registerGetDaySchedule(server: McpServer, db: UserDb) {
           return `${label || "Service"} · ${service.staff_name || "Unassigned"}`;
         }).join("; ");
         const canceled = visit.is_canceled ? " · canceled" : "";
-        return `${visit.start}–${visit.end} · ${visit.client_name} · ${services}${canceled}\nid: ${visit.id}`;
+        const walkIn = visit.client_id ? "" : " · walk-in";
+        return `${visit.start}–${visit.end} · ${visit.client_name}${walkIn} · ${services}${canceled}\nid: ${visit.id}`;
       });
       const more = schedule.truncated ? "\nMore than 100 visits. Ask for a staff member to narrow the day." : "";
       return `${header}\n${lines.join("\n")}${more}`;

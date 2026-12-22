@@ -48,6 +48,11 @@ export type OrderItem = {
   appointment?: {
     id: string;
 
+    booked_contact?: {
+      first_name?: string | null;
+      last_name?: string | null;
+    } | null;
+
     client: {
       id: string;
       first_name: string | null;
@@ -98,6 +103,11 @@ export type Order = {
 
   appointment?: {
     id: string;
+
+    booked_contact?: {
+      first_name?: string | null;
+      last_name?: string | null;
+    } | null;
 
     client: {
       id: string;
@@ -150,6 +160,7 @@ export async function fetchOrders(
 
         appointment:appointment_id (
           id,
+          booked_contact,
           client:client_id (
             id,
             first_name,
@@ -294,6 +305,7 @@ const ORDER_SELECT = `
 
         appointment:appointment_id (
           id,
+          booked_contact,
           client:client_id (
             id,
             first_name,
@@ -334,6 +346,10 @@ async function hydrateFetchedOrders(
     appointment_id: string | null;
     appointment?: {
       id: string;
+      booked_contact?: {
+        first_name?: string | null;
+        last_name?: string | null;
+      } | null;
       client: {
         id: string;
         first_name: string | null;

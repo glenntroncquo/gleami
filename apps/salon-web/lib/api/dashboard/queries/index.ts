@@ -4,6 +4,7 @@ export {
   fetchDashboardServices,
   fetchMonthlyAppointments,
   fetchMonthlyClients,
+  fetchMonthlyWalkIns,
 } from "./fetch-monthly-activity";
 export type {
   DashboardServiceOption,

@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(39);
+select plan(54);
 
 alter table public.appointment disable trigger appointment_insert_sync_timetree_create;
 alter table public.appointment disable trigger appointment_update_sync_timetree_cancel;
@@ -108,6 +108,33 @@ returns jsonb language sql as $$
   )
 $$;
 
+create function pg_temp.staff_book_contact(p_start timestamptz, p_first_name text, p_last_name text, p_phone text)
+returns jsonb language sql as $$
+  select public.create_appointment_staff(
+    p_company_id := '30000000-0000-4000-b000-000000000001',
+    p_staff_id := '30000000-0000-4000-d000-000000000001',
+    p_client_id := null,
+    p_price := 0,
+    p_notes := null,
+    p_duration_in_minutes := 30,
+    p_start := p_start,
+    p_end := p_start + interval '30 minutes',
+    p_actual_start := p_start,
+    p_actual_end := p_start + interval '30 minutes',
+    p_image_path := null,
+    p_segments := '[{"service_variant_id":"30000000-0000-4000-f000-000000000001","staff_id":"30000000-0000-4000-d000-000000000001"}]',
+    p_email := null,
+    p_first_name := p_first_name,
+    p_last_name := p_last_name,
+    p_phone := p_phone,
+    p_location_id := '30000000-0000-4000-c000-000000000001'
+  )
+$$;
+
+create function pg_temp.visit_of(p_name text) returns uuid language sql as $$
+  select (result->>'id')::uuid from call_result where name = p_name
+$$;
+
 create function pg_temp.result(p_name text) returns jsonb language sql as $$
   select result from call_result where name = p_name
 $$;
@@ -161,6 +188,9 @@ insert into call_result values ('staff_other_salon', pg_temp.staff_book('2027-01
 insert into call_result values ('staff_existing', pg_temp.staff_book('2027-01-12 10:00Z', pg_temp.client_of('a1'), null, 'Changed'));
 insert into call_result values ('staff_email', pg_temp.staff_book('2027-01-12 11:00Z', null, 'PAT@client.test', 'Pat'));
 insert into call_result values ('staff_walk_in', pg_temp.staff_book('2027-01-12 12:00Z', null, null, null));
+insert into call_result values ('staff_walk_in_named', pg_temp.staff_book_contact('2027-01-12 13:00Z', ' Maria ', null, '  '));
+insert into call_result values ('staff_phone', pg_temp.staff_book_contact('2027-01-12 14:00Z', 'Jan', 'Peeters', ' 0470 11 22 33 '));
+insert into call_result values ('staff_phone_again', pg_temp.staff_book_contact('2027-01-12 15:00Z', 'Jan', 'Peeters', '+32 470 11 22 33'));
 
 select is(pg_temp.result('staff_other_salon')->>'error', 'INVALID_CLIENT', 'staff cannot book a client of another salon');
 select is(pg_temp.result('staff_existing')->>'error', null, 'staff can book an existing client');
@@ -171,10 +201,39 @@ select is(
   'what staff typed is kept on the visit'
 );
 select is(pg_temp.client_of('staff_email'), pg_temp.client_of('a1'), 'staff booking by email finds the salon client');
+select is(pg_temp.result('staff_walk_in')->>'error', null, 'staff can book a walk-in');
+select is(
+  (select client_id from public.appointment where id = pg_temp.visit_of('staff_walk_in')),
+  null,
+  'a walk-in visit has no client'
+);
+select is(
+  (select booked_contact from public.appointment where id = pg_temp.visit_of('staff_walk_in_named')),
+  '{"first_name":"Maria"}'::jsonb,
+  'a named walk-in keeps only the name on the visit'
+);
+select is(pg_temp.client_of('staff_walk_in_named'), null, 'a name alone does not create a client');
+select is(
+  (select count(*)::int from public.client where first_name in ('Walk-in', 'Maria')),
+  0,
+  'walk-ins leave no client rows behind'
+);
+select is(
+  (select count(*)::int from public.client_location cl
+   join public.client c on c.id = cl.client_id
+   where c.company_id = '30000000-0000-4000-b000-000000000001' and c.first_name is null and c.email is null),
+  0,
+  'walk-ins are not linked to a location'
+);
 select results_eq(
-  $$select email, first_name, company_id from public.client where id = pg_temp.client_of('staff_walk_in')$$,
-  $$values (null::text, 'Walk-in'::text, '30000000-0000-4000-b000-000000000001'::uuid)$$,
-  'a walk-in is created in the salon'
+  $$select first_name, last_name, phone, email, company_id from public.client where id = pg_temp.client_of('staff_phone')$$,
+  $$values ('Jan'::text, 'Peeters'::text, '+32470112233'::text, null::text, '30000000-0000-4000-b000-000000000001'::uuid)$$,
+  'a phone without email creates a client in the salon'
+);
+select isnt(
+  pg_temp.client_of('staff_phone_again'),
+  pg_temp.client_of('staff_phone'),
+  'a phone never links to an existing client by itself'
 );
 select is(
   public.create_appointment(
@@ -268,6 +327,15 @@ update public.client set email = 'other@client.test' where id = pg_temp.client_o
 insert into call_result values ('after_change', (select jsonb_build_object('user_id', c.user_id) from public.client c where c.id = pg_temp.client_of('verified')));
 update public.client set email = 'VERIFIED@client.test' where id = pg_temp.client_of('verified');
 insert into call_result values ('after_restore', (select jsonb_build_object('user_id', c.user_id) from public.client c where c.id = pg_temp.client_of('verified')));
+insert into call_result values ('rename_walk_in', public.staff_update_appointment(
+  pg_temp.visit_of('staff_walk_in_named'), '2027-01-12 14:00',
+  '[{"service_variant_id":"30000000-0000-4000-f000-000000000001","staff_id":"30000000-0000-4000-d000-000000000001"}]',
+  p_first_name := 'Mia', p_last_name := 'Claes'));
+insert into call_result values ('to_walk_in', public.staff_update_appointment(
+  pg_temp.visit_of('staff_existing'), '2027-01-12 11:00',
+  '[{"service_variant_id":"30000000-0000-4000-f000-000000000001","staff_id":"30000000-0000-4000-d000-000000000001"}]',
+  p_walk_in := true));
+insert into call_result values ('day', public.staff_day_schedule('30000000-0000-4000-c000-000000000001', '2027-01-12'));
 insert into call_result values ('edit_other_client', public.staff_update_appointment(
   (pg_temp.result('a1')->>'id')::uuid, '2027-01-11 09:00',
   '[{"service_variant_id":"30000000-0000-4000-f000-000000000001","staff_id":"30000000-0000-4000-d000-000000000001"}]',
@@ -283,6 +351,45 @@ select throws_ok(
 select is(pg_temp.result('after_change'), '{"user_id": null}'::jsonb, 'changing the email unlinks the login');
 select is(pg_temp.result('after_restore'), '{"user_id": "30000000-0000-4000-a000-000000000003"}'::jsonb, 'changing it back links it again');
 select is(pg_temp.result('edit_other_client')->>'error', 'INVALID_CLIENT', 'a staff edit cannot move a visit to a client of another salon');
+select is(pg_temp.result('rename_walk_in')->>'error', null, 'staff can rename a walk-in');
+select is(
+  (select booked_contact from public.appointment where id = pg_temp.visit_of('staff_walk_in_named')),
+  '{"first_name":"Mia","last_name":"Claes"}'::jsonb,
+  'renaming a walk-in updates the name on the visit'
+);
+select is(
+  (select client_id from public.appointment where id = pg_temp.visit_of('staff_walk_in_named')),
+  null,
+  'a renamed walk-in stays a walk-in'
+);
+select is(
+  (select client_id from public.appointment where id = pg_temp.visit_of('staff_existing')),
+  null,
+  'staff can turn a client visit into a walk-in'
+);
+select is(
+  (select booked_contact from public.appointment where id = pg_temp.visit_of('staff_existing')),
+  '{"first_name":"Changed"}'::jsonb,
+  'a visit turned into a walk-in keeps only the typed name'
+);
+select is(
+  (select v->>'client_name' from jsonb_array_elements(pg_temp.result('day')->'visits') v
+   where (v->>'id')::uuid = pg_temp.visit_of('staff_walk_in_named')),
+  'Mia Claes',
+  'the calendar day shows the walk-in name'
+);
+select is(
+  (select v->>'client_name' from jsonb_array_elements(pg_temp.result('day')->'visits') v
+   where (v->>'id')::uuid = pg_temp.visit_of('staff_walk_in')),
+  'Walk-in',
+  'a walk-in without a name shows as Walk-in'
+);
+select is(
+  (select (v->>'is_walk_in')::boolean from jsonb_array_elements(pg_temp.result('day')->'visits') v
+   where (v->>'id')::uuid = pg_temp.visit_of('staff_phone')),
+  false,
+  'a client visit is not marked as a walk-in'
+);
 select results_eq(
   $$select id from public.search_clients_by_company('Pat', '30000000-0000-4000-b000-000000000002')$$,
   $$select pg_temp.client_of('b1')$$,

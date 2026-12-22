@@ -60,8 +60,19 @@ export function AppointmentGrid({
                   <div className="text-2xl">👤</div>
                   <div>
                     <h4 className="font-semibold text-base">
-                      {appointment.client?.first_name}{" "}
-                      {appointment.client?.last_name}
+                      {[
+                        appointment.client?.first_name,
+                        appointment.client?.last_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" ") ||
+                        [
+                          appointment.booked_contact?.first_name,
+                          appointment.booked_contact?.last_name,
+                        ]
+                          .filter(Boolean)
+                          .join(" ") ||
+                        t("appointments.walkIn")}
                     </h4>
                   </div>
                 </div>

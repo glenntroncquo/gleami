@@ -243,8 +243,8 @@ select is(
   2, 'refused phase edits keep the old recipe'
 );
 
-select ok(not has_function_privilege('anon', 'public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid)', 'execute'), 'anon cannot edit appointments');
-select ok(has_function_privilege('authenticated', 'public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid)', 'execute'), 'authenticated can edit appointments');
+select ok(not has_function_privilege('anon', 'public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid, boolean, text, text)', 'execute'), 'anon cannot edit appointments');
+select ok(has_function_privilege('authenticated', 'public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid, boolean, text, text)', 'execute'), 'authenticated can edit appointments');
 select ok(not has_function_privilege('anon', 'public.set_service_variant_phases(uuid, jsonb)', 'execute'), 'anon cannot change phases');
 select ok(has_function_privilege('authenticated', 'public.set_service_variant_phases(uuid, jsonb)', 'execute'), 'authenticated can change phases');
 

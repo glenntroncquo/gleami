@@ -1,7 +1,8 @@
 export interface Appointment {
   id: string;
   companyId: string;
-  clientId: string;
+  /** Null for a walk-in: the visit has no client row. */
+  clientId: string | null;
   staffId: string;
   locationId: string;
   price: number;

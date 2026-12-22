@@ -195,9 +195,13 @@ const multiColumnFilterFn: FilterFn<Order> = (row, columnId, filterValue) => {
     ? `${order.appointment.client.first_name || ""} ${
         order.appointment.client.last_name || ""
       }`.trim()
-    : order.client
-      ? `${order.client.first_name || ""} ${order.client.last_name || ""}`.trim()
-      : "";
+    : order.appointment?.booked_contact
+      ? `${order.appointment.booked_contact.first_name || ""} ${
+          order.appointment.booked_contact.last_name || ""
+        }`.trim()
+      : order.client
+        ? `${order.client.first_name || ""} ${order.client.last_name || ""}`.trim()
+        : "";
   const searchableContent = `${orderNumber} ${clientName}`.toLowerCase();
   const searchTerm = (filterValue ?? "").toLowerCase();
   return searchableContent.includes(searchTerm);
@@ -853,6 +857,14 @@ function OrdersPage() {
         t("common.notAvailable")
       );
     }
+    // A walk-in keeps the name typed for the visit.
+    if (order.appointment?.booked_contact) {
+      const booked = order.appointment.booked_contact;
+      return (
+        `${booked.first_name || ""} ${booked.last_name || ""}`.trim() ||
+        t("appointments.walkIn")
+      );
+    }
     if (order.client) {
       return (
         `${order.client.first_name || ""} ${
@@ -860,7 +872,7 @@ function OrdersPage() {
         }`.trim() || t("common.notAvailable")
       );
     }
-    return t("common.notAvailable");
+    return t("appointments.walkIn");
   };
 
   const getPaymentMethodIcon = (method: string): ReactNode => {

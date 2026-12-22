@@ -16,6 +16,12 @@ const appointmentAtA = {
   locationId: locationA,
 };
 
+const walkInAtA = {
+  clientId: null,
+  companyId,
+  locationId: locationA,
+};
+
 describe("appointmentMatchesCancelKeys", () => {
   it("matches the public capability triple", () => {
     expect(
@@ -41,6 +47,20 @@ describe("appointmentMatchesCancelKeys", () => {
         locationId: locationA,
       }),
     ).toBe(true);
+  });
+});
+
+describe("appointmentMatchesCancelKeys with walk-ins", () => {
+  it("matches a walk-in when no client id is sent", () => {
+    expect(appointmentMatchesCancelKeys(walkInAtA, { companyId })).toBe(true);
+  });
+
+  it("rejects a client id sent for a walk-in", () => {
+    expect(appointmentMatchesCancelKeys(walkInAtA, { clientId, companyId })).toBe(false);
+  });
+
+  it("rejects a missing client id for a client visit", () => {
+    expect(appointmentMatchesCancelKeys(appointmentAtA, { companyId })).toBe(false);
   });
 });
 

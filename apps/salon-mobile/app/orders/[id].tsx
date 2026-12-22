@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/empty-state';
 import { DetailRow, ListGroup, ListRow, SectionHeader } from '@/components/ui';
 import { Colors, Design } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fetchOrder, OrderDetail } from '@/lib/api/orders';
+import { fetchOrder, orderClientLabel, OrderDetail } from '@/lib/api/orders';
 
 function formatDateTime(value: string) {
   const date = new Date(value);
@@ -52,7 +52,7 @@ export default function OrderDetailScreen() {
   }, [id, t]);
 
   const clientName = order
-    ? `${order.client?.first_name ?? ''} ${order.client?.last_name ?? ''}`.trim() || t('calendar.unknownClient')
+    ? orderClientLabel(order, t('calendar.walkIn'), t('calendar.unknownClient'))
     : '';
 
   return (

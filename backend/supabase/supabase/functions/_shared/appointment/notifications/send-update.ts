@@ -9,7 +9,7 @@ export type AppointmentUpdateKind = "update" | "cancellation";
 
 export type SendAppointmentUpdateResult = {
   sent: boolean;
-  skipped: "no_email" | null;
+  skipped: "no_email" | "walk_in" | null;
   kind: AppointmentUpdateKind;
   clientEmailId?: string;
 };
@@ -18,7 +18,7 @@ type AppointmentRow = {
   id: string;
   start: string;
   end: string;
-  client_id: string;
+  client_id: string | null;
   company_id: string;
   staff_id: string;
   location_id: string | null;
@@ -446,6 +446,12 @@ export async function sendAppointmentUpdate(
   }
 
   const row = appointment as AppointmentRow;
+
+  // A walk-in has no client to email.
+  if (!row.client_id) {
+    return { sent: false, skipped: "walk_in", kind };
+  }
+
   const { data: client, error: clientError } = await supabaseAdmin
     .from("client")
     .select("*")

@@ -90,6 +90,42 @@ function run() {
   });
   assertEqual(walkIn.email, "", "empty email is a walk-in");
 
+  const explicitWalkIn = buildCreateStaffAppointmentBody({
+    start,
+    staffId: input.staffId,
+    companyId: input.companyId,
+    services: input.services,
+    walkIn: true,
+    firstName: "Maria",
+    lastName: "Peeters",
+    email: "maria@example.com",
+    phone: " +32 470 11 22 33 ",
+    clientId: "66666666-6666-6666-6666-666666666666",
+  });
+  assertEqual(explicitWalkIn.email, "", "a walk-in never sends an email");
+  assertEqual(
+    Object.prototype.hasOwnProperty.call(explicitWalkIn, "phone"),
+    false,
+    "a walk-in never sends a phone",
+  );
+  assertEqual(
+    Object.prototype.hasOwnProperty.call(explicitWalkIn, "clientId"),
+    false,
+    "a walk-in never sends a client id",
+  );
+  assertEqual(explicitWalkIn.firstName, "Maria", "the walk-in name is sent");
+
+  const phoneOnly = buildCreateStaffAppointmentBody({
+    start,
+    staffId: input.staffId,
+    companyId: input.companyId,
+    services: input.services,
+    firstName: "Jan",
+    phone: " 0470 11 22 33 ",
+  });
+  assertEqual(phoneOnly.email, "", "a phone-only booking has no email");
+  assertEqual(phoneOnly.phone, "0470 11 22 33", "a phone is trimmed and sent in client mode");
+
   const picked = { id: "66666666-6666-6666-6666-666666666666", email: "cindy@example.com" };
   assertEqual(pickedClientId(picked, " Cindy@Example.com "), picked.id, "same email keeps the picked client");
   assertEqual(pickedClientId(picked, "other@example.com"), undefined, "another email drops the picked client");

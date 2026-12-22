@@ -28,6 +28,14 @@ serve(async (req) => {
         appointmentId: record.id,
       }, 200);
     }
+    if (result.skipped === "walk_in") {
+      return json({
+        success: true,
+        message: "Walk-in visit has no client, confirmation email not sent",
+        skipped: true,
+        appointmentId: record.id,
+      }, 200);
+    }
     if (result.skipped === "no_email") {
       return json({
         success: true,

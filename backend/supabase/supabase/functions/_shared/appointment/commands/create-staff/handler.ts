@@ -10,7 +10,7 @@ export type CreateStaffAppointmentOutcome =
   | {
       outcome: "success";
       bookingId: string;
-      clientId: string;
+      clientId: string | null;
       imagePath: string | null;
       totalServices: number;
       totalDuration: number;

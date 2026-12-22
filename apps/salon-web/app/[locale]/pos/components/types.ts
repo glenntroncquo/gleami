@@ -51,6 +51,11 @@ export type Appointment = {
     last_name: string | null;
     email?: string | null;
   } | null;
+  /** Typed contact kept on the visit; the walk-in's name when there is no client. */
+  booked_contact?: {
+    first_name?: string | null;
+    last_name?: string | null;
+  } | null;
   segments?: Array<{
     id: string;
     service_id: string;

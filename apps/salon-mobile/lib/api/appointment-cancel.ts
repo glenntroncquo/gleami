@@ -4,7 +4,8 @@ import { supabase } from '@/lib/supabase';
 
 export type CancelAppointmentPayload = {
   appointmentId: string;
-  clientId: string;
+  /** Absent for a walk-in: it is matched by company and location instead. */
+  clientId?: string | null;
   companyId: string;
   locationId?: string | null;
 };
@@ -33,7 +34,7 @@ export async function cancelAppointment(payload: CancelAppointmentPayload): Prom
     headers: payload.locationId ? { 'x-location-id': payload.locationId } : undefined,
     body: {
       appointmentId: payload.appointmentId,
-      clientId: payload.clientId,
+      ...(payload.clientId ? { clientId: payload.clientId } : {}),
       companyId: payload.companyId,
       ...(payload.locationId ? { locationId: payload.locationId } : {}),
     },

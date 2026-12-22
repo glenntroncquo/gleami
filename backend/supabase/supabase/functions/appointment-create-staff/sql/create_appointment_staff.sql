@@ -1,6 +1,6 @@
 -- Reference copy only; do not apply this file.
--- Canonical source: supabase/migrations/20261204100000_client_per_salon.sql
--- (clients belong to one salon: client.company_id).
+-- Canonical source: supabase/migrations/20261222150000_walk_in_visits.sql
+-- (a walk-in is a visit without a client; clients belong to one salon).
 
 CREATE OR REPLACE FUNCTION public.create_appointment_staff(p_company_id uuid, p_staff_id uuid, p_client_id uuid, p_price numeric, p_notes text, p_duration_in_minutes integer, p_start timestamp with time zone, p_end timestamp with time zone, p_actual_start timestamp with time zone, p_actual_end timestamp with time zone, p_image_path text, p_segments jsonb, p_staff_notes text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_phone text DEFAULT NULL::text, p_location_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -85,7 +85,7 @@ begin
       return jsonb_build_object('error', 'INVALID_CLIENT');
     end if;
 
-  elsif p_email is not null and btrim(p_email) <> '' then
+  elsif nullif(btrim(p_email), '') is not null then
     select f.client_id
       into v_client_id
     from private.find_or_create_client(p_company_id, p_email, p_first_name, p_last_name, p_phone) f;
@@ -94,18 +94,19 @@ begin
       return jsonb_build_object('error', 'CLIENT_RESOLVE_FAILED');
     end if;
 
-  else
+  elsif nullif(btrim(p_phone), '') is not null then
     insert into public.client (company_id, email, first_name, last_name, phone, updated_at)
     values (
       p_company_id,
       null,
-      coalesce(nullif(btrim(p_first_name), ''), 'Walk-in'),
-      coalesce(nullif(btrim(p_last_name), ''), 'Client'),
-      nullif(btrim(p_phone), ''),
+      nullif(btrim(p_first_name), ''),
+      nullif(btrim(p_last_name), ''),
+      private.normalize_phone(p_phone),
       now()
     )
     returning id into v_client_id;
   end if;
+  -- Otherwise a walk-in: v_client_id stays null.
   v_segment := p_segments -> 0;
   v_header_staff_id := coalesce(
     nullif(v_segment->>'staff_id', '')::uuid,
@@ -139,11 +140,13 @@ begin
   )
   returning id into v_appointment_id;
 
-  insert into public.client_location (client_id, location_id)
-  select v_client_id, a.location_id
+  if v_client_id is not null then
+    insert into public.client_location (client_id, location_id)
+    select v_client_id, a.location_id
   from public.appointment a
   where a.id = v_appointment_id
-  on conflict (client_id, location_id) do nothing;
+    on conflict (client_id, location_id) do nothing;
+  end if;
 
   for v_segment in select value from jsonb_array_elements(p_segments)
   loop

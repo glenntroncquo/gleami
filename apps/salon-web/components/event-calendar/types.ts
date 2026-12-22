@@ -49,6 +49,12 @@ export interface CalendarEvent {
     first_name?: string;
     last_name?: string;
   };
+  /** Display name for the visit's person: the client, else the walk-in's typed name. */
+  clientName?: string;
+  /** True when the visit has no client record (a walk-in). */
+  isWalkIn?: boolean;
+  /** Typed contact kept on the visit; the walk-in's name when there is no client. */
+  bookedContact?: { first_name?: string | null; last_name?: string | null } | null;
   service?: {
     id: string;
     name: string;

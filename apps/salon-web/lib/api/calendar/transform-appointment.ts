@@ -27,9 +27,22 @@ export const transformAppointmentToEvents = (
   appointment: AppointmentCalendarEvent,
   t: ReturnType<typeof useTranslations>,
 ): CalendarEvent[] => {
-  const clientName = appointment.client
-    ? `${appointment.client.first_name || ""} ${appointment.client.last_name || ""}`.trim()
-    : t("common.unknown");
+  const bookedContact = appointment.booked_contact ?? null;
+  const bookedName = [
+    bookedContact?.first_name,
+    bookedContact?.last_name,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  // A walk-in has no client row; the name staff typed lives on the visit.
+  const client = appointment.client;
+  const isWalkIn = !client;
+  const clientName = isWalkIn
+    ? bookedName || t("appointments.walkIn")
+    : `${client.first_name || ""} ${client.last_name || ""}`.trim() ||
+      bookedName ||
+      t("common.unknown");
 
   const segments = [...(appointment.appointment_segment || [])].sort(
     (a, b) => a.sequence - b.sequence,
@@ -81,6 +94,9 @@ export const transformAppointmentToEvents = (
           last_name: appointment.client.last_name || t("navigation.clients"),
         }
       : undefined,
+    clientName,
+    isWalkIn,
+    bookedContact,
     service: services[0],
     services,
     staff_notes: appointment.staff_notes || null,

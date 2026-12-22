@@ -14,12 +14,30 @@ export type OrderListItem = {
   payment_status: string | null;
   status: string | null;
   client: { id: string; first_name: string | null; last_name: string | null } | null;
+  order_item?: Array<{
+    appointment: { booked_contact: { first_name?: string | null; last_name?: string | null } | null } | null;
+  }>;
 };
+
+export function orderClientLabel(
+  order: Pick<OrderListItem, 'client' | 'order_item'>,
+  walkInLabel: string,
+  unknownLabel: string
+): string {
+  const clientName = `${order.client?.first_name ?? ''} ${order.client?.last_name ?? ''}`.trim();
+  if (clientName) return clientName;
+  const booked = order.order_item?.find((item) => item.appointment?.booked_contact)?.appointment?.booked_contact;
+  const bookedName = `${booked?.first_name ?? ''} ${booked?.last_name ?? ''}`.trim();
+  if (bookedName) return bookedName;
+  return order.client ? unknownLabel : walkInLabel;
+}
 
 export async function fetchOrders(companyId: string, locationId?: string | null, limit = 50): Promise<OrderListItem[]> {
   let query = live
     .from('order')
-    .select('id, order_number, date, created_at, total_amount, payment_status, status, client:client_id ( id, first_name, last_name )')
+    .select(
+      'id, order_number, date, created_at, total_amount, payment_status, status, client:client_id ( id, first_name, last_name ), order_item ( appointment:appointment_id ( booked_contact ) )'
+    )
     .eq('company_id', companyId);
   if (locationId) query = query.eq('location_id', locationId);
   query = query.order('date', { ascending: false }).order('created_at', { ascending: false }).limit(limit);
@@ -30,7 +48,7 @@ export async function fetchOrders(companyId: string, locationId?: string | null,
   return (data as unknown as OrderListItem[]) ?? [];
 }
 
-export type OrderDetail = OrderListItem & {
+export type OrderDetail = Omit<OrderListItem, 'order_item'> & {
   subtotal: number | null;
   tax_amount: number | null;
   discount_amount: number | null;
@@ -40,6 +58,7 @@ export type OrderDetail = OrderListItem & {
     quantity: number | null;
     unit_price: number | null;
     total: number | null;
+    appointment: { booked_contact: { first_name?: string | null; last_name?: string | null } | null } | null;
     appointment_segment: {
       service: { name: string } | null;
       service_variant: { name: string } | null;
@@ -61,6 +80,7 @@ const ORDER_DETAIL_SELECT = `
   client:client_id ( id, first_name, last_name ),
   order_item (
     id, quantity, unit_price, total,
+    appointment:appointment_id ( booked_contact ),
     appointment_segment:appointment_segment_id (
       service:service_id ( name ),
       service_variant:service_variant_id ( name )

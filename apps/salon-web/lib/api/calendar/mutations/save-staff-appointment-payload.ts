@@ -4,6 +4,11 @@ export type StaffUpdateAppointmentArgsInput = {
   appointmentId: string;
   locationId?: string | null;
   client: { id?: string; email: string };
+  /** True when the visit is (or becomes) a walk-in: no client record. */
+  walkIn?: boolean;
+  /** Walk-in names; they are kept on the visit, not on a client. */
+  firstName?: string;
+  lastName?: string;
   start: Date;
   notes: string;
   staffNotes: string;
@@ -20,8 +25,11 @@ export function buildStaffUpdateAppointmentArgs(input: StaffUpdateAppointmentArg
       service_variant_id: segment.serviceVariantId,
       staff_id: segment.staffId,
     })),
-    p_client_id: input.client.id?.trim() || null,
-    p_client_email: input.client.email.trim() || null,
+    p_client_id: input.walkIn ? null : input.client.id?.trim() || null,
+    p_client_email: input.walkIn ? null : input.client.email.trim() || null,
+    p_walk_in: input.walkIn ?? false,
+    p_first_name: input.firstName?.trim() || null,
+    p_last_name: input.lastName?.trim() || null,
     p_notes: input.notes,
     p_staff_notes: input.staffNotes,
     p_staff_image_path: input.staffImagePath ?? null,

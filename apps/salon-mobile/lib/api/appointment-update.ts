@@ -10,8 +10,12 @@ export type UpdateAppointmentInput = {
   appointmentId: string;
   companyId: string;
   locationId: string;
-  clientId: string;
+  /** Null for a walk-in: the visit keeps no client, only the typed name. */
+  clientId: string | null;
   email: string;
+  /** Walk-in names, kept on the visit (booked_contact). */
+  firstName?: string;
+  lastName?: string;
   start: Date;
   notes: string;
   staffNotes: string | null;
@@ -50,6 +54,14 @@ export function cartFromAppointment(row: AppointmentRow): CartItem[] {
     });
 }
 
+/** Same shape as private.booked_contact: only non-blank names, null when empty. A walk-in keeps no contact details. */
+export function walkInContact(firstName?: string, lastName?: string): { first_name?: string; last_name?: string } | null {
+  const first = firstName?.trim();
+  const last = lastName?.trim();
+  if (!first && !last) return null;
+  return { ...(first ? { first_name: first } : {}), ...(last ? { last_name: last } : {}) };
+}
+
 /** Update an existing visit the same way salon-web saves it, with wall-clock timestamps. */
 export async function updateAppointment(input: UpdateAppointmentInput): Promise<void> {
   if (input.segments.length === 0) {
@@ -67,8 +79,9 @@ export async function updateAppointment(input: UpdateAppointmentInput): Promise<
       start: formatSalonWallClockTimestamp(bounds.start),
       end: formatSalonWallClockTimestamp(bounds.end),
       staff_id: primaryStaffId,
-      client_id: input.clientId,
-      client_email: input.email.trim() || null,
+      ...(input.clientId
+        ? { client_id: input.clientId, client_email: input.email.trim() || null }
+        : { client_id: null, client_email: null, booked_contact: walkInContact(input.firstName, input.lastName) }),
       price: totalPrice,
       notes: input.notes,
       staff_notes: input.staffNotes,

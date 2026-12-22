@@ -39,6 +39,12 @@ export type AppointmentSegmentRow = {
   appointment_segment_phase: AppointmentSegmentPhaseRow[];
 };
 
+/** What staff typed for the visit. A walk-in (no client) keeps only a name here. */
+export type BookedContact = {
+  first_name?: string | null;
+  last_name?: string | null;
+} | null;
+
 export type AppointmentRow = {
   id: string;
   start: string;
@@ -50,6 +56,7 @@ export type AppointmentRow = {
   client_id: string | null;
   company_id: string | null;
   location_id: string | null;
+  booked_contact: BookedContact;
   client: {
     id: string;
     first_name: string | null;
@@ -83,6 +90,7 @@ const APPOINTMENT_SELECT = `
   client_id,
   company_id,
   location_id,
+  booked_contact,
   client:client_id ( id, first_name, last_name, email ),
   staff:staff_id ( id, first_name, last_name, image_path ),
   appointment_segment (
@@ -225,7 +233,7 @@ export async function fetchStaffAppointments(
       staff: staff_id ( id, first_name, last_name, image_path ),
       appointment_segment_phase ( id, sequence, phase_type, starts_at, ends_at, staff_id ),
       appointment: appointment_id!inner (
-        id, start, end, notes, staff_notes, status, is_canceled, client_id, company_id, location_id,
+        id, start, end, notes, staff_notes, status, is_canceled, client_id, company_id, location_id, booked_contact,
         client: client_id ( id, first_name, last_name, email ),
         staff: staff_id ( id, first_name, last_name, image_path )
       )
@@ -277,6 +285,7 @@ export async function fetchStaffAppointments(
         client_id: appointment.client_id,
         company_id: appointment.company_id ?? null,
         location_id: appointment.location_id ?? null,
+        booked_contact: appointment.booked_contact ?? null,
         client: appointment.client,
         staff: appointment.staff,
         appointment_segment: [segment],
@@ -299,6 +308,7 @@ type StaffSegmentQueryRow = AppointmentSegmentRow & {
     client_id: string | null;
     company_id?: string | null;
     location_id?: string | null;
+    booked_contact?: BookedContact;
     client: AppointmentRow['client'];
     staff: AppointmentRow['staff'];
   } | null;

@@ -46,6 +46,8 @@ function run() {
   assertEqual(args.p_client_id, "22222222-2222-2222-2222-222222222222", "client id is trimmed");
   assertEqual(args.p_client_email, "ann@example.com", "client email is trimmed");
   assertEqual(args.p_location_id, "55555555-5555-5555-5555-555555555555", "location id is trimmed");
+  assertEqual(args.p_walk_in, false, "a client edit is not a walk-in");
+  assertEqual(args.p_first_name, null, "a client edit sends no visit name");
 
   const walkIn = buildStaffUpdateAppointmentArgs({
     appointmentId: "11111111-1111-1111-1111-111111111111",
@@ -59,6 +61,24 @@ function run() {
   assertEqual(walkIn.p_client_email, null, "blank email becomes null");
   assertEqual(walkIn.p_location_id, null, "no location keeps the current location");
   assertEqual(walkIn.p_staff_image_path, null, "missing image path becomes null");
+  assertEqual(walkIn.p_walk_in, false, "without the flag the current client stays");
+
+  const explicitWalkIn = buildStaffUpdateAppointmentArgs({
+    appointmentId: "11111111-1111-1111-1111-111111111111",
+    client: { id: "22222222-2222-2222-2222-222222222222", email: "ann@example.com" },
+    walkIn: true,
+    firstName: " Maria ",
+    lastName: "   ",
+    start: new Date(2026, 8, 17, 13, 30, 0, 0),
+    notes: "",
+    staffNotes: "",
+    segments: [],
+  });
+  assertEqual(explicitWalkIn.p_walk_in, true, "a walk-in edit is flagged");
+  assertEqual(explicitWalkIn.p_client_id, null, "a walk-in edit drops the client id");
+  assertEqual(explicitWalkIn.p_client_email, null, "a walk-in edit drops the client email");
+  assertEqual(explicitWalkIn.p_first_name, "Maria", "the walk-in first name is trimmed and kept");
+  assertEqual(explicitWalkIn.p_last_name, null, "a blank walk-in last name becomes null");
 
   assertEqual(staffEditErrorCode({ error: "SEGMENT_CHECKED_OUT" }), "SEGMENT_CHECKED_OUT", "reads the refusal code");
   assertEqual(staffEditErrorCode({ id: "x", start: "y" }), null, "a success payload has no code");

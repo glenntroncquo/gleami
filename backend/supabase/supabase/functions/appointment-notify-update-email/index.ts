@@ -71,6 +71,14 @@ serve(async (req) => {
     }
 
     const result = await sendAppointmentUpdate(record.id, kind, `manual:${record.id}:${kind}`);
+    if (result.skipped === "walk_in") {
+      return json({
+        success: true,
+        message: "Walk-in visit has no client, email not sent",
+        skipped: true,
+        appointmentId: record.id,
+      }, 200);
+    }
     if (result.skipped === "no_email") {
       return json({
         success: true,

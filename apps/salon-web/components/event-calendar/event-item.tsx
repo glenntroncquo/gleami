@@ -190,6 +190,15 @@ export function EventItem({
       ? getInitials(event.staff.first_name, event.staff.last_name)
       : "";
 
+    // The client's name, else the name typed for a walk-in visit.
+    const clientName =
+      event.clientName ||
+      [event.client?.first_name, event.client?.last_name].filter(Boolean).join(" ").trim() ||
+      [event.bookedContact?.first_name, event.bookedContact?.last_name]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+
     // Calculate event duration in minutes
     const durationInMinutes = differenceInMinutes(displayEnd, displayStart);
 
@@ -215,9 +224,9 @@ export function EventItem({
             <div className="truncate font-semibold leading-tight">
               {event.service?.name || event.title}
             </div>
-            {event.client && (
+            {clientName && (
               <div className="truncate leading-tight opacity-80">
-                {event.client.first_name} {event.client.last_name}
+                {clientName}
               </div>
             )}
             {showTime && (
@@ -260,9 +269,9 @@ export function EventItem({
             </div>
 
             {/* Client name underneath */}
-            {event.client && (
+            {clientName && (
               <div className="truncate text-[9px] opacity-80 min-h-0">
-                {event.client.first_name} {event.client.last_name}
+                {clientName}
               </div>
             )}
 
@@ -292,9 +301,9 @@ export function EventItem({
             </div>
 
             {/* Client name */}
-            {event.client && (
+            {clientName && (
               <div className="truncate text-[10px] opacity-80">
-                {event.client.first_name} {event.client.last_name}
+                {clientName}
               </div>
             )}
 

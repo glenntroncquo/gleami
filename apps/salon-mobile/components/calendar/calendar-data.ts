@@ -18,9 +18,14 @@ function staffLabel(staff: { first_name: string | null; last_name: string | null
   return `${staff.first_name ?? ''} ${staff.last_name ?? ''}`.trim() || i18n.t('calendar.unassignedStaff');
 }
 
-function clientLabel(client: AppointmentRow['client']): string {
-  if (!client) return i18n.t('calendar.unknownClient');
-  return `${client.first_name ?? ''} ${client.last_name ?? ''}`.trim() || i18n.t('calendar.unknownClient');
+/** Client name, else the name typed on the visit, else "Walk-in" for a visit without a client. */
+export function visitClientLabel(appointment: Pick<AppointmentRow, 'client' | 'booked_contact'>): string {
+  const { client, booked_contact: booked } = appointment;
+  const clientName = client ? `${client.first_name ?? ''} ${client.last_name ?? ''}`.trim() : '';
+  const bookedName = `${booked?.first_name ?? ''} ${booked?.last_name ?? ''}`.trim();
+  if (clientName) return clientName;
+  if (bookedName) return bookedName;
+  return client ? i18n.t('calendar.unknownClient') : i18n.t('calendar.walkIn');
 }
 
 function phaseMinutes(phase: AppointmentSegmentPhaseRow): number {
@@ -79,8 +84,9 @@ export function appointmentToEvent(appointment: AppointmentRow, scheme: ColorSch
     color: chip.accent,
     bgColor: chip.bg,
     textColor: chip.text,
-    clientName: clientLabel(appointment.client),
+    clientName: visitClientLabel(appointment),
     clientId: appointment.client?.id ?? appointment.client_id ?? null,
+    isWalkIn: !(appointment.client?.id ?? appointment.client_id),
     staffName: staffLabel(staff),
     staffId: staff?.id ?? first?.staff_id ?? null,
     staffIds,

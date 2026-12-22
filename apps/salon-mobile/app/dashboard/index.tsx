@@ -12,7 +12,7 @@ import { ErrorBanner, SectionHeader, useTheme, type Theme } from '@/components/u
 import { Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
-import { fetchMonthlyAppointments, fetchMonthlyClients, fetchRevenue, MonthlyCountData, RevenueData } from '@/lib/api/dashboard';
+import { fetchMonthlyAppointments, fetchMonthlyClients, fetchMonthlyWalkIns, fetchRevenue, MonthlyCountData, RevenueData } from '@/lib/api/dashboard';
 
 import { getMonthShortLabel } from '@/components/calendar/date-utils';
 
@@ -28,6 +28,7 @@ export default function DashboardScreen() {
   const [revenue, setRevenue] = React.useState<RevenueData | null>(null);
   const [appointments, setAppointments] = React.useState<MonthlyCountData | null>(null);
   const [clients, setClients] = React.useState<MonthlyCountData | null>(null);
+  const [walkIns, setWalkIns] = React.useState<MonthlyCountData | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -41,19 +42,22 @@ export default function DashboardScreen() {
       setRevenue(null);
       setAppointments(null);
       setClients(null);
+      setWalkIns(null);
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
-      const [revenueData, appointmentsData, clientsData] = await Promise.all([
+      const [revenueData, appointmentsData, clientsData, walkInsData] = await Promise.all([
         fetchRevenue(companyId, locationId),
         fetchMonthlyAppointments(companyId, locationId),
         fetchMonthlyClients(companyId, locationId),
+        fetchMonthlyWalkIns(companyId, locationId),
       ]);
       setRevenue(revenueData);
       setAppointments(appointmentsData);
       setClients(clientsData);
+      setWalkIns(walkInsData);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('dashboard.failedToLoad'));
@@ -93,6 +97,7 @@ export default function DashboardScreen() {
             {revenue ? <MetricCard styles={styles} label={t('dashboard.revenue')} value={`€${revenue.totalRevenue.toFixed(2)}`} wide /> : null}
             {appointments ? <MetricCard styles={styles} label={t('dashboard.appointments')} value={String(appointments.total)} /> : null}
             {clients ? <MetricCard styles={styles} label={t('dashboard.clients')} value={String(clients.total)} /> : null}
+            {walkIns ? <MetricCard styles={styles} label={t('dashboard.walkIns')} value={String(walkIns.total)} /> : null}
           </View>
           <Text style={styles.hint}>{t('dashboard.last12Months')}</Text>
 
@@ -141,6 +146,22 @@ export default function DashboardScreen() {
                     values: [m.count],
                   }))}
                   series={[{ label: t('dashboard.clients'), color: theme.text }]}
+                  formatValue={(value) => String(Math.round(value))}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {walkIns ? (
+            <View style={styles.section}>
+              <SectionHeader title={t('dashboard.walkIns')} />
+              <View style={styles.card}>
+                <MonthlyBarChart
+                  data={walkIns.monthlyData.slice(-RECENT_MONTHS).map((m) => ({
+                    label: getMonthShortLabel(m.monthIndex),
+                    values: [m.count],
+                  }))}
+                  series={[{ label: t('dashboard.walkIns'), color: theme.text }]}
                   formatValue={(value) => String(Math.round(value))}
                 />
               </View>

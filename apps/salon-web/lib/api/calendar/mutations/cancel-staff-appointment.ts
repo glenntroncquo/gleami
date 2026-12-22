@@ -61,10 +61,8 @@ export async function cancelStaffAppointment(
     company_id: string;
     location_id?: string | null;
   };
-  const clientId = input.clientId?.trim() || appointment.client_id;
-  if (!clientId) {
-    return { error: "Appointment has no client" };
-  }
+  // A walk-in has no client row, so it is canceled without a clientId; the
+  // edge function matches it by company and location instead.
 
   const locationId = resolveWriteLocationId(
     input.locationId,
@@ -73,7 +71,7 @@ export async function cancelStaffAppointment(
 
   const body = buildCancelStaffAppointmentBody({
     appointmentId: appointment.id,
-    clientId,
+    clientId: input.clientId?.trim() || appointment.client_id || undefined,
     companyId: appointment.company_id,
     locationId,
   });

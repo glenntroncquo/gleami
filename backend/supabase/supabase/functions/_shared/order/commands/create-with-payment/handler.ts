@@ -7,10 +7,14 @@ import { stripe } from "../../../infrastructure/stripe/client.ts";
 import { resolveBookingLocation } from "../../../location/resolve.ts";
 import { calculateTotals } from "./calculate-totals.ts";
 import { loadCatalogPrices } from "./pricing.ts";
+import { buildOrderLines } from "./order-lines.ts";
 import { resolveCreateOrderLocationId } from "./location.ts";
 import type { CreateOrderWithPaymentInput } from "./schema.ts";
 import type { AuthContext } from "../../../infrastructure/auth/context.ts";
-import { requireLocationAccess } from "../../../infrastructure/auth/guard.ts";
+import {
+  requireCompanyPermission,
+  requireLocationPermission,
+} from "../../../infrastructure/auth/permission.ts";
 import { companyPaymentAccountRepository } from "../../../company/payment-account/repository.ts";
 import { stripeDestinationAccountId } from "../../../company/payment-account/destination-charge.ts";
 import {
@@ -18,18 +22,6 @@ import {
   paymentElementClientSecret,
 } from "./card-payment-intent.ts";
 import type { PaymentResultDto } from "./envelope.ts";
-
-interface OrderItemDraft {
-  appointment_id: string | null;
-  appointment_segment_id: string | null;
-  service_id: string | null;
-  service_variant_id: string | null;
-  product_id: string | null;
-  quantity: number;
-  unit_price: number;
-  vat_rate: number;
-  discount_amount: number;
-}
 
 export type { PaymentResultDto } from "./envelope.ts";
 
@@ -130,8 +122,11 @@ export async function createOrderWithPaymentHandler(
 
   // Body location_id or appointment.location_id — check after resolve so a
   // location-A stylist cannot checkout a location-B visit via appointment_id.
+  // pos:manage is required because the caller sets the line prices.
   if (location.locationId) {
-    requireLocationAccess(authContext, location.locationId);
+    await requireLocationPermission(authContext, location.locationId, "pos:manage");
+  } else {
+    await requireCompanyPermission(authContext, company_id, "pos:manage");
   }
 
   let destinationAccountId: string | null = null;
@@ -143,8 +138,8 @@ export async function createOrderWithPaymentHandler(
     }
   }
 
-  // M3: unit price and VAT come from the catalog, never from the request.
-  // The variant row is also the source of truth for service_id.
+  // Every line must be a sellable item of this company. The catalog decides VAT
+  // and service_id; staff decide the price.
   const catalog = await loadCatalogPrices(
     company_id,
     treatments.map((treatment) => treatment.service_variant_id),
@@ -154,44 +149,12 @@ export async function createOrderWithPaymentHandler(
     return { outcome: "catalog_item_invalid" };
   }
 
-  const allOrderItems: OrderItemDraft[] = [
-    // HTTP field stays `treatments`. Persist only service_* catalog ids.
-    ...treatments.map((treatment): OrderItemDraft => {
-      const variant = catalog.variants.get(treatment.service_variant_id)!;
-      return {
-        appointment_id: appointment_id || null,
-        appointment_segment_id: treatment.appointment_segment_id ?? null,
-        service_id: variant.serviceId,
-        service_variant_id: treatment.service_variant_id,
-        product_id: null,
-        quantity: treatment.quantity,
-        unit_price: variant.price,
-        vat_rate: variant.vatRate,
-        // Discount stays a deliberate staff lever, clamped to the line total.
-        discount_amount: Math.min(
-          Math.max(treatment.discount_amount || 0, 0),
-          treatment.quantity * variant.price,
-        ),
-      };
-    }),
-    ...products.map((product): OrderItemDraft => {
-      const catalogProduct = catalog.products.get(product.product_id)!;
-      return {
-        appointment_id: null,
-        appointment_segment_id: null,
-        service_id: null,
-        service_variant_id: null,
-        product_id: product.product_id,
-        quantity: product.quantity,
-        unit_price: catalogProduct.priceGross,
-        vat_rate: catalogProduct.vatRate,
-        discount_amount: Math.min(
-          Math.max(product.discount_amount || 0, 0),
-          product.quantity * catalogProduct.priceGross,
-        ),
-      };
-    }),
-  ];
+  const allOrderItems = buildOrderLines(
+    appointment_id || null,
+    treatments,
+    products,
+    catalog,
+  );
 
   const { subtotal, tax_amount, total_amount } = calculateTotals(allOrderItems);
   const orderDiscountAmount = Math.round(

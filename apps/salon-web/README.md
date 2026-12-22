@@ -6,13 +6,11 @@ First, run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# or, against the local Supabase stack:
+npm run dev:local
 ```
+
+`npm run start` builds and serves against the live backend. `npm run start:local` does the same against local Supabase.
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 

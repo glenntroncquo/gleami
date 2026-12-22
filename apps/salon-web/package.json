@@ -3,10 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "dev:cache": "rm -rf .next .turbo && next dev --turbopack",
-    "build": "next build --turbopack",
-    "start": "next start",
+    "dev": "node scripts/with-backend-env.mjs live -- next dev --turbopack",
+    "dev:local": "node scripts/with-backend-env.mjs local -- next dev --turbopack",
+    "dev:cache": "rm -rf .next .turbo && npm run dev",
+    "build": "node scripts/with-backend-env.mjs live -- next build --turbopack",
+    "build:local": "node scripts/with-backend-env.mjs local -- next build --turbopack",
+    "start": "npm run build && next start",
+    "start:local": "npm run build:local && next start",
     "lint": "eslint",
     "codegen": "npx supabase gen types typescript --project-id kvhinnhnwgvdpzggdnxs --schema public > lib/types/supabase-types.ts"
   },

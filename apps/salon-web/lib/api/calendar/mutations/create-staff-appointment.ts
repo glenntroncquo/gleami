@@ -43,7 +43,13 @@ async function functionErrorBody(error: unknown): Promise<unknown> {
   const context = (error as { context?: unknown } | null)?.context;
   if (!(context instanceof Response)) return null;
   try {
-    return await context.clone().json();
+    const text = await context.clone().text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return { error: text };
+    }
   } catch {
     return null;
   }

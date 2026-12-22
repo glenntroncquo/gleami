@@ -8,19 +8,20 @@ import { fetchAppointments as fetchAppointmentsFromDB } from "@/lib/api/calendar
 import { moveStaffAppointment } from "@/lib/api/calendar/mutations/move-staff-appointment";
 import { EventCalendar, type CalendarEvent } from "@/components/event-calendar";
 import { transformAppointmentToEvents } from "@/lib/api/calendar/transform-appointment";
-import { useLocationId } from "@/lib/company-util";
+import { useCompanyId, useLocationId } from "@/lib/company-util";
 
 export default function Component() {
   const t = useTranslations();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const { isStaffVisible } = useCalendarContext();
+  const companyId = useCompanyId();
   const locationId = useLocationId();
 
   // Fetch appointments from Supabase
   const fetchAppointments = async () => {
     try {
-      const { data, error } = await fetchAppointmentsFromDB(locationId);
+      const { data, error } = await fetchAppointmentsFromDB(locationId, companyId);
 
       if (error) {
         console.error("Error fetching appointments:", error);
@@ -52,7 +53,7 @@ export default function Component() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locationId]);
+  }, [companyId, locationId]);
 
   // Filter events based on staff visibility
   const visibleEvents = useMemo(() => {

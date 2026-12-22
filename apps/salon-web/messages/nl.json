@@ -819,6 +819,8 @@
       "allCategories": "Alle categorieën",
       "filterByProductLine": "Filter op productlijn",
       "filterByCategory": "Filter op categorie",
+      "allKinds": "Alle gebruiken",
+      "filterByKind": "Filter op gebruik",
       "noLine": "Geen productlijn",
       "noCategory": "Geen categorie",
       "lowStock": "Lage voorraad"
@@ -855,7 +857,29 @@
       "productLinePlaceholder": "Kies een lijn",
       "noneOption": "Geen",
       "locationStock": "Voorraad locatie",
-      "openingBalance": "Beginvoorraad"
+      "openingBalance": "Beginvoorraad",
+      "kind": "Gebruik",
+      "kindRetail": "Verkoop",
+      "kindProfessional": "Professioneel",
+      "kindBoth": "Verkoop en professioneel",
+      "unit": "Eenheid",
+      "unitPiece": "Stuk",
+      "unitMl": "ml",
+      "unitG": "g",
+      "contentSize": "Inhoud",
+      "reorderPoint": "Bestelpunt",
+      "reorderQty": "Bestelhoeveelheid",
+      "trackInventory": "Voorraad bijhouden"
+    },
+    "categories": {
+      "conditioner": "Conditioner",
+      "gelatina": "Gelatina",
+      "hair_care_set": "Haarverzorgingsset",
+      "hair_mask": "Haarmasker",
+      "keratin": "Keratine",
+      "leave_in": "Leave-in",
+      "serum": "Serum",
+      "shampoo": "Shampoo"
     },
     "success": {
       "productCreated": "Product succesvol aangemaakt!",
@@ -907,14 +931,14 @@
       "needLocation": "Kies een locatie om voorraad toe te voegen."
     },
     "backbar": {
-      "open": "Verbruik registreren",
-      "title": "Verbruik registreren",
-      "description": "Noteer hoeveel van {name} in de salon is gebruikt.",
-      "quantity": "Aantal",
+      "open": "Fles openen",
+      "title": "Fles openen",
+      "description": "Neem verzegelde flessen van {name} in gebruik. Een deel van een open fles gebruiken verandert de voorraad niet.",
+      "quantity": "Geopende flessen",
       "currentStock": "Huidige voorraad",
-      "save": "Verbruik registreren",
-      "success": "Verbruik geregistreerd.",
-      "invalidQty": "Voer een aantal groter dan nul in.",
+      "save": "Fles openen",
+      "success": "Fles geopend.",
+      "invalidQty": "Voer een heel aantal flessen groter dan nul in.",
       "needLocation": "Kies een locatie om verbruik te registreren.",
       "failed": "Kon het verbruik niet registreren.",
       "missingVariant": "Dit product heeft geen voorraadregel."
@@ -1354,6 +1378,18 @@
     },
     "sheet": {
       "titleDetails": "Afspraakdetails",
+      "tabs": {
+        "overview": "Overzicht",
+        "history": "Historie",
+        "fiche": "Fiche",
+        "payment": "Betaling"
+      },
+      "paymentUnpaid": "Onbetaald",
+      "paymentUnknown": "Onbekend",
+      "lastVisit": "Laatste bezoek",
+      "allVisits": "Alle bezoeken",
+      "addNote": "Notitie toevoegen",
+      "noNotes": "Geen notities",
       "treatment": "Behandeling",
       "noTreatment": "Geen behandeling",
       "noServicesSelected": "Geen diensten geselecteerd",
@@ -1858,8 +1894,8 @@
     "unscannedStay": "Niet-gescande producten blijven ongewijzigd, tenzij je ze als nul telt.",
     "countUnscannedAsZero": "Niet-gescande producten als nul tellen",
     "unknownCode": "Onbekende barcode",
-    "backbarTitle": "Verbruik registreren",
-    "recordBackbar": "Verbruik registreren",
+    "backbarTitle": "Fles openen",
+    "recordBackbar": "Fles openen",
     "backbarSaved": "Verbruik geregistreerd."
   },
   "kasboek": {
@@ -1926,5 +1962,34 @@
     "bancontact": "Bancontact",
     "voucher": "Cadeaubon",
     "unknownMethod": "Andere"
+  },
+  "fiche": {
+    "title": "Behandelfiche",
+    "description": "Noteer wat er gebruikt is, zodat de volgende keer hetzelfde gedaan kan worden. Dit verandert de voorraad niet.",
+    "previous": "Vorige fiche",
+    "notes": "Notities",
+    "notesPlaceholder": "Techniek, timing of andere details",
+    "product": "Product",
+    "productPlaceholder": "Kies een product",
+    "noProfessionalProducts": "Geen producten",
+    "unnamedProduct": "Naamloos product",
+    "specification": "Specificatie",
+    "specificationPlaceholder": "bv. 7/1 + 6%, gellak 142",
+    "quantity": "Hoeveelheid",
+    "unit": "Eenheid",
+    "unitPlaceholder": "ml, g, stuk",
+    "lineNote": "Notitie bij product",
+    "addLine": "Product toevoegen",
+    "removeLine": "Verwijderen",
+    "editLine": "Product bewerken",
+    "doneEditing": "Klaar",
+    "copyPrevious": "Vorige kopiëren",
+    "save": "Fiche opslaan",
+    "saving": "Opslaan...",
+    "saved": "Fiche opgeslagen.",
+    "saveFailed": "Fiche kon niet worden opgeslagen.",
+    "loadFailed": "Fiche kon niet worden geladen.",
+    "loading": "Fiche laden...",
+    "needsClient": "Een behandelfiche heeft een klant op dit bezoek nodig."
   }
 }

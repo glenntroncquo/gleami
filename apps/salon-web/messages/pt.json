@@ -819,6 +819,8 @@
       "allCategories": "Todas as categorias",
       "filterByProductLine": "Filtrar por linha",
       "filterByCategory": "Filtrar por categoria",
+      "allKinds": "Todos os usos",
+      "filterByKind": "Filtrar por uso",
       "noLine": "Sem linha de produto",
       "noCategory": "Sem categoria",
       "lowStock": "Stock baixo"
@@ -855,7 +857,29 @@
       "productLinePlaceholder": "Selecione uma linha",
       "noneOption": "Nenhuma",
       "locationStock": "Estoque do local",
-      "openingBalance": "Saldo inicial"
+      "openingBalance": "Saldo inicial",
+      "kind": "Utilização",
+      "kindRetail": "Venda",
+      "kindProfessional": "Profissional",
+      "kindBoth": "Venda e profissional",
+      "unit": "Unidade",
+      "unitPiece": "Peça",
+      "unitMl": "ml",
+      "unitG": "g",
+      "contentSize": "Conteúdo",
+      "reorderPoint": "Ponto de encomenda",
+      "reorderQty": "Quantidade de encomenda",
+      "trackInventory": "Controlar stock"
+    },
+    "categories": {
+      "conditioner": "Condicionador",
+      "gelatina": "Gelatina",
+      "hair_care_set": "Kit de cuidado",
+      "hair_mask": "Máscara capilar",
+      "keratin": "Queratina",
+      "leave_in": "Leave-in",
+      "serum": "Sérum",
+      "shampoo": "Champô"
     },
     "success": {
       "productCreated": "Produto criado com sucesso!",
@@ -907,14 +931,14 @@
       "needLocation": "Selecione um local para adicionar stock."
     },
     "backbar": {
-      "open": "Uso interno",
-      "title": "Uso interno",
-      "description": "Registe quanto de {name} foi usado no salão.",
-      "quantity": "Quantidade",
+      "open": "Abrir frasco",
+      "title": "Abrir frasco",
+      "description": "Retire frascos selados de {name} para uso no salão. Usar parte de um frasco aberto não altera o stock.",
+      "quantity": "Frascos abertos",
       "currentStock": "Stock atual",
-      "save": "Registar uso",
-      "success": "Uso registado.",
-      "invalidQty": "Introduza uma quantidade superior a zero.",
+      "save": "Abrir frasco",
+      "success": "Frasco aberto.",
+      "invalidQty": "Introduza um número inteiro de frascos superior a zero.",
       "needLocation": "Selecione um local para registar o uso.",
       "failed": "Não foi possível registar o uso.",
       "missingVariant": "Este produto não tem registo de stock."
@@ -1354,6 +1378,18 @@
     },
     "sheet": {
       "titleDetails": "Detalhes do agendamento",
+      "tabs": {
+        "overview": "Visão geral",
+        "history": "Histórico",
+        "fiche": "Ficha",
+        "payment": "Pagamento"
+      },
+      "paymentUnpaid": "Não pago",
+      "paymentUnknown": "Desconhecido",
+      "lastVisit": "Última visita",
+      "allVisits": "Todas as visitas",
+      "addNote": "Adicionar nota",
+      "noNotes": "Sem notas",
       "treatment": "Tratamento",
       "noTreatment": "Sem tratamento",
       "noServicesSelected": "Nenhum serviço selecionado",
@@ -1858,8 +1894,8 @@
     "unscannedStay": "Os produtos não lidos ficam inalterados, a menos que os conte como zero.",
     "countUnscannedAsZero": "Contar não lidos como zero",
     "unknownCode": "Código de barras desconhecido",
-    "backbarTitle": "Uso interno",
-    "recordBackbar": "Registar uso",
+    "backbarTitle": "Abrir frasco",
+    "recordBackbar": "Abrir frasco",
     "backbarSaved": "Uso registado."
   },
   "kasboek": {
@@ -1926,5 +1962,34 @@
     "bancontact": "Bancontact",
     "voucher": "Vale-oferta",
     "unknownMethod": "Outro"
+  },
+  "fiche": {
+    "title": "Ficha de tratamento",
+    "description": "Registe o que foi usado para repetir o tratamento na próxima visita. Isto não altera o stock.",
+    "previous": "Ficha anterior",
+    "notes": "Notas",
+    "notesPlaceholder": "Técnica, tempo ou outros detalhes",
+    "product": "Produto",
+    "productPlaceholder": "Escolher um produto",
+    "noProfessionalProducts": "Sem produtos",
+    "unnamedProduct": "Produto sem nome",
+    "specification": "Especificação",
+    "specificationPlaceholder": "ex. 7/1 + 6%, verniz 142",
+    "quantity": "Quantidade",
+    "unit": "Unidade",
+    "unitPlaceholder": "ml, g, peça",
+    "lineNote": "Nota do produto",
+    "addLine": "Adicionar produto",
+    "removeLine": "Remover",
+    "editLine": "Editar produto",
+    "doneEditing": "Concluído",
+    "copyPrevious": "Copiar anterior",
+    "save": "Guardar ficha",
+    "saving": "A guardar...",
+    "saved": "Ficha guardada.",
+    "saveFailed": "Não foi possível guardar a ficha.",
+    "loadFailed": "Não foi possível carregar a ficha.",
+    "loading": "A carregar ficha...",
+    "needsClient": "Uma ficha de tratamento precisa de um cliente nesta visita."
   }
 }

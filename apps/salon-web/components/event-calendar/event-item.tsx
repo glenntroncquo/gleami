@@ -64,7 +64,7 @@ function EventWrapper({
   return (
     <button
       className={cn(
-        "focus-visible:border-ring focus-visible:ring-ring/50 flex h-full w-full cursor-pointer overflow-hidden px-1 text-left font-medium backdrop-blur-md transition outline-none select-none focus-visible:ring-[3px] data-dragging:cursor-grabbing data-dragging:shadow-lg sm:px-2",
+        "focus-visible:border-ring focus-visible:ring-ring/50 relative flex h-full w-full cursor-pointer overflow-hidden px-1 text-left font-medium backdrop-blur-md transition outline-none select-none focus-visible:ring-[3px] data-dragging:cursor-grabbing data-dragging:shadow-lg sm:px-2",
         getEventColorClasses(event.color),
         getBorderRadiusClasses(isFirstDay, isLastDay),
         className
@@ -204,14 +204,22 @@ export function EventItem({
           isLastDay={isLastDay}
           isDragging={isDragging}
           onClick={onClick}
-          className={cn("flex-col py-1 text-[10px] sm:text-[11px]", className)}
+          className={cn(
+            "relative flex-col py-1 text-[10px] sm:text-[11px]",
+            className,
+          )}
           currentTime={currentTime}
           dndListeners={dndListeners}
           dndAttributes={dndAttributes}
           onMouseDown={onMouseDown}
           onTouchStart={onTouchStart}
         >
-          <div className="flex h-full min-w-0 flex-col gap-0.5 overflow-hidden">
+          <div
+            className={cn(
+              "flex h-full min-w-0 flex-col gap-0.5 overflow-hidden",
+              event.staff && "pr-4",
+            )}
+          >
             <div className="truncate font-semibold leading-tight">
               {event.service?.name || event.title}
             </div>
@@ -222,12 +230,25 @@ export function EventItem({
             )}
             {showTime && (
               <div className="truncate leading-tight opacity-70">
-                {isShortAppointment
-                  ? formatTimeWithOptionalMinutes(displayStart)
-                  : getEventTime()}
+                {getEventTime()}
               </div>
             )}
           </div>
+          {event.staff && (
+            <div className="absolute right-1 bottom-1">
+              <Avatar className="h-4 w-4 border border-white/20">
+                {event.staff.image_path && (
+                  <AvatarImage
+                    src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${event.staff.image_path}`}
+                    alt={staffName}
+                  />
+                )}
+                <AvatarFallback className="text-[8px] font-medium">
+                  {staffInitials}
+                </AvatarFallback>
+              </Avatar>
+            </div>
+          )}
         </EventWrapper>
       );
     }
@@ -248,7 +269,7 @@ export function EventItem({
       >
         {isShortAppointment ? (
           // Compact layout for short appointments
-          <div className="flex flex-col h-full relative overflow-hidden">
+          <div className="relative flex h-full flex-col overflow-hidden pr-4">
             {/* Start hour and treatment name side by side */}
             <div className="flex items-baseline gap-1.5 min-h-0">
               <div className="font-normal opacity-70 text-[9px] uppercase whitespace-nowrap leading-none flex-shrink-0">
@@ -266,9 +287,8 @@ export function EventItem({
               </div>
             )}
 
-            {/* Staff image in bottom left corner */}
             {event.staff && (
-              <div className="absolute bottom-0.5 left-0.5">
+              <div className="absolute right-1 bottom-1">
                 <Avatar className="w-4 h-4 border border-white/20">
                   {event.staff.image_path && (
                     <AvatarImage
@@ -285,7 +305,7 @@ export function EventItem({
           </div>
         ) : (
           // Full layout for longer appointments
-          <div className="flex flex-col h-full relative">
+          <div className="relative flex h-full flex-col pr-6">
             {/* Treatment name */}
             <div className="truncate font-medium text-xs">
               {event.service?.name || event.title}
@@ -317,9 +337,8 @@ export function EventItem({
               <div className="truncate text-[10px] opacity-80">{staffName}</div>
             )}
 
-            {/* Staff image in bottom left corner */}
             {event.staff && (
-              <div className="absolute bottom-1 left-1">
+              <div className="absolute bottom-1 right-1">
                 <Avatar className="w-5 h-5 border border-white/20">
                   {event.staff.image_path && (
                     <AvatarImage

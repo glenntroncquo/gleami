@@ -53,7 +53,11 @@ import {
 import { ReceiveProductsSheet } from "@/components/receive-products-sheet";
 import { BackbarUsageDialog } from "@/components/backbar-usage-dialog";
 import { useCompanyId, useLocationId } from "@/lib/company-util";
-import { attachLocationStock, inventoryClient } from "@/lib/inventory";
+import {
+  attachLocationStock,
+  inventoryClient,
+  type ProductKind,
+} from "@/lib/inventory";
 import {
   PAGE_FETCH_TIMEOUT_MS,
   startFailClosedLoad,
@@ -62,6 +66,7 @@ import {
 import {
   FILTER_NO_PRODUCT_CATEGORY,
   FILTER_NO_PRODUCT_LINE,
+  productCategoryLabel,
 } from "@/lib/product-taxonomy";
 
 type Product = ProductEditorProduct & {
@@ -69,6 +74,12 @@ type Product = ProductEditorProduct & {
   variant_id?: string | null;
   lowStock?: boolean;
 };
+
+const ALL_PRODUCT_KINDS: ProductKind[] = ["retail", "professional", "both"];
+
+function productKindKey(kind: string | null | undefined): ProductKind {
+  return kind === "professional" || kind === "both" ? kind : "retail";
+}
 
 function mergeMultiSelectWithNewOptions(
   prev: string[],
@@ -131,11 +142,15 @@ export default function ProductsPage() {
 
   const [selectedLineIds, setSelectedLineIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [selectedKinds, setSelectedKinds] = useState<ProductKind[]>([
+    ...ALL_PRODUCT_KINDS,
+  ]);
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [collapsedLineKeys, setCollapsedLineKeys] = useState<
     Record<string, boolean>
   >({});
   const hasInitializedCollapsedRef = useRef(false);
+  const collapsedCompanyRef = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!companyId) {
@@ -156,11 +171,13 @@ export default function ProductsPage() {
           .select(
             "*, product_category(id, name), product_line(id, name)",
           )
+          .eq("company_id", companyId)
           .order("name"),
         supabase
           .from("product_category")
           .select("id, name")
           .eq("is_active", true)
+          .or(`company_id.eq.${companyId},company_id.is.null`)
           .order("sort_order", { ascending: true })
           .order("name"),
         supabase
@@ -254,6 +271,10 @@ export default function ProductsPage() {
   }, [loadData]);
 
   useEffect(() => {
+    if (collapsedCompanyRef.current !== companyId) {
+      collapsedCompanyRef.current = companyId;
+      hasInitializedCollapsedRef.current = false;
+    }
     if (hasInitializedCollapsedRef.current) return;
     if (lineOptions.length === 0) return;
     hasInitializedCollapsedRef.current = true;
@@ -262,14 +283,18 @@ export default function ProductsPage() {
       next[line.id] = true;
     }
     setCollapsedLineKeys(next);
-  }, [lineOptions]);
+  }, [companyId, lineOptions]);
 
   const refreshProductData = () => {
     void loadData();
   };
 
   const filteredByTaxonomy = useMemo(() => {
-    if (selectedLineIds.length === 0 || selectedCategoryIds.length === 0) {
+    if (
+      selectedLineIds.length === 0 ||
+      selectedCategoryIds.length === 0 ||
+      selectedKinds.length === 0
+    ) {
       return [];
     }
 
@@ -279,19 +304,25 @@ export default function ProductsPage() {
     const allCatsSelected =
       selectedCategoryIds.length === allCategoryFilterIds.length &&
       allCategoryFilterIds.every((id) => selectedCategoryIds.includes(id));
+    const allKindsSelected =
+      selectedKinds.length === ALL_PRODUCT_KINDS.length &&
+      ALL_PRODUCT_KINDS.every((kind) => selectedKinds.includes(kind));
 
     return data.filter((p) => {
       const lineKey = p.product_line_id ?? FILTER_NO_PRODUCT_LINE;
       const catKey = p.product_category_id ?? FILTER_NO_PRODUCT_CATEGORY;
+      const kindKey = productKindKey(p.kind);
       const lineOk = allLinesSelected || selectedLineIds.includes(lineKey);
       const catOk = allCatsSelected || selectedCategoryIds.includes(catKey);
+      const kindOk = allKindsSelected || selectedKinds.includes(kindKey);
       const lowOk = !lowStockOnly || Boolean(p.lowStock);
-      return lineOk && catOk && lowOk;
+      return lineOk && catOk && kindOk && lowOk;
     });
   }, [
     data,
     selectedLineIds,
     selectedCategoryIds,
+    selectedKinds,
     allLineFilterIds,
     allCategoryFilterIds,
     lowStockOnly,
@@ -338,10 +369,15 @@ export default function ProductsPage() {
       {
         id: "product_category",
         header: t("products.table.category"),
-        accessorFn: (row) => row.product_category?.name ?? "",
+        accessorFn: (row) =>
+          productCategoryLabel(row.product_category?.name, t, ""),
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground">
-            {row.original.product_category?.name ?? "—"}
+            {productCategoryLabel(
+              row.original.product_category?.name,
+              t,
+              "—",
+            )}
           </span>
         ),
       },
@@ -489,6 +525,12 @@ export default function ProductsPage() {
     );
   };
 
+  const toggleKindFilter = (kind: ProductKind, checked: boolean) => {
+    setSelectedKinds((prev) =>
+      checked ? [...prev, kind] : prev.filter((value) => value !== kind),
+    );
+  };
+
   const lineFilterLabel =
     selectedLineIds.length === 0
       ? t("products.filters.filterByProductLine")
@@ -502,6 +544,19 @@ export default function ProductsPage() {
       : selectedCategoryIds.length === allCategoryFilterIds.length
         ? t("products.filters.allCategories")
         : `${selectedCategoryIds.length} ${t("orders.export.selected")}`;
+
+  const kindFilterLabel =
+    selectedKinds.length === 0
+      ? t("products.filters.filterByKind")
+      : selectedKinds.length === ALL_PRODUCT_KINDS.length
+        ? t("products.filters.allKinds")
+        : `${selectedKinds.length} ${t("orders.export.selected")}`;
+
+  const kindFilterOptions: Array<{ id: ProductKind; label: string }> = [
+    { id: "retail", label: t("products.form.kindRetail") },
+    { id: "professional", label: t("products.form.kindProfessional") },
+    { id: "both", label: t("products.form.kindBoth") },
+  ];
 
   const renderGroupedRows = () => {
     const rows = table.getRowModel().rows;
@@ -727,6 +782,32 @@ export default function ProductsPage() {
                       variant="outline"
                       className="w-[180px] justify-between"
                     >
+                      {kindFilterLabel}
+                      <ChevronDownIcon className="h-4 w-4 opacity-50" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-[220px]">
+                    {kindFilterOptions.map((option) => (
+                      <DropdownMenuCheckboxItem
+                        key={option.id}
+                        checked={selectedKinds.includes(option.id)}
+                        onCheckedChange={(checked) =>
+                          toggleKindFilter(option.id, !!checked)
+                        }
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        {option.label}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className="w-[180px] justify-between"
+                    >
                       {categoryFilterLabel}
                       <ChevronDownIcon className="h-4 w-4 opacity-50" />
                     </Button>
@@ -755,7 +836,7 @@ export default function ProductsPage() {
                         }
                         onSelect={(e) => e.preventDefault()}
                       >
-                        {cat.name || t("common.unknown")}
+                        {productCategoryLabel(cat.name, t, t("common.unknown"))}
                       </DropdownMenuCheckboxItem>
                     ))}
                   </DropdownMenuContent>

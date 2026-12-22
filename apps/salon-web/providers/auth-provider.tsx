@@ -521,18 +521,14 @@ export function AuthProvider({
     () => locations.find((row) => row.id === locationId) ?? null,
     [locationId, locations],
   );
-  const locatedCompanyId = companyIdForLocation(
+  const chosenCompanyId = selectedCompanyRef.current;
+  // The switcher label follows locationId, so catalog queries must use that
+  // location's company even if the workspace cookie is still catching up.
+  const companyId = companyIdForLocation(
     locations,
     locationId,
-    membership.companyId,
+    chosenCompanyId ?? membership.companyId,
   );
-  const chosenCompanyId = selectedCompanyRef.current;
-  const companyId =
-    chosenCompanyId &&
-    locatedCompanyId !== chosenCompanyId &&
-    (membership.companyIds.length === 0 || membership.companyIds.includes(chosenCompanyId))
-      ? chosenCompanyId
-      : locatedCompanyId;
   const showLocationSwitcher = shouldShowLocationSwitcher({
     accessibleCount: switcherLocations.length,
   });

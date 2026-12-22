@@ -156,9 +156,16 @@ const getWeekdayAbbr = (dayOfWeek: number, locale: string = "nl") => {
 const STAFF_LIST_SELECT = `id, user_id, first_name, last_name, email, phone, slug, specialization, image_path, status, hire_date, specialties,
            staff_schedule_rule (id, start_time, end_time, day_of_week, is_active)`;
 
-async function loadStaffRows(locationId: string | null): Promise<Staff[]> {
+async function loadStaffRows(
+  companyId: string | null,
+  locationId: string | null,
+): Promise<Staff[]> {
+  if (!companyId) return [];
   const supabase = createClient();
-  let query = supabase.from("staff").select(STAFF_LIST_SELECT);
+  let query = supabase
+    .from("staff")
+    .select(STAFF_LIST_SELECT)
+    .eq("company_id", companyId);
   if (locationId) {
     const scopedIds = await resolveLocationScopeIds(
       () => fetchStaffIdsForLocation(asLocationClient(supabase), locationId),
@@ -810,7 +817,7 @@ export default function StaffPage() {
   const refreshStaffData = async () => {
     setLoading(true);
     try {
-      setData(await loadStaffRows(locationId));
+      setData(await loadStaffRows(companyId, locationId));
     } catch (error) {
       console.error("Error refreshing staff data:", error);
       setData([]);
@@ -830,7 +837,7 @@ export default function StaffPage() {
       setLoading,
       async (isCancelled) => {
         try {
-          const rows = await loadStaffRows(locationId);
+          const rows = await loadStaffRows(companyId, locationId);
           if (!isCancelled()) setData(rows);
         } catch (error) {
           console.error("Error fetching staff:", error);
@@ -839,7 +846,7 @@ export default function StaffPage() {
       },
       { label: "staff" },
     );
-  }, [user, locationId]);
+  }, [user, companyId, locationId]);
 
   const handleDeleteRows = async () => {
     const selectedRows = table.getSelectedRowModel().rows;

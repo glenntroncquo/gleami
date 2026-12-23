@@ -2,11 +2,9 @@ import { supabaseAdmin } from "../../../infrastructure/supabase/client.ts";
 import { RepositoryError } from "../../../infrastructure/errors.ts";
 
 /**
- * Server-side catalog pricing for order items (M3). The POS request may carry
- * unit_price / vat_rate, but those are hints from an untrusted client — the
- * values persisted on the order come from the catalog rows of THIS company.
- * Items referencing unknown, foreign, inactive, or deleted catalog rows are
- * rejected outright.
+ * Catalog rows behind the requested order lines. VAT comes from here; the unit
+ * price is set by staff at checkout (see order-lines.ts). Items referencing
+ * unknown, foreign, inactive, or deleted catalog rows are rejected outright.
  */
 
 export interface CatalogVariantPrice {

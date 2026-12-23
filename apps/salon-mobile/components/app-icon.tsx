@@ -37,6 +37,8 @@ const ICONS = {
   personAdd: 'person-add-outline',
   pointOfSale: 'card-outline',
   refresh: 'refresh-outline',
+  remove: 'remove',
+  repeat: 'repeat-outline',
   schedule: 'time-outline',
   edit: 'create-outline',
   restaurant: 'restaurant-outline',

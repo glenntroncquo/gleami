@@ -18,7 +18,6 @@ export default function NewStaffScreen() {
   const [lastName, setLastName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
-  const [specialization, setSpecialization] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -39,8 +38,7 @@ export default function NewStaffScreen() {
           lastName: lastName.trim(),
           email: email.trim(),
           phone: phone.trim(),
-          specialization: specialization.trim(),
-          status: '',
+          status: 'Active',
         },
         locationId
       );
@@ -80,7 +78,6 @@ export default function NewStaffScreen() {
           keyboardType="phone-pad"
           textContentType="telephoneNumber"
         />
-        <TextField label={t('staff.specialization')} value={specialization} onChangeText={setSpecialization} />
       </FormScreen>
     </>
   );

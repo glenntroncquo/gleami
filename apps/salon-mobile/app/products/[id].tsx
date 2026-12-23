@@ -1,500 +1,280 @@
-import { Pressable } from '@/components/pressable-scale';
-import { AppIcon } from '@/components/app-icon';
-import { Button, ErrorBanner, Field, FieldRow, FormScreen, ListGroup, ListRow, SectionHeader, SwitchRow, TextField } from '@/components/ui';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { Alert, DeviceEventEmitter, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { AppIcon } from '@/components/app-icon';
 import { BottleOpened } from '@/components/bottle-opened';
-import { FormSkeleton } from '@/components/content-skeletons';
-import { TaxonomyChipPicker } from '@/components/taxonomy-chip-picker';
-import { Colors, Design } from '@/constants/theme';
-import { useAuth } from '@/contexts/auth-context';
+import { DetailSkeleton } from '@/components/content-skeletons';
+import { HeaderButton } from '@/components/header-button';
+import { Pressable } from '@/components/pressable-scale';
+import { parseDecimal } from '@/components/product-form';
+import { ScreenScrollView as ScrollView } from '@/components/screen-scroll-view';
+import { Button, ErrorBanner, ListGroup, ListRow, SectionHeader, useTheme } from '@/components/ui';
+import { Design } from '@/constants/theme';
 import { useLocation } from '@/contexts/location-context';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import {
-  InventoryMovement,
-  LocationStock,
-  ManagedProduct,
-  ProductTaxonomyRow,
-  ProductVariant,
-  createProductLine,
-  deleteProduct,
   fetchDefaultVariant,
+  fetchLocationReorder,
   fetchLocationStock,
   fetchMovements,
   fetchProduct,
-  fetchProductCategories,
-  fetchProductLines,
-  updateProduct,
-  fetchLocationReorder,
-  updateLocationReorder,
-  type ProductKind,
-  type ProductUnit,
+  type InventoryMovement,
+  type LocationStock,
+  type ManagedProduct,
+  type ProductVariant,
 } from '@/lib/api/products';
-import { withLine } from '@/lib/product-lines';
 import { applyStockCount } from '@/lib/api/stock';
+import { parseTimestamp } from '@/lib/sales';
+import { formatEuro, formatSaleMoment } from '@/lib/sales-format';
 
-const BARCODE_SCAN_EVENT = 'product-barcode-scanned';
+const RECENT_MOVEMENTS = 3;
+const UNIT_LABEL: Record<string, string> = { ml: 'products.form.unitMl', g: 'products.form.unitG' };
 
-function parseDecimal(raw: string): number | null {
-  const normalized = raw.trim().replace(',', '.');
-  if (!normalized) return null;
-  const value = Number.parseFloat(normalized);
-  return Number.isFinite(value) ? value : null;
-}
+type Details = {
+  product: ManagedProduct;
+  variant: ProductVariant | null;
+  /** Null when stock is not tracked, or no location is chosen. */
+  stock: LocationStock | null;
+  reorderPoint: number | null;
+  movements: InventoryMovement[];
+};
 
-function formatDelta(value: number) {
-  return value > 0 ? `+${value}` : String(value);
+async function loadDetails(id: string, locationId: string | null): Promise<Details | null> {
+  const [product, variant] = await Promise.all([fetchProduct(id), fetchDefaultVariant(id)]);
+  if (!product) return null;
+  if (!variant?.track_inventory || !locationId) return { product, variant, stock: null, reorderPoint: null, movements: [] };
+  const [stock, reorder, movements] = await Promise.all([
+    fetchLocationStock(variant.id, locationId),
+    fetchLocationReorder(variant.id, locationId),
+    fetchMovements(variant.id, locationId),
+  ]);
+  return { product, variant, stock, reorderPoint: reorder.reorderPoint, movements };
 }
 
 export default function ProductDetailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { companyId } = useAuth();
   const { locationId } = useLocation();
-  const colorScheme = useColorScheme() ?? 'light';
-  const theme = Colors[colorScheme];
-  const styles = createStyles(theme);
 
-  const [product, setProduct] = React.useState<ManagedProduct | null>(null);
-  const [variant, setVariant] = React.useState<ProductVariant | null>(null);
-  const [locationStock, setLocationStock] = React.useState<LocationStock | null>(null);
-  const [movements, setMovements] = React.useState<InventoryMovement[]>([]);
+  const [details, setDetails] = React.useState<Details | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [deleting, setDeleting] = React.useState(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-
-  const [name, setName] = React.useState('');
-  const [sku, setSku] = React.useState('');
-  const [barcode, setBarcode] = React.useState('');
-  const [description, setDescription] = React.useState('');
-  const [costPrice, setCostPrice] = React.useState('');
-  const [priceInclVat, setPriceInclVat] = React.useState('');
-  const [vatRate, setVatRate] = React.useState('21');
-  const [active, setActive] = React.useState(true);
-  const [categoryId, setCategoryId] = React.useState<string | null>(null);
-  const [lineId, setLineId] = React.useState<string | null>(null);
-  const [kind, setKind] = React.useState<ProductKind>('retail');
-  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('ml');
-  const [contentSize, setContentSize] = React.useState('');
-  const [reorderPoint, setReorderPoint] = React.useState('');
-  const [reorderQty, setReorderQty] = React.useState('');
-  const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
-  const [lines, setLines] = React.useState<ProductTaxonomyRow[]>([]);
-
-  const [stockQty, setStockQty] = React.useState('0');
-  const stockDirtyRef = React.useRef(false);
-
-  const loadLevels = React.useCallback(async (variantId: string, stockLocationId: string) => {
-    const [stock, history] = await Promise.all([
-      fetchLocationStock(variantId, stockLocationId),
-      fetchMovements(variantId, stockLocationId),
-    ]);
-    setLocationStock(stock);
-    if (!stockDirtyRef.current) {
-      setStockQty(String(stock?.on_hand ?? 0));
-    }
-    setMovements(history);
-  }, []);
-
-  const loadStock = React.useCallback(async (productId: string) => {
-    const defaultVariant = await fetchDefaultVariant(productId);
-    setVariant(defaultVariant);
-    if (defaultVariant) {
-      setUnitOfMeasure(
-        defaultVariant.unit_of_measure === 'piece' || defaultVariant.unit_of_measure === 'g'
-          ? defaultVariant.unit_of_measure
-          : 'ml',
-      );
-      setContentSize(defaultVariant.content_size == null ? '' : String(defaultVariant.content_size));
-    }
-    if (!defaultVariant || !locationId) {
-      setLocationStock(null);
-      setMovements([]);
-      return;
-    }
-    await loadLevels(defaultVariant.id, locationId);
-    const reorder = await fetchLocationReorder(defaultVariant.id, locationId);
-    setReorderPoint(reorder.reorderPoint == null ? '' : String(reorder.reorderPoint));
-    setReorderQty(reorder.reorderQty == null ? '' : String(reorder.reorderQty));
-  }, [loadLevels, locationId]);
+  const [error, setError] = React.useState<string | null>(null);
+  const [showAll, setShowAll] = React.useState(false);
+  const [counts, setCounts] = React.useState(0);
+  const request = React.useRef(0);
 
   const load = React.useCallback(async () => {
     if (!id) return;
+    const current = ++request.current;
     try {
-      const data = await fetchProduct(id);
-      if (!data) {
-        setErrorMessage(t('products.failedToLoad'));
-        return;
-      }
-      setProduct(data);
-      setName(data.name || '');
-      setSku(data.sku || '');
-      setBarcode(data.barcode || '');
-      setDescription(data.description || '');
-      setCostPrice(data.cost_price != null ? String(data.cost_price) : '');
-      setPriceInclVat(data.price_gross != null ? String(data.price_gross) : '');
-      setVatRate(data.vat_rate != null ? String(data.vat_rate) : '21');
-      setActive(data.active ?? true);
-      setCategoryId(data.product_category_id);
-      setLineId(data.product_line_id);
-      setKind(data.kind === 'professional' || data.kind === 'both' ? data.kind : 'retail');
-      await loadStock(data.id);
-      setErrorMessage(null);
+      const next = await loadDetails(id, locationId ?? null);
+      if (current !== request.current) return;
+      setDetails(next);
+      setError(next ? null : t('products.failedToLoad'));
     } catch {
-      setErrorMessage(t('products.failedToLoad'));
+      if (current === request.current) setError(t('products.failedToLoad'));
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
-  }, [id, loadStock, t]);
+  }, [id, locationId, t]);
 
-  React.useEffect(() => {
-    load();
-  }, [load]);
-
+  // Runs again after editing, so changes show straight away.
   useFocusEffect(
     React.useCallback(() => {
-      if (!id || loading) return;
-      loadStock(id).catch(() => {});
-    }, [id, loadStock, loading])
+      void load();
+    }, [load])
   );
 
-  React.useEffect(() => {
-    if (!companyId) return;
-    Promise.all([fetchProductCategories(), fetchProductLines(companyId)])
-      .then(([cats, prodLines]) => {
-        setCategories(cats);
-        setLines(prodLines);
-      })
-      .catch(() => {});
-  }, [companyId]);
+  const openEdit = () => router.push({ pathname: '/products/[id]/edit', params: { id } });
 
-  React.useEffect(() => {
-    const sub = DeviceEventEmitter.addListener(BARCODE_SCAN_EVENT, ({ code }: { code: string }) => {
-      setBarcode(code);
-    });
-    return () => sub.remove();
-  }, []);
+  const { product, variant, stock, movements = [] } = details ?? {};
+  const content = variant?.content_size ? `${variant.content_size} ${t(UNIT_LABEL[variant.unit_of_measure ?? ''] ?? 'products.form.unitPiece')}` : null;
+  const meta = [product?.product_line?.name, product?.product_category?.name, content].filter(Boolean).join(' · ');
+  const usedInSalon = product?.kind === 'professional' || product?.kind === 'both';
 
-  const parsedStockQty = parseDecimal(stockQty);
-  const tracksStock = !!variant?.track_inventory && !!locationId;
-  const canSave =
-    name.trim().length > 0 &&
-    priceInclVat.trim().length > 0 &&
-    !saving &&
-    (!tracksStock || (parsedStockQty != null && parsedStockQty >= 0));
+  return (
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: '',
+          unstable_headerRightItems: () =>
+            product ? [{ type: 'button', label: t('client.edit'), tintColor: theme.text, onPress: openEdit }] : [],
+          headerRight: () =>
+            product ? (
+              <HeaderButton onPress={openEdit} hitSlop={8} style={styles.headerButton}>
+                <Text style={[styles.headerText, { color: theme.text }]}>{t('client.edit')}</Text>
+              </HeaderButton>
+            ) : null,
+        }}
+      />
 
-  const handleCreateLine = async (newName: string) => {
-    const line = await createProductLine(companyId!, newName);
-    setLines((current) => withLine(current, line));
-    return line;
-  };
+      {loading ? (
+        <DetailSkeleton />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <ErrorBanner message={error} />
 
-  const handleSave = async () => {
-    if (!id || !canSave) return;
+          {product ? (
+            <View style={styles.intro}>
+              <Text accessibilityRole="header" style={[styles.name, { color: theme.text }]}>{product.name || t('products.unnamed')}</Text>
+              {meta ? <Text style={[styles.meta, { color: theme.muted }]}>{meta}</Text> : null}
+              <Text style={[styles.price, { color: theme.text }]}>
+                {formatEuro(product.price_gross ?? 0)}
+                {product.active === false ? <Text style={[styles.meta, { color: theme.muted }]}>{`  ${t('service.inactive')}`}</Text> : null}
+              </Text>
+            </View>
+          ) : null}
+
+          {product && variant && stock && locationId ? (
+            <StockCard
+              key={`${variant.id}:${locationId}`}
+              productId={product.id}
+              variantId={variant.id}
+              locationId={locationId}
+              stock={stock}
+              low={details?.reorderPoint != null && stock.available <= details.reorderPoint}
+              onSaved={async () => {
+                await load();
+                setCounts((value) => value + 1);
+              }}
+            />
+          ) : null}
+
+          {product && usedInSalon && locationId ? (
+            // The key makes the row pick up a stock count saved above it.
+            <BottleOpened key={counts} productId={product.id} locationId={locationId} onChange={() => void load()} />
+          ) : null}
+
+          {movements.length > 0 ? (
+            <View>
+              <SectionHeader title={t('products.movements.title')} />
+              <ListGroup inset={16}>
+                {movements.slice(0, showAll ? undefined : RECENT_MOVEMENTS).map((movement) => (
+                  <ListRow
+                    key={movement.id}
+                    title={t(`products.movements.reasons.${movement.reason}`, { defaultValue: movement.reason })}
+                    subtitle={[formatSaleMoment(parseTimestamp(movement.occurred_at)), movement.note].filter(Boolean).join(' · ')}
+                    value={movement.quantity_delta > 0 ? `+${movement.quantity_delta}` : String(movement.quantity_delta)}
+                  />
+                ))}
+                {!showAll && movements.length > RECENT_MOVEMENTS ? (
+                  <ListRow title={t('products.movements.showMore')} chevron={false} onPress={() => setShowAll(true)} />
+                ) : null}
+              </ListGroup>
+            </View>
+          ) : null}
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+/** Counting stock is the daily job on this screen, so it needs no edit mode. */
+function StockCard({ productId, variantId, locationId, stock, low, onSaved }: {
+  productId: string;
+  variantId: string;
+  locationId: string;
+  stock: LocationStock;
+  low: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  // Null follows the stored amount.
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+
+  const counted = draft === null ? stock.on_hand : parseDecimal(draft);
+  const changed = draft !== null && counted !== stock.on_hand;
+  const valid = counted != null && counted >= 0;
+  const step = (delta: number) => setDraft(String(Math.max(0, (counted ?? 0) + delta)));
+
+  const save = async () => {
+    if (!valid || saving) return;
     setSaving(true);
-    setErrorMessage(null);
+    setFailed(false);
     try {
-      const priceGross = parseDecimal(priceInclVat) ?? 0;
-      const vat = parseDecimal(vatRate) ?? 21;
-      const priceNet = priceGross / (1 + vat / 100);
-      if (tracksStock && variant && locationId && parsedStockQty != null && parsedStockQty !== (locationStock?.on_hand ?? 0)) {
-        await applyStockCount({
-          locationId,
-          mode: 'actual',
-          lines: [{ variant_id: variant.id, counted: parsedStockQty }],
-          productId: id,
-        });
-        stockDirtyRef.current = false;
-      }
-      await updateProduct(id, {
-        name: name.trim(),
-        sku: sku.trim() || null,
-        barcode: barcode.trim() || null,
-        description: description.trim() || null,
-        costPrice: parseDecimal(costPrice),
-        priceGross,
-        priceNet,
-        vatRate: vat,
-        active,
-        productCategoryId: categoryId,
-        productLineId: lineId,
-        kind,
-        unitOfMeasure,
-        contentSize: parseDecimal(contentSize),
-        trackInventory: true,
-      });
-      if (variant && locationId && companyId) {
-        await updateLocationReorder({
-          variantId: variant.id,
-          locationId,
-          companyId,
-          reorderPoint: parseDecimal(reorderPoint),
-          reorderQty: parseDecimal(reorderQty),
-        });
-      }
-      router.back();
+      await applyStockCount({ locationId, mode: 'actual', lines: [{ variant_id: variantId, counted }], productId });
+      await onSaved();
+      setDraft(null);
     } catch {
-      setErrorMessage(t('products.failedToSave'));
+      setFailed(true);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = () => {
-    if (!id) return;
-    Alert.alert(t('products.deleteConfirmTitle'), t('products.deleteConfirmMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: async () => {
-          setDeleting(true);
-          try {
-            await deleteProduct(id);
-            router.back();
-          } catch {
-            setErrorMessage(t('products.failedToDelete'));
-          } finally {
-            setDeleting(false);
-          }
-        },
-      },
-    ]);
-  };
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-        <Stack.Screen options={{ headerShown: true, title: t('products.edit') }} />
-        <FormSkeleton />
-      </SafeAreaView>
-    );
-  }
+  const hint = low
+    ? t('products.lowStock')
+    : stock.committed > 0
+      ? t('products.reserved', { count: stock.committed })
+      : t('products.onThisLocation');
 
   return (
-    <>
-      <Stack.Screen options={{ headerShown: true, title: product?.name || t('products.edit') }} />
-      <FormScreen footer={<Button label={t('client.save')} onPress={handleSave} loading={saving} disabled={!canSave} />}>
-        <ErrorBanner message={errorMessage} />
-
-        <TextField
-          label={t('products.form.name')}
-          placeholder={t('products.form.namePlaceholder')}
-          value={name}
-          onChangeText={setName}
-        />
-
-        <TextField
-          label={t('products.form.sku')}
-          placeholder={t('products.form.skuPlaceholder')}
-          value={sku}
-          onChangeText={setSku}
-          autoCapitalize="characters"
-        />
-
-        <Field label={t('products.form.barcode')}>
-          <View style={styles.barcodeRow}>
-            <TextField
-              containerStyle={styles.flex}
-              accessibilityLabel={t('products.form.barcode')}
-              placeholder={t('products.form.barcodePlaceholder')}
-              value={barcode}
-              onChangeText={setBarcode}
-              keyboardType="number-pad"
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('products.form.barcode')}
-              style={styles.scanButton}
-              onPress={() => router.push({ pathname: '/barcode-scanner', params: { event: BARCODE_SCAN_EVENT } })}>
-              <AppIcon name="barcode" size={20} color={theme.text} />
-            </Pressable>
-          </View>
-        </Field>
-
-        <TextField
-          label={t('products.form.description')}
-          placeholder={t('products.form.descriptionPlaceholder')}
-          value={description}
-          onChangeText={setDescription}
-          multiline
-        />
-
-        <Field label={t('products.form.kind')}>
-          <TaxonomyChipPicker
-            options={[
-              { id: 'retail', name: t('products.form.kindRetail') },
-              { id: 'professional', name: t('products.form.kindProfessional') },
-              { id: 'both', name: t('products.form.kindBoth') },
-            ]}
-            selectedId={kind}
-            onSelect={(id) => setKind((id as ProductKind) || 'retail')}
-            noneLabel={t('products.form.kindRetail')}
-            theme={theme}
-          />
-        </Field>
-        <Field label={t('products.form.unit')}>
-          <TaxonomyChipPicker
-            options={[
-              { id: 'piece', name: t('products.form.unitPiece') },
-              { id: 'ml', name: t('products.form.unitMl') },
-              { id: 'g', name: t('products.form.unitG') },
-            ]}
-            selectedId={unitOfMeasure}
-            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'ml')}
-            noneLabel={t('products.form.unitMl')}
-            theme={theme}
-          />
-        </Field>
-        <TextField
-          label={t('products.form.contentSize')}
-          value={contentSize}
-          onChangeText={setContentSize}
+    <View style={[styles.stock, { backgroundColor: theme.card }]}>
+      <View style={styles.stockRow}>
+        <View style={styles.flex}>
+          <Text style={[styles.stockTitle, { color: theme.text }]}>{t('products.stock')}</Text>
+          <Text style={[styles.stockHint, { color: low ? theme.warning : theme.muted }]}>{hint}</Text>
+        </View>
+        <StepButton icon="remove" label={t('products.stockLess')} onPress={() => step(-1)} disabled={saving || (counted ?? 0) <= 0} />
+        <TextInput
+          style={[styles.stockInput, { color: theme.text }]}
+          accessibilityLabel={t('products.form.locationStock')}
+          value={draft ?? String(stock.on_hand)}
+          onChangeText={setDraft}
+          editable={!saving}
           keyboardType="decimal-pad"
+          selectTextOnFocus
         />
-        <TextField
-          label={t('products.form.reorderPoint')}
-          value={reorderPoint}
-          onChangeText={setReorderPoint}
-          keyboardType="decimal-pad"
-        />
-        <TextField
-          label={t('products.form.reorderQty')}
-          value={reorderQty}
-          onChangeText={setReorderQty}
-          keyboardType="decimal-pad"
-        />
-        <Field label={t('products.form.productCategory')}>
-          <TaxonomyChipPicker
-            options={categories}
-            selectedId={categoryId}
-            onSelect={setCategoryId}
-            noneLabel={t('products.form.noneOption')}
-            theme={theme}
-          />
-        </Field>
-
-        <Field label={t('products.form.productLine')}>
-          <TaxonomyChipPicker
-            options={lines}
-            selectedId={lineId}
-            onSelect={setLineId}
-            noneLabel={t('products.form.noneOption')}
-            theme={theme}
-            createLabel={t('products.addLine.trigger')}
-            createPlaceholder={t('products.addLine.namePlaceholder')}
-            createErrorLabel={t('products.addLine.error')}
-            onCreate={handleCreateLine}
-          />
-        </Field>
-
-        <FieldRow>
-          <TextField
-            label={t('products.form.costPrice')}
-            placeholder="0.00"
-            value={costPrice}
-            onChangeText={setCostPrice}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label={t('products.form.priceInclVat')}
-            placeholder="0.00"
-            value={priceInclVat}
-            onChangeText={setPriceInclVat}
-            keyboardType="decimal-pad"
-          />
-        </FieldRow>
-
-        <TextField
-          label={t('products.form.vatRate')}
-          placeholder="21"
-          value={vatRate}
-          onChangeText={setVatRate}
-          keyboardType="decimal-pad"
-        />
-
-        {tracksStock ? (
-          <TextField
-            label={t('products.form.locationStock')}
-            value={stockQty}
-            onChangeText={(value) => {
-              stockDirtyRef.current = true;
-              setStockQty(value);
-            }}
-            keyboardType="decimal-pad"
-          />
-        ) : null}
-
-        {id && variant && locationId && kind !== 'retail' ? (
-          <BottleOpened
-            productId={id}
-            locationId={locationId}
-            onChange={() => void loadLevels(variant.id, locationId).catch(() => {})}
-          />
-        ) : null}
-
-        <SectionHeader title={t('products.movements.title')} />
-        {movements.length === 0 ? (
-          <Text style={[styles.emptyMovements, { color: theme.muted }]}>{t('products.movements.empty')}</Text>
-        ) : (
-          <ListGroup>
-            {movements.map((movement) => (
-              <ListRow
-                key={movement.id}
-                title={t(`products.movements.reasons.${movement.reason}`, { defaultValue: movement.reason })}
-                subtitle={[new Date(movement.occurred_at).toLocaleString(), movement.note].filter(Boolean).join(' · ')}
-                value={formatDelta(movement.quantity_delta)}
-                chevron={false}
-              />
-            ))}
-          </ListGroup>
-        )}
-
-        <ListGroup>
-          <SwitchRow title={t('products.form.active')} value={active} onValueChange={setActive} />
-        </ListGroup>
-
-        <Button
-          label={t('common.delete')}
-          icon="delete"
-          variant="destructive"
-          onPress={handleDelete}
-          loading={deleting}
-        />
-      </FormScreen>
-    </>
+        <StepButton icon="add" label={t('products.stockMore')} onPress={() => step(1)} disabled={saving} />
+      </View>
+      {changed ? (
+        <View style={styles.stockActions}>
+          <Button size="medium" variant="secondary" label={t('common.cancel')} onPress={() => setDraft(null)} disabled={saving} style={styles.flex} />
+          <Button size="medium" label={t('client.save')} onPress={() => void save()} loading={saving} disabled={!valid} style={styles.flex} />
+        </View>
+      ) : null}
+      {failed ? <Text accessibilityRole="alert" style={[styles.stockHint, { color: theme.error }]}>{t('products.adjust.failed')}</Text> : null}
+    </View>
   );
 }
 
-const createStyles = (theme: typeof Colors.light) =>
-  StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
-    flex: { flex: 1 },
-    barcodeRow: {
-      flexDirection: 'row',
-      gap: 8,
-      alignItems: 'center',
-    },
-    scanButton: {
-      width: 50,
-      height: 50,
-      borderRadius: Design.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.card,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    emptyMovements: {
-      fontSize: 13,
-    },
-  });
+function StepButton({ icon, label, onPress, disabled }: { icon: 'add' | 'remove'; label: string; onPress: () => void; disabled?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.step, { backgroundColor: theme.surfaceRaised }, disabled && styles.disabled]}>
+      <AppIcon name={icon} size={20} color={theme.text} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  headerButton: { width: 'auto', paddingHorizontal: 8 },
+  headerText: { fontSize: 16, fontWeight: '600' },
+  content: { paddingHorizontal: Design.screenPadding, paddingTop: 8, paddingBottom: 32, gap: 24 },
+  intro: { gap: 4, paddingHorizontal: 4 },
+  name: { fontSize: 28, lineHeight: 34, fontWeight: '600', letterSpacing: -0.4 },
+  meta: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
+  price: { fontSize: 20, lineHeight: 26, fontWeight: '600', marginTop: 6, fontVariant: ['tabular-nums'] },
+  stock: { borderRadius: Design.cardRadius, borderCurve: 'continuous', padding: 16, gap: 14 },
+  stockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stockTitle: { fontSize: 17, fontWeight: '600' },
+  stockHint: { fontSize: 13, marginTop: 2 },
+  stockInput: { minWidth: 56, height: 44, padding: 0, textAlign: 'center', fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  stockActions: { flexDirection: 'row', gap: 8 },
+  step: { width: 44, height: 44, borderRadius: 22, alignItems: 'center' },
+  disabled: { opacity: 0.4 },
+});

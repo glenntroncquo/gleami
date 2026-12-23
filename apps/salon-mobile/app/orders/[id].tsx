@@ -1,5 +1,4 @@
-import { ScreenScrollView as ScrollView } from '@/components/screen-scroll-view';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,154 +6,180 @@ import { useTranslation } from 'react-i18next';
 
 import { DetailSkeleton } from '@/components/content-skeletons';
 import { EmptyState } from '@/components/empty-state';
-import { DetailRow, ListGroup, ListRow, SectionHeader } from '@/components/ui';
-import { Colors, Design } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fetchOrder, orderClientLabel, OrderDetail } from '@/lib/api/orders';
-
-function formatDateTime(value: string) {
-  const date = new Date(value);
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  const hh = String(date.getHours()).padStart(2, '0');
-  const mm = String(date.getMinutes()).padStart(2, '0');
-  return `${y}-${m}-${d} ${hh}:${mm}`;
-}
-
-function itemName(item: OrderDetail['order_item'][number]) {
-  const serviceName = item.appointment_segment?.service?.name;
-  const variantName = item.appointment_segment?.service_variant?.name;
-  if (serviceName && variantName) return `${serviceName} · ${variantName}`;
-  return serviceName ?? item.product?.name ?? '—';
-}
+import { ScreenScrollView as ScrollView } from '@/components/screen-scroll-view';
+import { Button, ErrorBanner, FormFooter, ListGroup, ListRow, SectionHeader, useTheme } from '@/components/ui';
+import { Design } from '@/constants/theme';
+import { useAuth } from '@/contexts/auth-context';
+import { fetchSale } from '@/lib/api/orders';
+import { isRefunded, parseTimestamp, paymentAmount, type Sale } from '@/lib/sales';
+import { formatEuro, formatSaleMoment, saleClientName, saleItemName } from '@/lib/sales-format';
 
 export default function OrderDetailScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme() ?? 'light';
-  const theme = Colors[colorScheme];
-  const styles = createStyles(theme);
+  const { companyId, hasPermission } = useAuth();
 
-  const [order, setOrder] = React.useState<OrderDetail | null>(null);
+  const [sale, setSale] = React.useState<Sale | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
-    fetchOrder(id)
-      .then(setOrder)
-      .catch((err) => setError(err instanceof Error ? err.message : t('order.failedToLoad')))
-      .finally(() => setLoading(false));
-  }, [id, t]);
+  // Runs again after checkout closes, so a payment shows straight away.
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!id || !companyId) {
+        setLoading(false);
+        return;
+      }
+      let active = true;
+      fetchSale(companyId, id)
+        .then((value) => {
+          if (!active) return;
+          setSale(value);
+          setError(value ? null : t('order.failedToLoad'));
+        })
+        .catch(() => {
+          if (active) setError(t('order.failedToLoad'));
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [id, companyId, t])
+  );
 
-  const clientName = order
-    ? orderClientLabel(order, t('calendar.walkIn'), t('calendar.unknownClient'))
-    : '';
+  const client = sale?.order.client;
+  const name = sale ? saleClientName(sale) : '';
+  const appointmentId = sale?.appointmentId;
+  const canPay = !!sale && sale.open > 0 && !!appointmentId && hasPermission('pos:manage');
+  const numbers = sale?.orders.map((order) => order.order_number).filter(Boolean).join(', ');
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ headerShown: true, title: order?.order_number ?? t('order.title') }} />
+    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['left', 'right', 'bottom']}>
+      <Stack.Screen options={{ headerShown: true, title: t('order.detailTitle') }} />
 
       {error ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorBannerText}>{error}</Text>
+        <View style={styles.error}>
+          <ErrorBanner message={error} />
         </View>
       ) : null}
 
       {loading ? (
         <DetailSkeleton />
-      ) : !order ? null : (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View>
-            <SectionHeader title={t('client.title')} />
+      ) : !sale ? null : (
+        <>
+          <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
+            <View style={styles.summary}>
+              <Text style={[styles.total, styles.tabular, { color: theme.text }]} adjustsFontSizeToFit numberOfLines={1}>{formatEuro(sale.bill)}</Text>
+              <Text style={[styles.status, { color: sale.open > 0 ? theme.warning : theme.muted }]}>
+                {sale.open > 0 ? t('order.stillOpen', { amount: formatEuro(sale.open) }) : t(`order.status.${sale.status}`)}
+              </Text>
+            </View>
+
             <ListGroup>
-              <ListRow icon="person" title={clientName} subtitle={formatDateTime(order.date ?? order.created_at)} />
-            </ListGroup>
-          </View>
-
-          <View>
-            <SectionHeader title={t('appointment.services')} />
-            <ListGroup inset={14}>
-              {order.order_item.map((item) => (
-                <DetailRow key={item.id} label={itemName(item)} value={`€${(item.total ?? item.unit_price ?? 0).toFixed(2)}`} />
-              ))}
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>{t('checkout.total')}</Text>
-                <Text style={styles.totalValue}>{`€${(order.total_amount ?? 0).toFixed(2)}`}</Text>
-              </View>
-            </ListGroup>
-          </View>
-
-          <View>
-            <SectionHeader title={t('order.payments')} />
-            {order.payment.length === 0 ? (
-              <EmptyState
-                compact
-                title={t('order.noPayments')}
-                subtitle={t('order.noPaymentsHint')}
+              <ListRow
+                title={name}
+                subtitle={formatSaleMoment(sale.soldAt)}
+                onPress={client ? () => router.push({ pathname: '/client/[id]', params: { id: client.id } }) : undefined}
               />
-            ) : (
-              <ListGroup inset={14}>
-                {order.payment.map((payment) => (
-                  <DetailRow
-                    key={payment.id}
-                    label={payment.payment_method ? t(`checkout.paymentTypes.${payment.payment_method}`) : '—'}
-                    value={`€${(payment.amount_gross ?? 0).toFixed(2)}`}
+            </ListGroup>
+
+            <View>
+              <SectionHeader title={t('order.items')} />
+              <ListGroup inset={16}>
+                {sale.items.map((item) => (
+                  <AmountRow
+                    key={item.id}
+                    label={saleItemName(item)}
+                    suffix={Math.abs(item.quantity ?? 1) !== 1 ? ` × ${item.quantity}` : undefined}
+                    meta={item.discount_amount ? t('order.discount', { amount: formatEuro(item.discount_amount) }) : undefined}
+                    amount={item.total ?? (item.unit_price ?? 0) * (item.quantity ?? 1)}
                   />
                 ))}
+                <AmountRow label={t('checkout.total')} amount={sale.bill} strong />
               </ListGroup>
+            </View>
+
+            {sale.status === 'return' ? null : (
+              <View>
+                <SectionHeader title={t('order.payments')} />
+                {sale.payments.length === 0 && sale.open <= 0 ? (
+                  <EmptyState compact title={t('order.noPayments')} style={styles.noPayments} />
+                ) : (
+                  <ListGroup inset={16}>
+                    {sale.payments.map((payment) => (
+                      <AmountRow
+                        key={payment.id}
+                        label={payment.payment_method ? t(`checkout.paymentTypes.${payment.payment_method}`, { defaultValue: payment.payment_method }) : '—'}
+                        meta={[
+                          isRefunded(payment) ? t('order.status.refunded') : null,
+                          payment.paid_at ? formatSaleMoment(parseTimestamp(payment.paid_at)) : null,
+                        ].filter(Boolean).join(' · ')}
+                        amount={paymentAmount(payment)}
+                      />
+                    ))}
+                    {sale.open > 0 ? <AmountRow label={t('order.open')} amount={sale.open} color={theme.warning} strong /> : null}
+                  </ListGroup>
+                )}
+              </View>
             )}
-          </View>
-        </ScrollView>
+
+            {numbers ? <Text selectable style={[styles.number, { color: theme.muted }]}>{numbers}</Text> : null}
+          </ScrollView>
+
+          {canPay ? (
+            <FormFooter>
+              <Button
+                label={t('order.payAmount', { amount: formatEuro(sale.open) })}
+                onPress={() => router.push({ pathname: '/checkout/[appointmentId]', params: { appointmentId } })}
+              />
+            </FormFooter>
+          ) : null}
+        </>
       )}
     </SafeAreaView>
   );
 }
 
-const createStyles = (theme: typeof Colors.light) =>
-  StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
-    errorBanner: {
-      marginHorizontal: Design.screenPadding,
-      marginTop: 12,
-      padding: 12,
-      borderRadius: Design.controlRadius,
-      backgroundColor: theme.errorSurface,
-    },
-    errorBannerText: {
-      color: theme.error,
-      fontSize: 13,
-      fontWeight: '600',
-    },
-    scrollContent: {
-      paddingHorizontal: Design.screenPadding,
-      paddingTop: 16,
-      paddingBottom: 48,
-      gap: 24,
-    },
-    totalRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 14,
-      minHeight: 56,
-      backgroundColor: theme.surface,
-    },
-    totalLabel: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: theme.text,
-    },
-    totalValue: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: theme.text,
-    },
-  });
+function AmountRow({ label, suffix, meta, amount, color, strong }: {
+  label: string;
+  suffix?: string;
+  meta?: string;
+  amount: number;
+  color?: string;
+  strong?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowLabel, strong && styles.strong, { color: color ?? theme.text }]}>
+          {label}
+          {suffix ? <Text style={{ color: theme.muted }}>{suffix}</Text> : null}
+        </Text>
+        {meta ? <Text style={[styles.rowMeta, { color: theme.muted }]}>{meta}</Text> : null}
+      </View>
+      <Text style={[styles.rowLabel, styles.strong, styles.tabular, { color: color ?? theme.text }]}>{formatEuro(amount)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  error: { paddingHorizontal: Design.screenPadding, paddingTop: 12 },
+  content: { paddingHorizontal: Design.screenPadding, paddingTop: 12, paddingBottom: 32, gap: 24 },
+  summary: { gap: 2, paddingHorizontal: 4 },
+  total: { fontSize: 38, lineHeight: 46, fontWeight: '700', letterSpacing: -0.8 },
+  status: { fontSize: 15, fontWeight: '600' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 12 },
+  rowText: { flex: 1, gap: 2 },
+  rowLabel: { fontSize: 15, lineHeight: 20 },
+  rowMeta: { fontSize: 13 },
+  strong: { fontWeight: '600' },
+  noPayments: { paddingHorizontal: 4 },
+  number: { fontSize: 13, textAlign: 'center' },
+});

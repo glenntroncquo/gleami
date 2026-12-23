@@ -17,7 +17,6 @@ export type Staff = {
   last_name: string | null;
   email: string;
   phone: string | null;
-  specialization: string | null;
   status: string | null;
   image_path: string | null;
   user_id?: string | null;
@@ -28,11 +27,10 @@ export type StaffFields = {
   lastName: string;
   email: string;
   phone: string;
-  specialization: string;
   status: string;
 };
 
-const STAFF_SELECT = 'id, first_name, last_name, email, phone, specialization, status, image_path, user_id';
+const STAFF_SELECT = 'id, first_name, last_name, email, phone, status, image_path, user_id';
 
 export function requireLocationId(locationId: string | null | undefined): string {
   if (!locationId) {
@@ -112,7 +110,6 @@ export async function createStaff(companyId: string, fields: StaffFields, locati
       last_name: fields.lastName || null,
       email: fields.email,
       phone: fields.phone || null,
-      specialization: fields.specialization || null,
       status: fields.status || null,
     })
     .select(STAFF_SELECT)
@@ -142,14 +139,12 @@ export async function updateStaff(staffId: string, fields: Partial<StaffFields>)
     last_name?: string | null;
     email?: string;
     phone?: string | null;
-    specialization?: string | null;
     status?: string | null;
   } = {};
   if (fields.firstName !== undefined) patch.first_name = fields.firstName || null;
   if (fields.lastName !== undefined) patch.last_name = fields.lastName || null;
   if (fields.email !== undefined) patch.email = fields.email;
   if (fields.phone !== undefined) patch.phone = fields.phone || null;
-  if (fields.specialization !== undefined) patch.specialization = fields.specialization || null;
   if (fields.status !== undefined) patch.status = fields.status || null;
 
   const { error } = await supabase.from('staff').update(patch).eq('id', staffId);
@@ -159,6 +154,43 @@ export async function updateStaff(staffId: string, fields: Partial<StaffFields>)
 export async function updateStaffImagePath(staffId: string, companyId: string, imagePath: string): Promise<void> {
   const { error } = await supabase.from('staff').update({ image_path: imagePath }).eq('id', staffId).eq('company_id', companyId).select('id').single();
   if (error) throw error;
+}
+
+/** Services this person can be booked for at one location. */
+export async function fetchStaffServiceIds(staffId: string, locationId: string): Promise<string[]> {
+  const { data, error } = await live
+    .from('staff_service')
+    .select('service_id')
+    .eq('staff_id', staffId)
+    .eq('location_id', locationId);
+  if (error) throw error;
+  return ((data ?? []) as { service_id: string }[]).map((row) => row.service_id);
+}
+
+export async function updateStaffServices(input: {
+  staffId: string;
+  companyId: string;
+  locationId: string;
+  added: string[];
+  removed: string[];
+}): Promise<void> {
+  const { staffId, companyId, locationId, added, removed } = input;
+  if (added.length > 0) {
+    const { error } = await live.from('staff_service').upsert(
+      added.map((serviceId) => ({ staff_id: staffId, service_id: serviceId, company_id: companyId, location_id: locationId })),
+      { onConflict: 'staff_id,location_id,service_id', ignoreDuplicates: true }
+    );
+    if (error) throw error;
+  }
+  if (removed.length > 0) {
+    const { error } = await live
+      .from('staff_service')
+      .delete()
+      .eq('staff_id', staffId)
+      .eq('location_id', locationId)
+      .in('service_id', removed);
+    if (error) throw error;
+  }
 }
 
 export type ScheduleRule = {

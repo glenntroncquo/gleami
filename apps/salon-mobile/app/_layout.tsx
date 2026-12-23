@@ -204,7 +204,7 @@ function RootNavigator() {
         <Stack.Screen name="staff/[id]" />
         <Stack.Screen name="staff/new" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="staff/[id]/availability" />
-        <Stack.Screen name="staff/[id]/time-off" />
+        <Stack.Screen name="staff/[id]/services" />
         <Stack.Screen name="staff/[id]/schedule" />
         <Stack.Screen name="staff/time-off-new" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="checkout/[appointmentId]" options={{ presentation: 'modal', headerShown: true }} />
@@ -214,8 +214,15 @@ function RootNavigator() {
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="products/index" />
         <Stack.Screen name="products/[id]" />
+        <Stack.Screen name="products/[id]/edit" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="products/new" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="stock/scan" />
+        {/* Both slide up like booking in marketplace-mobile. Two of the same kind also close as one. */}
+        <Stack.Screen name="stock/scan" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+        <Stack.Screen name="stock/review" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+        <Stack.Screen
+          name="stock/link-product"
+          options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6], sheetGrabberVisible: true, headerShown: false }}
+        />
         <Stack.Screen name="barcode-scanner" options={{ presentation: 'fullScreenModal', headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!showApp}>

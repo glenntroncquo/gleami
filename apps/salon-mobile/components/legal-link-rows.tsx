@@ -3,22 +3,19 @@ import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { ListGroup, ListRow, SectionHeader } from '@/components/ui';
-import { getPrivacyUrl, getTermsUrl } from '@/lib/legal';
+import { CONSUMER_TERMS_URL, COOKIES_URL, DATA_PROCESSING_URL, getPrivacyUrl, getTermsUrl } from '@/lib/legal';
 import { openExternalUrl } from '@/lib/open-external-url';
 
-export function useLegalUrls() {
-  return {
-    privacyUrl: getPrivacyUrl(),
-    termsUrl: getTermsUrl(),
-  };
-}
-
-/** Legal section (header + grouped rows); renders nothing when no legal URLs are configured. */
+/** Legal section (header + grouped rows): every document on terms.gleami.eu. */
 export function LegalLinkRows() {
   const { t } = useTranslation();
-  const { privacyUrl, termsUrl } = useLegalUrls();
-
-  if (!privacyUrl && !termsUrl) return null;
+  const documents = [
+    { key: 'privacy', url: getPrivacyUrl() },
+    { key: 'salonTerms', url: getTermsUrl() },
+    { key: 'dataProcessing', url: DATA_PROCESSING_URL },
+    { key: 'cookies', url: COOKIES_URL },
+    { key: 'consumerTerms', url: CONSUMER_TERMS_URL },
+  ] as const;
 
   const open = async (url: string) => {
     try {
@@ -32,8 +29,11 @@ export function LegalLinkRows() {
     <>
       <SectionHeader title={t('legal.section')} />
       <ListGroup>
-        {privacyUrl ? <ListRow icon="privacy" title={t('legal.privacy')} onPress={() => void open(privacyUrl)} /> : null}
-        {termsUrl ? <ListRow icon="terms" title={t('legal.terms')} onPress={() => void open(termsUrl)} /> : null}
+        {documents.map(({ key, url }) =>
+          url ? (
+            <ListRow key={key} icon={key === 'privacy' ? 'privacy' : 'terms'} title={t(`legal.${key}`)} onPress={() => void open(url)} />
+          ) : null
+        )}
       </ListGroup>
     </>
   );

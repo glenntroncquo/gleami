@@ -1,7 +1,7 @@
 import { Pressable } from '@/components/pressable-scale';
 import { AppIcon } from '@/components/app-icon';
-import { Button, ErrorBanner, FieldRow, FormScreen, ListGroup, ListRow, TextField } from '@/components/ui';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Button, ErrorBanner, FieldRow, FormScreen, ListGroup, ListRow, SwitchRow, TextField } from '@/components/ui';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import React from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
@@ -12,15 +12,18 @@ import { FormSkeleton } from '@/components/content-skeletons';
 import { StaffAvatar } from '@/components/staff-avatar';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
+import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fetchStaffMember, Staff, updateStaff, updateStaffImagePath } from '@/lib/api/staff';
+import { fetchServices } from '@/lib/api/services';
+import { fetchStaffMember, fetchStaffServiceIds, Staff, updateStaff, updateStaffImagePath } from '@/lib/api/staff';
 import { uploadStaffPhoto, removeStaffPhoto } from '@/lib/storage';
 
 export default function StaffDetailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { companyId } = useAuth();
+  const { companyId, hasPermission } = useAuth();
+  const { locationId } = useLocation();
   const colorScheme = useColorScheme() ?? 'light';
   const theme = Colors[colorScheme];
   const styles = createStyles(theme);
@@ -35,8 +38,8 @@ export default function StaffDetailScreen() {
   const [lastName, setLastName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
-  const [specialization, setSpecialization] = React.useState('');
   const [status, setStatus] = React.useState('');
+  const [serviceCount, setServiceCount] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     if (!id) {
@@ -51,7 +54,6 @@ export default function StaffDetailScreen() {
         setLastName(data.last_name ?? '');
         setEmail(data.email ?? '');
         setPhone(data.phone ?? '');
-        setSpecialization(data.specialization ?? '');
         setStatus(data.status ?? '');
       }
       setError(null);
@@ -66,6 +68,22 @@ export default function StaffDetailScreen() {
     load();
   }, [load]);
 
+  const canManageServices = hasPermission('treatments:manage') && !!locationId;
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!id || !companyId || !locationId) return;
+      let active = true;
+      Promise.all([fetchServices(companyId, locationId), fetchStaffServiceIds(id, locationId)])
+        .then(([services, ids]) => {
+          if (active) setServiceCount(`${services.filter((service) => ids.includes(service.id)).length}/${services.length}`);
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [companyId, id, locationId])
+  );
+
   const handleSave = async () => {
     if (!id || !email.trim()) return;
     setSaving(true);
@@ -75,8 +93,7 @@ export default function StaffDetailScreen() {
         lastName: lastName.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        specialization: specialization.trim(),
-        status: status.trim(),
+        status,
       });
       router.back();
     } catch {
@@ -172,8 +189,6 @@ export default function StaffDetailScreen() {
           autoCapitalize="none"
         />
         <TextField label={t('client.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <TextField label={t('staff.specialization')} value={specialization} onChangeText={setSpecialization} />
-        <TextField label={t('staff.status')} value={status} onChangeText={setStatus} />
 
         <ListGroup>
           <ListRow
@@ -181,10 +196,19 @@ export default function StaffDetailScreen() {
             title={t('staff.workdays')}
             onPress={() => router.push({ pathname: '/staff/[id]/availability', params: { id } })}
           />
-          <ListRow
-            icon="eventBusy"
-            title={t('staff.timeOff')}
-            onPress={() => router.push({ pathname: '/staff/[id]/time-off', params: { id } })}
+          {canManageServices ? (
+            <ListRow
+              icon="cut"
+              title={t('service.title')}
+              value={serviceCount}
+              onPress={() => router.push({ pathname: '/staff/[id]/services', params: { id } })}
+            />
+          ) : null}
+          <SwitchRow
+            icon="checkCircle"
+            title={t('staff.active')}
+            value={status === 'Active'}
+            onValueChange={(on) => setStatus(on ? 'Active' : 'Inactive')}
           />
         </ListGroup>
       </FormScreen>

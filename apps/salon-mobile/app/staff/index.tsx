@@ -94,7 +94,7 @@ export default function StaffListScreen() {
           }
           renderItem={({ item }) => {
             const name = staffName(item, t('calendar.employee'));
-            const subtitle = item.specialization ?? '';
+            const subtitle = item.status === 'Inactive' ? t('staff.inactive') : null;
             return (
               <ListRow
                 title={name}

@@ -30,3 +30,8 @@ export function getPrivacyUrl(): string | null {
 export function getTermsUrl(): string | null {
   return normalizeLegalUrl(process.env.EXPO_PUBLIC_TERMS_URL || extra().termsUrl);
 }
+
+/** The other documents on terms.gleami.eu, in the order the site lists them. */
+export const DATA_PROCESSING_URL = 'https://terms.gleami.eu/data-protection';
+export const COOKIES_URL = 'https://terms.gleami.eu/cookies';
+export const CONSUMER_TERMS_URL = 'https://terms.gleami.eu/terms-of-use';

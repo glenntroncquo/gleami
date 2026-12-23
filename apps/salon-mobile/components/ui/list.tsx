@@ -125,7 +125,7 @@ export function SwitchRow({ title, subtitle, icon, value, onValueChange, disable
       title={title}
       subtitle={subtitle}
       icon={icon}
-      trailing={<Switch value={value} onValueChange={onValueChange} disabled={disabled} trackColor={{ true: theme.tint }} accessibilityLabel={title} />}
+      trailing={<Switch value={value} onValueChange={onValueChange} disabled={disabled} trackColor={{ true: theme.tint }} accessibilityLabel={title} style={styles.switch} />}
     />
   );
 }
@@ -177,6 +177,8 @@ const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center' },
   // The shared Pressable defaults to justifyContent: 'center', which would centre row content.
   row: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  // iOS switches align themselves to the top of the row by default.
+  switch: { alignSelf: 'center' },
   text: { flex: 1, gap: 2 },
   title: { fontSize: 15.5, lineHeight: 21, fontWeight: '500' },
   subtitle: { fontSize: 13 },

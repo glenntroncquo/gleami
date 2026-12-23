@@ -121,27 +121,32 @@ export default function FicheProductPickerScreen() {
           subtitle={t('fiche.noProfessionalProductsHint')}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent} contentInsetAdjustmentBehavior="automatic">
-          <ScreenTitle title={t('fiche.selectProducts')} />
-          <View style={[styles.search, { borderColor: theme.border, backgroundColor: theme.card }]}>
-            <AppIcon name="search" size={18} color={theme.muted} />
-            <TextInput
-              style={[styles.searchInput, { color: theme.text }]}
-              placeholder={t('fiche.searchProductPlaceholder')}
-              placeholderTextColor={theme.muted}
-              value={searchTerm}
-              onChangeText={setSearchTerm}
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-              accessibilityLabel={t('fiche.searchProductPlaceholder')}
-            />
+        <>
+          {/* Must stay the first child: iOS stretches a scroll view that comes first over the whole sheet, behind the footer. */}
+          <View collapsable={false} style={styles.top}>
+            <ScreenTitle title={t('fiche.selectProducts')} />
+            <View style={[styles.search, { borderColor: theme.border, backgroundColor: theme.card }]}>
+              <AppIcon name="search" size={18} color={theme.muted} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder={t('fiche.searchProductPlaceholder')}
+                placeholderTextColor={theme.muted}
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                accessibilityLabel={t('fiche.searchProductPlaceholder')}
+              />
+            </View>
           </View>
-          {rows.length > 0 ? (
-            <ListGroup inset={16}>{rows}</ListGroup>
-          ) : (
-            <EmptyState compact title={t('fiche.noSearchResults', { query: searchTerm.trim() })} />
-          )}
-        </ScrollView>
+          <ScrollView style={styles.list} contentContainerStyle={styles.scrollContent}>
+            {rows.length > 0 ? (
+              <ListGroup inset={16}>{rows}</ListGroup>
+            ) : (
+              <EmptyState compact title={t('fiche.noSearchResults', { query: searchTerm.trim() })} />
+            )}
+          </ScrollView>
+        </>
       )}
       <FormFooter>
         <Button
@@ -155,7 +160,9 @@ export default function FicheProductPickerScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: Design.screenPadding, paddingTop: 24, paddingBottom: 32, gap: 16 },
+  top: { paddingHorizontal: Design.screenPadding, paddingTop: 24, paddingBottom: 16, gap: 16 },
+  list: { flex: 1 },
+  scrollContent: { paddingHorizontal: Design.screenPadding, paddingBottom: 32 },
   search: {
     minHeight: 50,
     flexDirection: 'row',

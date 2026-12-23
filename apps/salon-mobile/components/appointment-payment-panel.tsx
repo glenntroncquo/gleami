@@ -28,7 +28,7 @@ import {
   findProductByBarcode,
   type ManagedProduct,
 } from '@/lib/api/products';
-import { checkoutBalance, ordersForAppointment, publishPayments, type LinkedOrder } from '@/lib/appointment-payment-state';
+import { checkoutBalance, ordersForAppointment, publishPayments, soldProducts, soldTreatments, type LinkedOrder } from '@/lib/appointment-payment-state';
 import type { AppointmentRow } from '@/lib/api/calendar';
 
 type DiscountType = 'percentage' | 'fixed';
@@ -67,6 +67,23 @@ function initialServiceLines(appointment: AppointmentRow): EditableLine[] {
       discountPercentage: 0,
       discountAmount: 0,
     }));
+}
+
+/** Finishing an earlier checkout keeps the price and discount it was started with. */
+function withSoldPrices(lines: EditableLine[], orders: LinkedOrder[]): EditableLine[] {
+  const sold = soldTreatments(orders);
+  return lines.map((line) => {
+    const earlier = sold.get(line.appointmentSegmentId);
+    if (!earlier) return line;
+    return {
+      ...line,
+      price: earlier.unit_price ?? line.price,
+      quantity: earlier.quantity ?? line.quantity,
+      discountType: earlier.discount_amount ? 'fixed' : 'percentage',
+      discountPercentage: 0,
+      discountAmount: earlier.discount_amount ?? 0,
+    };
+  });
 }
 
 function lineDiscount(line: EditableLine | EditableProductLine) {
@@ -116,6 +133,9 @@ export function AppointmentPaymentPanel({
   const [discountDraft, setDiscountDraft] = React.useState('');
   const [paymentType, setPaymentType] = React.useState<CheckoutPaymentType>('cash');
   const [priorOrders, setPriorOrders] = React.useState<LinkedOrder[]>([]);
+  // Until earlier orders are known, the amount due could be too high.
+  const [ordersReady, setOrdersReady] = React.useState(!companyId);
+  const pricesSeeded = React.useRef(false);
   const [amountDraft, setAmountDraft] = React.useState('');
   const [processing, setProcessing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -123,12 +143,21 @@ export function AppointmentPaymentPanel({
   const [availableByProduct, setAvailableByProduct] = React.useState<Record<string, number>>({});
 
   const reloadOrders = React.useCallback(async () => {
-    if (!companyId) return;
+    if (!companyId) return false;
     try {
       const items = await fetchAppointmentPaymentItems(companyId, [appointment.id]);
-      setPriorOrders(ordersForAppointment(items, appointment.id));
+      const orders = ordersForAppointment(items, appointment.id);
+      setPriorOrders(orders);
+      if (!pricesSeeded.current) {
+        pricesSeeded.current = true;
+        setServiceLines((lines) => withSoldPrices(lines, orders));
+      }
+      return true;
     } catch {
       // Keep the local payment state if a refresh is temporarily unavailable.
+      return false;
+    } finally {
+      setOrdersReady(true);
     }
   }, [appointment.id, companyId]);
 
@@ -251,13 +280,17 @@ export function AppointmentPaymentPanel({
   const tax =
     serviceLines.reduce((sum, line) => sum + lineTax(line), 0) +
     productLines.reduce((sum, line) => sum + lineTax(line), 0);
-  const balance = checkoutBalance(total, priorOrders);
-  const alreadySettled = total > 0 && balance.remainder <= 0.001;
+  // Products from an earlier checkout stay on that order. They count towards the bill but are not sold again.
+  const earlierProducts = soldProducts(priorOrders);
+  const billTotal = Math.round((total + earlierProducts.reduce((sum, line) => sum + Number(line.total ?? 0), 0)) * 100) / 100;
+  const balance = checkoutBalance(billTotal, priorOrders);
+  const alreadySettled = billTotal > 0 && balance.remainder <= 0.001;
   const amount = amountDraft || (alreadySettled ? '' : balance.remainder.toFixed(2));
   const amountValue = Number(amount.replace(',', '.'));
   const hasItems = serviceLines.length > 0 || productLines.length > 0;
   const canSubmit =
     canCheckout &&
+    ordersReady &&
     hasItems &&
     Number.isFinite(amountValue) &&
     amountValue > 0 &&
@@ -496,6 +529,9 @@ export function AppointmentPaymentPanel({
         paymentType,
         amount: amountValue,
       });
+      // The order now holds these products, so leaving them in the cart would sell them twice.
+      const refreshed = await reloadOrders();
+      if (refreshed) setProductLines([]);
       if (result.amountPaid <= 0) {
         setError(t('checkout.failedToComplete'));
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -504,13 +540,12 @@ export function AppointmentPaymentPanel({
       const collectedNow = Math.round((balance.collected + result.amountPaid) * 100) / 100;
       publishPayments(companyId, {
         [appointment.id]: {
-          status: collectedNow + 0.001 >= total ? 'paid' : 'partial',
+          status: collectedNow + 0.001 >= billTotal ? 'paid' : 'partial',
           amountPaid: collectedNow,
-          totalAmount: total,
+          totalAmount: billTotal,
         },
       });
       setAmountDraft('');
-      await reloadOrders();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('checkout.failedToComplete'));
@@ -520,7 +555,7 @@ export function AppointmentPaymentPanel({
     }
   };
 
-  const due = balance.collected > 0 ? balance.remainder : total;
+  const due = balance.collected > 0 ? balance.remainder : billTotal;
   const showBreakdown = discount > 0 || tax > 0 || balance.collected > 0;
   const payLabel = t('checkout.payAmount', { amount: money(amountValue) });
 
@@ -528,7 +563,7 @@ export function AppointmentPaymentPanel({
     return (
       <View style={styles.readonly}>
         <Text style={[styles.dueLabel, { color: theme.muted }]}>{t('checkout.total')}</Text>
-        <Text style={[styles.dueValue, { color: theme.text }]}>{money(total)}</Text>
+        <Text style={[styles.dueValue, { color: theme.text }]}>{money(billTotal)}</Text>
       </View>
     );
   }
@@ -549,10 +584,17 @@ export function AppointmentPaymentPanel({
           )}
         </View>
 
-        {alreadySettled && productLines.length === 0 ? null : (
+        {alreadySettled && productLines.length === 0 && earlierProducts.length === 0 ? null : (
         <View style={styles.section}>
           <SectionHeader title={t('checkout.products')} />
           <ListGroup inset={16}>
+            {earlierProducts.map((line) => (
+              <DetailRow
+                key={`sold-${line.product_id}`}
+                label={`${line.product?.name || t('products.unnamed')}${(line.quantity ?? 1) > 1 ? ` × ${line.quantity}` : ''}`}
+                value={money(Number(line.total ?? 0))}
+              />
+            ))}
             {productLines.map((line) => renderProductLine(line))}
             {alreadySettled ? null : (
               <>

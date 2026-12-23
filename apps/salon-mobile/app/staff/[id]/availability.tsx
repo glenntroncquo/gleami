@@ -414,34 +414,45 @@ function DayRow({
   return (
     <View style={[styles.day, separated && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}>
       <View style={styles.dayLine}>
-        <Switch
-          value={state.working}
-          onValueChange={onToggle}
-          trackColor={{ false: theme.border, true: theme.tint }}
-          accessibilityLabel={name}
-        />
-        <Text style={[styles.dayName, { color: state.working ? theme.text : theme.muted }]} numberOfLines={1}>
-          {name}
-        </Text>
-        {state.working && slots[0] ? (
-          <SlotTimes
-            slot={slots[0]}
-            onPick={(edge, minutes, label) => onPick(slots[0].key, edge, minutes, label)}
-            onRemove={slots.length > 1 ? () => onRemove(slots[0].key) : undefined}
+        <View style={styles.dayLead}>
+          <Switch
+            value={state.working}
+            onValueChange={onToggle}
+            trackColor={{ false: theme.border, true: theme.tint }}
+            accessibilityLabel={name}
+            style={styles.daySwitch}
           />
-        ) : null}
-        {!state.working ? <Text style={[styles.off, { color: theme.muted }]}>{t('staff.off')}</Text> : null}
-        {canAdd && slots.length === 1 ? <IconButton name="add" label={t('staff.addBlock')} onPress={onAdd} /> : null}
+          <Text style={[styles.dayName, { color: state.working ? theme.text : theme.muted }]} numberOfLines={1}>
+            {name}
+          </Text>
+        </View>
+        {state.working ? (
+          <View>
+            {slots.map((slot) => (
+              <SlotTimes
+                key={slot.key}
+                slot={slot}
+                onPick={(edge, minutes, label) => onPick(slot.key, edge, minutes, label)}
+                action={
+                  slots.length > 1 ? (
+                    <IconButton name="close" label={t('staff.removeBlock')} onPress={() => onRemove(slot.key)} />
+                  ) : canAdd ? (
+                    <IconButton name="add" label={t('staff.addBlock')} onPress={onAdd} />
+                  ) : null
+                }
+              />
+            ))}
+            {canAdd && slots.length > 1 ? (
+              <Pressable accessibilityRole="button" onPress={onAdd} style={styles.addBlock}>
+                <AppIcon name="add" size={14} color={theme.muted} />
+                <Text style={[styles.addBlockText, { color: theme.muted }]} numberOfLines={1}>{t('staff.addBlock')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : (
+          <Text style={[styles.off, { color: theme.muted }]}>{t('staff.off')}</Text>
+        )}
       </View>
-
-      {state.working
-        ? slots.slice(1).map((slot, index) => (
-            <View key={slot.key} style={styles.extraLine}>
-              <SlotTimes slot={slot} onPick={(edge, minutes, label) => onPick(slot.key, edge, minutes, label)} onRemove={() => onRemove(slot.key)} />
-              {canAdd && index === slots.length - 2 ? <IconButton name="add" label={t('staff.addBlock')} onPress={onAdd} /> : null}
-            </View>
-          ))
-        : null}
 
       {issueText ? <Text style={[styles.issue, { color: theme.error }]}>{issueText}</Text> : null}
     </View>
@@ -451,11 +462,11 @@ function DayRow({
 function SlotTimes({
   slot,
   onPick,
-  onRemove,
+  action,
 }: {
   slot: ScheduleSlot;
   onPick: (edge: 'start' | 'end', minutes: number, label: string) => void;
-  onRemove?: () => void;
+  action: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -464,7 +475,8 @@ function SlotTimes({
       <TimePill label={t('appointment.starts')} value={formatClock(slot.start)} onPress={() => onPick('start', slot.start, t('appointment.starts'))} />
       <Text style={[styles.dash, { color: theme.muted }]}>–</Text>
       <TimePill label={t('appointment.ends')} value={formatClock(slot.end)} onPress={() => onPick('end', slot.end, t('appointment.ends'))} />
-      {onRemove ? <IconButton name="close" label={t('staff.removeBlock')} onPress={onRemove} /> : null}
+      {/* Always rendered, so the times keep the same columns with or without a button. */}
+      <View style={styles.slotAction}>{action}</View>
     </View>
   );
 }
@@ -475,10 +487,10 @@ function TimePill({ label, value, onPress }: { label: string; value: string; onP
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label} ${value}`}
+      hitSlop={{ top: 5, bottom: 5 }}
       onPress={onPress}
       style={[styles.pill, { backgroundColor: theme.background, borderColor: theme.border }]}>
       <Text style={[styles.pillText, { color: theme.text }]}>{value}</Text>
-      <AppIcon name="expandMore" size={12} color={theme.muted} />
     </Pressable>
   );
 }
@@ -486,7 +498,7 @@ function TimePill({ label, value, onPress }: { label: string; value: string; onP
 function IconButton({ name, label, onPress }: { name: 'add' | 'close'; label: string; onPress: () => void }) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={styles.iconButton}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={{ left: 2, right: 8 }} onPress={onPress} style={styles.iconButton}>
       <AppIcon name={name} size={16} color={theme.muted} />
     </Pressable>
   );
@@ -497,24 +509,28 @@ const styles = StyleSheet.create({
   content: { paddingTop: 4, gap: 16 },
   card: { borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden' },
   day: { paddingLeft: 12, paddingRight: 8, paddingVertical: 5 },
-  dayLine: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dayLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  dayLead: { flex: 1, height: 40, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // RN's iOS Switch defaults to alignSelf: 'flex-start', which ignores the row's centring.
+  daySwitch: { alignSelf: 'center' },
   dayName: { flex: 1, fontSize: 16, fontWeight: '600' },
-  times: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  extraLine: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3 },
+  times: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  slotAction: { width: 34 },
   dash: { fontSize: 14, fontWeight: '500' },
-  off: { fontSize: 15, fontWeight: '500', marginRight: 8 },
+  // Right margin lines the label up with the add/remove icons below and above it.
+  off: { fontSize: 15, lineHeight: 40, fontWeight: '500', marginRight: 9 },
   pill: {
     minHeight: 30,
     borderRadius: 15,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingLeft: 8,
-    paddingRight: 4,
-    flexDirection: 'row',
+    paddingHorizontal: 9,
     alignItems: 'center',
-    gap: 1,
   },
   pillText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  iconButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { minWidth: 34, height: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  // Left padding matches the pill, so the label starts under the start times.
+  addBlock: { minHeight: 40, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 9 },
+  addBlockText: { fontSize: 13, fontWeight: '500' },
   issue: { fontSize: 12, fontWeight: '500', paddingBottom: 4, paddingLeft: 4 },
   copyButton: { alignSelf: 'flex-start', marginTop: -6 },
   copyText: { fontSize: 14, fontWeight: '600' },

@@ -6,22 +6,16 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { AccountDeletionButton } from '@/components/account-deletion-button';
 import { FormSkeleton } from '@/components/content-skeletons';
-import { LegalLinkRows } from '@/components/legal-link-rows';
-import { ErrorBanner, FieldRow, ListGroup, ListRow, SectionHeader, TextField, useTheme, type Theme } from '@/components/ui';
+import { ErrorBanner, FieldRow, SectionHeader, TextField, useTheme, type Theme } from '@/components/ui';
 import { Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
-import { ThemePreference, useThemePreference } from '@/contexts/theme-context';
 import { fetchCompany, updateCompany } from '@/lib/api/company';
-
-const THEME_OPTIONS: ThemePreference[] = ['light', 'dark', 'system'];
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { companyId } = useAuth();
-  const { preference, setPreference } = useThemePreference();
   const theme = useTheme();
   const styles = createStyles(theme);
 
@@ -131,31 +125,6 @@ export default function SettingsScreen() {
               </View>
             </View>
           ) : null}
-
-          <View style={styles.section}>
-            <SectionHeader title={t('settings.appearance')} />
-            <ListGroup inset={14}>
-              {THEME_OPTIONS.map((option) => (
-                <ListRow
-                  key={option}
-                  title={t(`settings.theme.${option}`)}
-                  selected={preference === option}
-                  onPress={() => setPreference(option)}
-                />
-              ))}
-            </ListGroup>
-          </View>
-
-          <View style={styles.section}>
-            <LegalLinkRows />
-          </View>
-
-          <View style={styles.section}>
-            <SectionHeader title={t('account.section')} />
-            <ListGroup>
-              <AccountDeletionButton />
-            </ListGroup>
-          </View>
         </ScrollView>
       )}
     </SafeAreaView>

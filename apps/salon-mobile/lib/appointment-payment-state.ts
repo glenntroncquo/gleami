@@ -14,6 +14,16 @@ type LinkedPayment = {
   payment_method?: string | null;
   paid_at?: string | null;
 };
+/** One sold line. Products carry a `product_id`; treatments point at their visit segment. */
+export type BillLine = {
+  product_id: string | null;
+  appointment_segment_id: string | null;
+  quantity: number | null;
+  unit_price: number | null;
+  discount_amount: number | null;
+  total: number | null;
+  product?: { name: string | null } | null;
+};
 export type LinkedOrder = {
   id: string;
   payment_status: string | null;
@@ -21,6 +31,7 @@ export type LinkedOrder = {
   total_amount: number | null;
   created_at: string;
   payment?: LinkedPayment[] | LinkedPayment | null;
+  order_item?: BillLine[];
 };
 export type PaymentHistoryItem = { appointment_id: string | null; appointment_segment_id: string | null; order: LinkedOrder | LinkedOrder[] | null };
 
@@ -66,10 +77,45 @@ export function checkoutBalance(cartTotal: number, orders: LinkedOrder[]): Check
   return { bill, collected, remainder: Math.max(0, cents(bill - collected)) };
 }
 
+const byAge = (a: LinkedOrder, b: LinkedOrder) => a.created_at.localeCompare(b.created_at);
+
+/**
+ * Products already sold on a visit's orders. Older checkouts repeated the same
+ * product on every part payment, so each product counts once, at its largest.
+ */
+export function soldProducts<T extends BillLine>(orders: (Omit<LinkedOrder, 'payment' | 'order_item'> & { order_item?: T[] })[]): T[] {
+  const products = new Map<string, T>();
+  orders.forEach((order) => (order.order_item ?? []).forEach((line) => {
+    if (!line.product_id) return;
+    const known = products.get(line.product_id);
+    if (!known || cents(line.total) > cents(known.total)) products.set(line.product_id, line);
+  }));
+  return [...products.values()];
+}
+
+/** The last checked-out line for each treatment of a visit, with the price and discount staff gave it. */
+export function soldTreatments(orders: LinkedOrder[]): Map<string, BillLine> {
+  const lines = new Map<string, BillLine>();
+  [...orders].sort(byAge).forEach((order) => (order.order_item ?? []).forEach((line) => {
+    if (line.appointment_segment_id) lines.set(line.appointment_segment_id, line);
+  }));
+  return lines;
+}
+
+/** Every checkout repeats the treatments, so they count once. Products can sit on any of the orders. */
+export function visitBill(orders: LinkedOrder[]): number {
+  if (!orders.length) return 0;
+  const largest = Math.max(...orders.map((order) => cents(order.total_amount)));
+  const treatments = Math.max(...orders.map((order) =>
+    (order.order_item ?? []).filter((line) => !line.product_id).reduce((sum, line) => sum + cents(line.total), 0)));
+  const products = soldProducts(orders).reduce((sum, line) => sum + cents(line.total), 0);
+  return Math.max(largest, cents(treatments + products));
+}
+
 function visitSettlement(orders: LinkedOrder[]): AppointmentPaymentInfo {
   if (!orders.length) return { status: 'unpaid', amountPaid: null, totalAmount: null };
   const collected = cents(orders.reduce((sum, order) => sum + orderCollected(order), 0));
-  const bill = cents(Math.max(...orders.map(order => Number(order.total_amount ?? 0))));
+  const bill = visitBill(orders);
   const status: AppointmentPaymentStatus = bill > 0 && collected + 0.001 >= bill ? 'paid' : collected > 0 ? 'partial' : 'unpaid';
   return { status, amountPaid: status === 'paid' ? bill : collected, totalAmount: bill };
 }

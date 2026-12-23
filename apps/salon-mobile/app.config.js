@@ -18,10 +18,10 @@ module.exports = ({ config }) => ({
     privacyUrl:
       process.env.EXPO_PUBLIC_PRIVACY_URL ||
       config.extra?.privacyUrl ||
-      'https://booking.salonify.co/privacy',
+      'https://terms.gleami.eu/privacy-policy',
     termsUrl:
       process.env.EXPO_PUBLIC_TERMS_URL ||
       config.extra?.termsUrl ||
-      'https://booking.salonify.co/terms',
+      'https://terms.gleami.eu/terms-of-service',
   },
 });

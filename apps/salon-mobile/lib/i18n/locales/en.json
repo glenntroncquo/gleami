@@ -207,6 +207,7 @@
     "validationMissingFields": "Select a staff member, add at least one service, and choose a client or Walk-in.",
     "errorConflict": "This time conflicts with an existing appointment.",
     "errorNotAvailable": "This staff member isn't available at this time.",
+    "errorStaffInactive": "This staff member is inactive.",
     "errorInvalidSelection": "Invalid staff, service, or variant selected.",
     "errorGeneric": "Failed to create appointment. Please try again.",
     "errorUpdate": "Failed to update appointment. Please try again.",

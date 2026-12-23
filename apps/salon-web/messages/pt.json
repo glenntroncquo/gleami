@@ -1466,6 +1466,7 @@
       "slotTaken": "Este horário não está mais disponível.",
       "serviceUnavailable": "Este serviço não está mais disponível.",
       "staffNotQualified": "O membro da equipe selecionado não oferece este serviço neste local.",
+      "staffInactive": "Este membro da equipe está inativo.",
       "serviceNotAtLocation": "Este serviço não é oferecido neste local.",
       "serviceCheckedOut": "Este serviço já foi pago e não pode ser removido.",
       "invalidClient": "Este cliente não pertence a este salão. Pesquise o cliente novamente.",

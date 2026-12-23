@@ -41,6 +41,23 @@ export const staffRepository = {
     return (data ?? []).map(toStaff);
   },
 
+  /** Which of these staff members are switched off and cannot be booked. */
+  async findInactiveIds(staffIds: string[]): Promise<Set<string>> {
+    if (staffIds.length === 0) return new Set();
+
+    const { data, error } = await supabaseAdmin
+      .from("staff")
+      .select("id")
+      .in("id", staffIds)
+      .eq("status", "Inactive");
+
+    if (error) {
+      throw new RepositoryError("Failed to fetch inactive staff", { cause: error });
+    }
+
+    return new Set((data ?? []).map((row) => row.id));
+  },
+
   async findIdsBySlugs(companyId: string, slugs: string[]): Promise<string[]> {
     const { data, error } = await supabaseAdmin
       .from("staff")

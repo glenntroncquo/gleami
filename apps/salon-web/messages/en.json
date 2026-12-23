@@ -1466,6 +1466,7 @@
       "slotTaken": "This time slot is no longer available.",
       "serviceUnavailable": "This service is no longer available.",
       "staffNotQualified": "The selected staff member doesn't offer this service at this location.",
+      "staffInactive": "This staff member is inactive.",
       "serviceNotAtLocation": "This service isn't offered at this location.",
       "serviceCheckedOut": "This service has already been checked out and can't be removed.",
       "invalidClient": "This client doesn't belong to this salon. Search for the client again.",

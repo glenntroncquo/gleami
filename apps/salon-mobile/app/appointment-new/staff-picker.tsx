@@ -13,7 +13,7 @@ import { ListGroup, ListRow, ScreenTitle, useTheme } from '@/components/ui';
 import { Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
-import { fetchStaff, StaffMember } from '@/lib/api/calendar';
+import { bookableStaff, fetchStaff, StaffMember } from '@/lib/api/calendar';
 
 import { APPOINTMENT_DRAFT_EVENTS } from '@/lib/appointment-draft';
 
@@ -35,10 +35,10 @@ export default function StaffPickerScreen() {
   React.useEffect(() => {
     if (!companyId || !locationId) return;
     fetchStaff(companyId, locationId)
-      .then(setStaffList)
+      .then((staff) => setStaffList(bookableStaff(staff, selectedStaffId)))
       .catch(() => setStaffList([]))
       .finally(() => setLoading(false));
-  }, [companyId, locationId]);
+  }, [companyId, locationId, selectedStaffId]);
 
   const selectStaff = React.useCallback(
     (id: string) => {

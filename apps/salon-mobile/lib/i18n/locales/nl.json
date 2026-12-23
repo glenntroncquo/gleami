@@ -207,6 +207,7 @@
     "validationMissingFields": "Kies een medewerker, voeg minstens één dienst toe en kies een klant of Passant.",
     "errorConflict": "Dit tijdstip botst met een bestaande afspraak.",
     "errorNotAvailable": "Deze medewerker is op dit tijdstip niet beschikbaar.",
+    "errorStaffInactive": "Deze medewerker is inactief.",
     "errorInvalidSelection": "Ongeldige medewerker, dienst of variant geselecteerd.",
     "errorGeneric": "Kan afspraak niet aanmaken. Probeer het opnieuw.",
     "errorUpdate": "Kan afspraak niet bijwerken. Probeer het opnieuw.",

@@ -421,12 +421,12 @@ function MobileStaffCard({
           <div className="flex items-center space-x-3">
             <div className="flex items-center space-x-2">
               <span className="text-sm text-muted-foreground">
-                {staff.status === "Active"
+                {staff.status !== "Inactive"
                   ? t("common.active")
                   : t("common.inactive")}
               </span>
               <Switch
-                checked={staff.status === "Active"}
+                checked={staff.status !== "Inactive"}
                 onCheckedChange={() => onToggleStatus(staff)}
                 className="data-[state=checked]:bg-emerald-500"
               />
@@ -737,7 +737,7 @@ export default function StaffPage() {
   };
 
   const handleToggleStatus = async (staff: Staff) => {
-    const newStatus = staff.status === "Active" ? "Inactive" : "Active";
+    const newStatus = staff.status === "Inactive" ? "Active" : "Inactive";
 
     try {
       const supabase = createClient();

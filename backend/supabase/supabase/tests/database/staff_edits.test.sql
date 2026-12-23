@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(29);
+select plan(39);
 
 -- Appointment and order item webhooks call external services; the
 -- transaction is rolled back, but keep them quiet anyway.
@@ -212,6 +212,92 @@ insert into call_result values ('retired_added', public.staff_update_appointment
 reset role;
 select is((select result->>'error' from call_result where name = 'retired_kept'), null, 'a retired service already on the visit can stay');
 select is((select result->>'error' from call_result where name = 'retired_added'), 'INVALID_SERVICE_VARIANT', 'a retired service cannot be moved to a new position');
+
+-- Inactive staff cannot be booked, but keep the visits they already have.
+-- The visit is on staff 2 (Cut) and staff 1 (Colour).
+update public.service_variant set is_active = true where id = '20000000-0000-4000-f000-000000000002';
+update public.staff set status = 'Inactive' where id = '20000000-0000-4000-d000-000000000002';
+create temp table visits_before as select count(*) as n from public.appointment;
+insert into call_result values ('inactive_online', public.create_appointment(
+  p_company_id := '20000000-0000-4000-b000-000000000001',
+  p_staff_id := '20000000-0000-4000-d000-000000000002',
+  p_client_id := '20000000-0000-4000-a100-000000000001',
+  p_price := 0, p_notes := null, p_duration_in_minutes := 30,
+  p_start := '2026-12-14 09:00+00', p_end := '2026-12-14 09:00+00'::timestamptz + interval '30 minutes',
+  p_actual_start := '2026-12-14 09:00+00', p_actual_end := '2026-12-14 09:00+00'::timestamptz + interval '30 minutes',
+  p_image_path := null,
+  p_segments := '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"}]',
+  p_location_id := '20000000-0000-4000-c000-000000000001'));
+insert into call_result values ('inactive_salon', public.create_appointment_staff(
+  p_company_id := '20000000-0000-4000-b000-000000000001',
+  p_staff_id := '20000000-0000-4000-d000-000000000002',
+  p_client_id := '20000000-0000-4000-a100-000000000001',
+  p_price := 0, p_notes := null, p_duration_in_minutes := 30,
+  p_start := '2026-12-14 09:00+00', p_end := '2026-12-14 09:00+00'::timestamptz + interval '30 minutes',
+  p_actual_start := '2026-12-14 09:00+00', p_actual_end := '2026-12-14 09:00+00'::timestamptz + interval '30 minutes',
+  p_image_path := null,
+  p_segments := '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"}]',
+  p_location_id := '20000000-0000-4000-c000-000000000001'));
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-a000-000000000001","role":"authenticated"}';
+insert into call_result values ('inactive_kept', public.staff_update_appointment(
+  '20000000-0000-4000-a200-000000000001', '2026-12-10 13:00',
+  '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"},{"service_variant_id":"20000000-0000-4000-f000-000000000002","staff_id":"20000000-0000-4000-d000-000000000001"}]'));
+insert into call_result values ('inactive_leaves', public.staff_update_appointment(
+  '20000000-0000-4000-a200-000000000001', '2026-12-10 13:00',
+  '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000001"},{"service_variant_id":"20000000-0000-4000-f000-000000000002","staff_id":"20000000-0000-4000-d000-000000000001"}]'));
+insert into call_result values ('inactive_moved_to', public.staff_update_appointment(
+  '20000000-0000-4000-a200-000000000001', '2026-12-10 14:00',
+  '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"},{"service_variant_id":"20000000-0000-4000-f000-000000000002","staff_id":"20000000-0000-4000-d000-000000000001"}]'));
+reset role;
+select is((select result->>'error' from call_result where name = 'inactive_online'), 'STAFF_INACTIVE', 'clients cannot book inactive staff');
+select is((select result->>'error' from call_result where name = 'inactive_salon'), 'STAFF_INACTIVE', 'the salon cannot book inactive staff');
+select is((select count(*) from public.appointment), (select n from visits_before), 'refused bookings leave no appointment behind');
+select is((select result->>'error' from call_result where name = 'inactive_kept'), null, 'a visit inactive staff already have can still be moved in time');
+select is((select result->>'error' from call_result where name = 'inactive_leaves'), null, 'a visit can be moved away from inactive staff');
+select is((select result->>'error' from call_result where name = 'inactive_moved_to'), 'STAFF_INACTIVE', 'a visit cannot be moved to inactive staff');
+select is((select start from visit), '2026-12-10 13:00'::timestamp, 'the refused move leaves the visit untouched');
+
+-- Only 'Inactive' blocks: no status and leave stay bookable.
+insert into public.staff_schedule_rule (company_id, staff_id, location_id, day_of_week, start_time, end_time)
+select '20000000-0000-4000-b000-000000000001', '20000000-0000-4000-d000-000000000002', '20000000-0000-4000-c000-000000000001', d, '08:00', '20:00'
+from generate_series(0, 6) d;
+update public.staff set status = 'On Leave' where id = '20000000-0000-4000-d000-000000000002';
+insert into call_result values ('on_leave', public.create_appointment(
+  p_company_id := '20000000-0000-4000-b000-000000000001',
+  p_staff_id := '20000000-0000-4000-d000-000000000002',
+  p_client_id := '20000000-0000-4000-a100-000000000001',
+  p_price := 0, p_notes := null, p_duration_in_minutes := 30,
+  p_start := '2026-12-14 09:00+00', p_end := '2026-12-14 09:00+00'::timestamptz + interval '30 minutes',
+  p_actual_start := '2026-12-14 09:00+00', p_actual_end := '2026-12-14 09:00+00'::timestamptz + interval '30 minutes',
+  p_image_path := null,
+  p_segments := '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"}]',
+  p_location_id := '20000000-0000-4000-c000-000000000001'));
+update public.staff set status = null where id = '20000000-0000-4000-d000-000000000002';
+insert into call_result values ('no_status', public.create_appointment(
+  p_company_id := '20000000-0000-4000-b000-000000000001',
+  p_staff_id := '20000000-0000-4000-d000-000000000002',
+  p_client_id := '20000000-0000-4000-a100-000000000001',
+  p_price := 0, p_notes := null, p_duration_in_minutes := 30,
+  p_start := '2026-12-14 11:00+00', p_end := '2026-12-14 11:00+00'::timestamptz + interval '30 minutes',
+  p_actual_start := '2026-12-14 11:00+00', p_actual_end := '2026-12-14 11:00+00'::timestamptz + interval '30 minutes',
+  p_image_path := null,
+  p_segments := '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"}]',
+  p_location_id := '20000000-0000-4000-c000-000000000001'));
+update public.staff set status = 'Active' where id = '20000000-0000-4000-d000-000000000002';
+insert into call_result values ('active_again', public.create_appointment(
+  p_company_id := '20000000-0000-4000-b000-000000000001',
+  p_staff_id := '20000000-0000-4000-d000-000000000002',
+  p_client_id := '20000000-0000-4000-a100-000000000001',
+  p_price := 0, p_notes := null, p_duration_in_minutes := 30,
+  p_start := '2026-12-14 13:00+00', p_end := '2026-12-14 13:00+00'::timestamptz + interval '30 minutes',
+  p_actual_start := '2026-12-14 13:00+00', p_actual_end := '2026-12-14 13:00+00'::timestamptz + interval '30 minutes',
+  p_image_path := null,
+  p_segments := '[{"service_variant_id":"20000000-0000-4000-f000-000000000001","staff_id":"20000000-0000-4000-d000-000000000002"}]',
+  p_location_id := '20000000-0000-4000-c000-000000000001'));
+select is((select result->>'error' from call_result where name = 'on_leave'), null, 'staff on leave stay bookable');
+select is((select result->>'error' from call_result where name = 'no_status'), null, 'staff without a status stay bookable');
+select is((select result->>'error' from call_result where name = 'active_again'), null, 'staff made active again can be booked');
 
 -- set_service_variant_phases
 set local role authenticated;

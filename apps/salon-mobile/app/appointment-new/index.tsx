@@ -18,7 +18,7 @@ import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { BookingError, createAppointment } from '@/lib/api/appointment-create';
 import { cartFromAppointment, updateAppointment } from '@/lib/api/appointment-update';
-import { fetchAppointmentById, fetchStaff, StaffMember } from '@/lib/api/calendar';
+import { bookableStaff, fetchAppointmentById, fetchStaff, StaffMember } from '@/lib/api/calendar';
 import { ClientSearchResult } from '@/lib/api/clients';
 import { COLOR_MAP, mapTreatmentColorToEventColor } from '@/lib/treatment-colors';
 
@@ -148,12 +148,18 @@ export default function NewAppointmentScreen() {
     setStaffLoading(true);
     fetchStaff(companyId, locationId)
       .then((staff) => {
-        setStaffList(staff);
-        setStaffId((current) => current ?? (staff.length === 1 ? staff[0].id : null));
+        // An existing visit keeps its person, also when they are inactive now.
+        const bookable = bookableStaff(staff);
+        setStaffList(appointmentId ? staff : bookable);
+        setStaffId((current) => {
+          const inactive = staff.some((member) => member.id === current && member.status === 'Inactive');
+          if (current && (appointmentId || !inactive)) return current;
+          return bookable.length === 1 ? bookable[0].id : null;
+        });
       })
       .catch(() => setStaffList([]))
       .finally(() => setStaffLoading(false));
-  }, [companyId, locationId]);
+  }, [companyId, locationId, appointmentId]);
 
   React.useEffect(() => {
     const clientSub = DeviceEventEmitter.addListener(APPOINTMENT_DRAFT_EVENTS.selectClient, (client: ClientSearchResult) => {
@@ -352,6 +358,8 @@ export default function NewAppointmentScreen() {
       const code = err instanceof BookingError ? err.code : null;
       if (code === 'SLOT_TAKEN' || message.includes('duplicate') || message.includes('conflict')) {
         setErrorMessage(t('appointment.errorConflict'));
+      } else if (code === 'STAFF_INACTIVE') {
+        setErrorMessage(t('appointment.errorStaffInactive'));
       } else if (message.includes('available')) {
         setErrorMessage(t('appointment.errorNotAvailable'));
       } else if (

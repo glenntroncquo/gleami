@@ -207,7 +207,7 @@ export default function StaffDetailScreen() {
           <SwitchRow
             icon="checkCircle"
             title={t('staff.active')}
-            value={status === 'Active'}
+            value={status !== 'Inactive'}
             onValueChange={(on) => setStatus(on ? 'Active' : 'Inactive')}
           />
         </ListGroup>

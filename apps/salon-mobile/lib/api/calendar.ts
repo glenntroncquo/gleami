@@ -77,6 +77,7 @@ export type StaffMember = {
   first_name: string | null;
   last_name: string | null;
   image_path: string | null;
+  status: string | null;
 };
 
 const APPOINTMENT_SELECT = `
@@ -162,13 +163,19 @@ export async function fetchAppointmentById(appointmentId: string): Promise<Appoi
   return row ? sortSegments([row])[0] : null;
 }
 
+/** Staff an appointment can go to. `keepId` stays listed: the person already on the visit. */
+export function bookableStaff(staff: StaffMember[], keepId?: string | null): StaffMember[] {
+  return staff.filter((member) => member.status !== 'Inactive' || member.id === keepId);
+}
+
+/** All staff of the location, inactive included: the calendar still shows their visits. */
 export async function fetchStaff(companyId: string, locationId?: string): Promise<StaffMember[]> {
   if (locationId) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const live = supabase as any;
     const { data: memberships, error: membershipError } = await live
       .from('location_membership')
-      .select('staff:staff_id ( id, first_name, last_name, image_path )')
+      .select('staff:staff_id ( id, first_name, last_name, image_path, status )')
       .eq('location_id', locationId)
       .eq('is_active', true);
     if (membershipError) throw membershipError;
@@ -184,7 +191,7 @@ export async function fetchStaff(companyId: string, locationId?: string): Promis
 
   const { data, error } = await supabase
     .from('staff')
-    .select('id, first_name, last_name, image_path')
+    .select('id, first_name, last_name, image_path, status')
     .eq('company_id', companyId)
     .order('first_name', { ascending: true });
 

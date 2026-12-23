@@ -206,6 +206,7 @@
     "validationMissingFields": "Selecione um funcionário, adicione pelo menos um serviço e escolha um cliente ou Sem marcação.",
     "errorConflict": "Este horário conflita com um agendamento existente.",
     "errorNotAvailable": "Este funcionário não está disponível neste horário.",
+    "errorStaffInactive": "Este funcionário está inativo.",
     "errorInvalidSelection": "Funcionário, serviço ou variante inválidos.",
     "errorGeneric": "Falha ao criar agendamento. Tente novamente.",
     "errorUpdate": "Falha ao atualizar o agendamento. Tente novamente.",

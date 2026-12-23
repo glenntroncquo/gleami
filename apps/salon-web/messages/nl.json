@@ -1466,6 +1466,7 @@
       "slotTaken": "Dit tijdslot is niet meer beschikbaar.",
       "serviceUnavailable": "Deze dienst is niet meer beschikbaar.",
       "staffNotQualified": "Het gekozen teamlid biedt deze dienst niet aan op deze locatie.",
+      "staffInactive": "Dit teamlid is inactief.",
       "serviceNotAtLocation": "Deze dienst wordt niet aangeboden op deze locatie.",
       "serviceCheckedOut": "Deze dienst is al afgerekend en kan niet verwijderd worden.",
       "invalidClient": "Deze klant hoort niet bij dit salon. Zoek de klant opnieuw op.",

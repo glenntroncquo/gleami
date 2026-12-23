@@ -12,5 +12,5 @@ export async function listStaffHandler(
     ? await locationRepository.findStaffIdsForLocation(location.locationId)
     : undefined;
   const entities = await staffRepository.findManyByCompanyId(input.companyId, staffIds);
-  return entities.map(toStaffListItemDto);
+  return entities.filter((staff) => staff.status !== "Inactive").map(toStaffListItemDto);
 }

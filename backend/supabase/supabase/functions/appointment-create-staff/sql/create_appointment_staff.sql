@@ -1,5 +1,5 @@
 -- Reference copy only; do not apply this file.
--- Canonical source: supabase/migrations/20261222150000_walk_in_visits.sql
+-- Canonical source: supabase/migrations/20261223100000_inactive_staff_not_bookable.sql
 -- (a walk-in is a visit without a client; clients belong to one salon).
 
 CREATE OR REPLACE FUNCTION public.create_appointment_staff(p_company_id uuid, p_staff_id uuid, p_client_id uuid, p_price numeric, p_notes text, p_duration_in_minutes integer, p_start timestamp with time zone, p_end timestamp with time zone, p_actual_start timestamp with time zone, p_actual_end timestamp with time zone, p_image_path text, p_segments jsonb, p_staff_notes text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_phone text DEFAULT NULL::text, p_location_id uuid DEFAULT NULL::uuid)
@@ -190,6 +190,16 @@ begin
     ) then
       delete from public.appointment where id = v_appointment_id;
       return jsonb_build_object('error', 'INVALID_STAFF');
+    end if;
+
+    if exists (
+      select 1
+      from public.staff st
+      where st.id = v_segment_staff_id
+        and st.status = 'Inactive'
+    ) then
+      delete from public.appointment where id = v_appointment_id;
+      return jsonb_build_object('error', 'STAFF_INACTIVE');
     end if;
 
     if not exists (

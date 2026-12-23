@@ -1,4 +1,5 @@
 import {
+  bookableStaff,
   eligibleStaffFor,
   staffIdIfEligible,
   staffOptionsForSelect,
@@ -53,6 +54,23 @@ function run() {
     ),
     ["cindy"],
     "service assignments filter when no variant links match",
+  );
+
+  const team = [
+    { id: "active", status: "Active" },
+    { id: "unset", status: null },
+    { id: "leave", status: "On Leave" },
+    { id: "off", status: "Inactive" },
+  ];
+  assertEqual(
+    bookableStaff(team).map((s) => s.id),
+    ["active", "unset", "leave"],
+    "inactive staff cannot be picked",
+  );
+  assertEqual(
+    bookableStaff(team, ["off"]).map((s) => s.id),
+    ["active", "unset", "leave", "off"],
+    "inactive staff stay on a visit they already have",
   );
 
   assertEqual(

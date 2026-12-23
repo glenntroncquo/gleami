@@ -13,6 +13,19 @@ export type StaffServiceVariantLink = {
 };
 
 /**
+ * Staff an appointment can go to. Someone made inactive is only kept on the
+ * visits they already have (`visitStaffIds`).
+ */
+export function bookableStaff<T extends EligibilityStaff & { status: string | null }>(
+  staffList: T[],
+  visitStaffIds: string[] = [],
+): T[] {
+  return staffList.filter(
+    (staff) => staff.status !== "Inactive" || visitStaffIds.includes(staff.id),
+  );
+}
+
+/**
  * Staff who can perform a catalog selection.
  * Variant assignments win when present; otherwise service assignments.
  * With no catalog selection (or no assignments), every staff member is eligible

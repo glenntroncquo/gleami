@@ -1,6 +1,7 @@
 import { parseISO, isBefore, endOfMonth, addMonths, differenceInDays, eachDayOfInterval, getDay } from "date-fns";
 import { resolveBookingLocation } from "../../../location/resolve.ts";
 import { serviceRepository } from "../../../service/repository.ts";
+import { staffRepository } from "../../../staff/repository.ts";
 import { appointmentRepository } from "../../repository.ts";
 import {
   calculateAvailableSlots,
@@ -147,6 +148,9 @@ export async function getAvailabilityHandler(
     const staffIds = [...(intersection ?? [])].filter((id) => !requestedFilter || requestedFilter.has(id));
     assignments = staffIds.map((staffId) => input.services.map(() => staffId));
   }
+
+  const inactiveStaffIds = await staffRepository.findInactiveIds([...new Set(assignments.flat())]);
+  assignments = assignments.filter((staffIds) => !staffIds.some((id) => inactiveStaffIds.has(id)));
 
   if (assignments.length === 0) {
     return {};

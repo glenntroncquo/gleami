@@ -157,6 +157,7 @@ import {
   pickedClientId,
 } from "@/lib/api/calendar/mutations/create-staff-appointment";
 import {
+  bookableStaff,
   eligibleStaffFor,
   staffIdIfEligible,
   staffOptionsForSelect,
@@ -179,6 +180,7 @@ interface Staff {
   last_name: string | null;
   image_path: string | null;
   user_id: string | null;
+  status: string | null;
 }
 
 function activateWithKeyboard(event: KeyboardEvent<HTMLElement>) {
@@ -583,9 +585,17 @@ export function AppointmentSheet({
         })()
       : null;
 
+  const pickableStaff = bookableStaff(
+    staffList,
+    appointmentRecordId && event
+      ? [event.staff?.id, ...(event.services ?? []).map((s) => s.staffId)].filter(
+          (id): id is string => Boolean(id),
+        )
+      : [],
+  );
   const visitStaffOptions = staffOptionsForSelect(
     eligibleStaffFor(
-      staffList,
+      pickableStaff,
       selectedServiceId,
       selectedServiceVariantId,
       staffServiceLinks,
@@ -1999,7 +2009,7 @@ export function AppointmentSheet({
         ? current?.staffId || selectedStaffId
         : selectedStaffId || current?.staffId) || "",
       eligibleStaffFor(
-        staffList,
+        pickableStaff,
         newTreatmentId,
         newPriceOptionId,
         staffServiceLinks,
@@ -2685,7 +2695,7 @@ export function AppointmentSheet({
 
       let staffQuery = supabase
         .from("staff")
-        .select("id, first_name, last_name, image_path, user_id")
+        .select("id, first_name, last_name, image_path, user_id, status")
         .eq("company_id", companyId);
       let skipStaffQuery = false;
       if (locationId) {
@@ -2793,10 +2803,23 @@ export function AppointmentSheet({
     }
   }, [companyId, isOpen, locationId]);
 
+  // A new visit cannot start on someone inactive (their calendar column still shows).
+  useEffect(() => {
+    if (!isOpen || appointmentRecordId || !selectedStaffId) return;
+    const selected = staffList.find((staff) => staff.id === selectedStaffId);
+    if (!selected || bookableStaff([selected]).length > 0) return;
+    setSelectedStaffId("");
+    setAppointmentServices((prev) =>
+      prev.map((item) =>
+        item.staffId === selected.id ? { ...item, staffId: "" } : item,
+      ),
+    );
+  }, [isOpen, appointmentRecordId, selectedStaffId, staffList]);
+
   // New visits start on the signed-in staff member when they belong to this salon.
   useEffect(() => {
     if (!isOpen || appointmentRecordId || selectedStaffId || !user?.id) return;
-    const mine = staffList.find((staff) => staff.user_id === user.id);
+    const mine = bookableStaff(staffList).find((staff) => staff.user_id === user.id);
     if (!mine) return;
     setSelectedStaffId(mine.id);
     setAppointmentServices((prev) =>

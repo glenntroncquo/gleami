@@ -1,5 +1,9 @@
 -- Walk-in visits (#121).
 --
+-- Replaces 20261222150000_walk_in_visits.sql, which production never applied:
+-- later migrations were already on the remote database, so db push refused
+-- the older file. This timestamp is after those migrations.
+--
 -- A walk-in is a visit without a client: appointment.client_id is null and
 -- the name staff typed lives on the visit in booked_contact. Before this, a
 -- staff booking without an email created a new "Walk-in Client" row on every
@@ -443,7 +447,8 @@ $function$;
 --   p_client_id given     -> that client (unchanged behavior)
 --   neither               -> the current client stays; on a walk-in the typed
 --                            names update booked_contact
-drop function public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid);
+drop function if exists public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid);
+drop function if exists public.staff_update_appointment(uuid, timestamp without time zone, jsonb, uuid, text, text, text, text, uuid, boolean, text, text);
 
 create function public.staff_update_appointment(
   p_appointment_id uuid,

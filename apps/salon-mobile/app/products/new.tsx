@@ -17,7 +17,10 @@ import {
   createProductLine,
   fetchProductCategories,
   fetchProductLines,
+  type ProductKind,
+  type ProductUnit,
 } from '@/lib/api/products';
+import { withLine } from '@/lib/product-lines';
 
 const BARCODE_SCAN_EVENT = 'product-barcode-scanned';
 
@@ -49,6 +52,9 @@ export default function NewProductScreen() {
   const [active, setActive] = React.useState(true);
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
   const [lineId, setLineId] = React.useState<string | null>(null);
+  const [kind, setKind] = React.useState<ProductKind>('retail');
+  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('ml');
+  const [contentSize, setContentSize] = React.useState('');
   const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
   const [lines, setLines] = React.useState<ProductTaxonomyRow[]>([]);
   const [saving, setSaving] = React.useState(false);
@@ -73,6 +79,12 @@ export default function NewProductScreen() {
 
   const canSave = name.trim().length > 0 && priceInclVat.trim().length > 0 && stockQty.trim().length > 0 && !saving;
 
+  const handleCreateLine = async (newName: string) => {
+    const line = await createProductLine(companyId!, newName);
+    setLines((current) => withLine(current, line));
+    return line;
+  };
+
   const handleSave = async () => {
     if (!companyId || !canSave) return;
     setSaving(true);
@@ -94,6 +106,10 @@ export default function NewProductScreen() {
         active,
         productCategoryId: categoryId,
         productLineId: lineId,
+        kind,
+        unitOfMeasure,
+        contentSize: parseDecimal(contentSize),
+        trackInventory: true,
       }, locationId);
       if (fromStockScan === '1') {
         router.back();
@@ -159,6 +175,38 @@ export default function NewProductScreen() {
           multiline
         />
 
+        <Field label={t('products.form.kind')}>
+          <TaxonomyChipPicker
+            options={[
+              { id: 'retail', name: t('products.form.kindRetail') },
+              { id: 'professional', name: t('products.form.kindProfessional') },
+              { id: 'both', name: t('products.form.kindBoth') },
+            ]}
+            selectedId={kind}
+            onSelect={(id) => setKind((id as ProductKind) || 'retail')}
+            noneLabel={t('products.form.kindRetail')}
+            theme={theme}
+          />
+        </Field>
+        <Field label={t('products.form.unit')}>
+          <TaxonomyChipPicker
+            options={[
+              { id: 'piece', name: t('products.form.unitPiece') },
+              { id: 'ml', name: t('products.form.unitMl') },
+              { id: 'g', name: t('products.form.unitG') },
+            ]}
+            selectedId={unitOfMeasure}
+            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'ml')}
+            noneLabel={t('products.form.unitMl')}
+            theme={theme}
+          />
+        </Field>
+        <TextField
+          label={t('products.form.contentSize')}
+          value={contentSize}
+          onChangeText={setContentSize}
+          keyboardType="decimal-pad"
+        />
         <Field label={t('products.form.productCategory')}>
           <TaxonomyChipPicker
             options={categories}
@@ -178,7 +226,8 @@ export default function NewProductScreen() {
             theme={theme}
             createLabel={t('products.addLine.trigger')}
             createPlaceholder={t('products.addLine.namePlaceholder')}
-            onCreate={(newName) => createProductLine(companyId!, newName)}
+            createErrorLabel={t('products.addLine.error')}
+            onCreate={handleCreateLine}
           />
         </Field>
 

@@ -7,6 +7,7 @@ import { Alert, DeviceEventEmitter, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { BottleOpened } from '@/components/bottle-opened';
 import { FormSkeleton } from '@/components/content-skeletons';
 import { TaxonomyChipPicker } from '@/components/taxonomy-chip-picker';
 import { Colors, Design } from '@/constants/theme';
@@ -27,9 +28,13 @@ import {
   fetchProduct,
   fetchProductCategories,
   fetchProductLines,
-  generateInstoreBarcode,
   updateProduct,
+  fetchLocationReorder,
+  updateLocationReorder,
+  type ProductKind,
+  type ProductUnit,
 } from '@/lib/api/products';
+import { withLine } from '@/lib/product-lines';
 import { applyStockCount } from '@/lib/api/stock';
 
 const BARCODE_SCAN_EVENT = 'product-barcode-scanned';
@@ -61,7 +66,6 @@ export default function ProductDetailScreen() {
   const [movements, setMovements] = React.useState<InventoryMovement[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [generatingBarcode, setGeneratingBarcode] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -75,30 +79,50 @@ export default function ProductDetailScreen() {
   const [active, setActive] = React.useState(true);
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
   const [lineId, setLineId] = React.useState<string | null>(null);
+  const [kind, setKind] = React.useState<ProductKind>('retail');
+  const [unitOfMeasure, setUnitOfMeasure] = React.useState<ProductUnit>('ml');
+  const [contentSize, setContentSize] = React.useState('');
+  const [reorderPoint, setReorderPoint] = React.useState('');
+  const [reorderQty, setReorderQty] = React.useState('');
   const [categories, setCategories] = React.useState<ProductTaxonomyRow[]>([]);
   const [lines, setLines] = React.useState<ProductTaxonomyRow[]>([]);
 
   const [stockQty, setStockQty] = React.useState('0');
   const stockDirtyRef = React.useRef(false);
 
-  const loadStock = React.useCallback(async (productId: string) => {
-    const defaultVariant = await fetchDefaultVariant(productId);
-    setVariant(defaultVariant);
-    if (!defaultVariant || !locationId) {
-      setLocationStock(null);
-      setMovements([]);
-      return;
-    }
+  const loadLevels = React.useCallback(async (variantId: string, stockLocationId: string) => {
     const [stock, history] = await Promise.all([
-      fetchLocationStock(defaultVariant.id, locationId),
-      fetchMovements(defaultVariant.id, locationId),
+      fetchLocationStock(variantId, stockLocationId),
+      fetchMovements(variantId, stockLocationId),
     ]);
     setLocationStock(stock);
     if (!stockDirtyRef.current) {
       setStockQty(String(stock?.on_hand ?? 0));
     }
     setMovements(history);
-  }, [locationId]);
+  }, []);
+
+  const loadStock = React.useCallback(async (productId: string) => {
+    const defaultVariant = await fetchDefaultVariant(productId);
+    setVariant(defaultVariant);
+    if (defaultVariant) {
+      setUnitOfMeasure(
+        defaultVariant.unit_of_measure === 'piece' || defaultVariant.unit_of_measure === 'g'
+          ? defaultVariant.unit_of_measure
+          : 'ml',
+      );
+      setContentSize(defaultVariant.content_size == null ? '' : String(defaultVariant.content_size));
+    }
+    if (!defaultVariant || !locationId) {
+      setLocationStock(null);
+      setMovements([]);
+      return;
+    }
+    await loadLevels(defaultVariant.id, locationId);
+    const reorder = await fetchLocationReorder(defaultVariant.id, locationId);
+    setReorderPoint(reorder.reorderPoint == null ? '' : String(reorder.reorderPoint));
+    setReorderQty(reorder.reorderQty == null ? '' : String(reorder.reorderQty));
+  }, [loadLevels, locationId]);
 
   const load = React.useCallback(async () => {
     if (!id) return;
@@ -119,6 +143,7 @@ export default function ProductDetailScreen() {
       setActive(data.active ?? true);
       setCategoryId(data.product_category_id);
       setLineId(data.product_line_id);
+      setKind(data.kind === 'professional' || data.kind === 'both' ? data.kind : 'retail');
       await loadStock(data.id);
       setErrorMessage(null);
     } catch {
@@ -164,6 +189,12 @@ export default function ProductDetailScreen() {
     !saving &&
     (!tracksStock || (parsedStockQty != null && parsedStockQty >= 0));
 
+  const handleCreateLine = async (newName: string) => {
+    const line = await createProductLine(companyId!, newName);
+    setLines((current) => withLine(current, line));
+    return line;
+  };
+
   const handleSave = async () => {
     if (!id || !canSave) return;
     setSaving(true);
@@ -193,7 +224,20 @@ export default function ProductDetailScreen() {
         active,
         productCategoryId: categoryId,
         productLineId: lineId,
+        kind,
+        unitOfMeasure,
+        contentSize: parseDecimal(contentSize),
+        trackInventory: true,
       });
+      if (variant && locationId && companyId) {
+        await updateLocationReorder({
+          variantId: variant.id,
+          locationId,
+          companyId,
+          reorderPoint: parseDecimal(reorderPoint),
+          reorderQty: parseDecimal(reorderQty),
+        });
+      }
       router.back();
     } catch {
       setErrorMessage(t('products.failedToSave'));
@@ -273,21 +317,6 @@ export default function ProductDetailScreen() {
             </Pressable>
           </View>
         </Field>
-        {!barcode.trim() ? (
-          <Button
-            label={t('products.generateBarcode')}
-            variant="secondary"
-            loading={generatingBarcode}
-            onPress={() => {
-              if (!id) return;
-              setGeneratingBarcode(true);
-              generateInstoreBarcode(id)
-                .then(setBarcode)
-                .catch(() => setErrorMessage(t('products.generateBarcodeFailed')))
-                .finally(() => setGeneratingBarcode(false));
-            }}
-          />
-        ) : null}
 
         <TextField
           label={t('products.form.description')}
@@ -297,6 +326,50 @@ export default function ProductDetailScreen() {
           multiline
         />
 
+        <Field label={t('products.form.kind')}>
+          <TaxonomyChipPicker
+            options={[
+              { id: 'retail', name: t('products.form.kindRetail') },
+              { id: 'professional', name: t('products.form.kindProfessional') },
+              { id: 'both', name: t('products.form.kindBoth') },
+            ]}
+            selectedId={kind}
+            onSelect={(id) => setKind((id as ProductKind) || 'retail')}
+            noneLabel={t('products.form.kindRetail')}
+            theme={theme}
+          />
+        </Field>
+        <Field label={t('products.form.unit')}>
+          <TaxonomyChipPicker
+            options={[
+              { id: 'piece', name: t('products.form.unitPiece') },
+              { id: 'ml', name: t('products.form.unitMl') },
+              { id: 'g', name: t('products.form.unitG') },
+            ]}
+            selectedId={unitOfMeasure}
+            onSelect={(id) => setUnitOfMeasure((id as ProductUnit) || 'ml')}
+            noneLabel={t('products.form.unitMl')}
+            theme={theme}
+          />
+        </Field>
+        <TextField
+          label={t('products.form.contentSize')}
+          value={contentSize}
+          onChangeText={setContentSize}
+          keyboardType="decimal-pad"
+        />
+        <TextField
+          label={t('products.form.reorderPoint')}
+          value={reorderPoint}
+          onChangeText={setReorderPoint}
+          keyboardType="decimal-pad"
+        />
+        <TextField
+          label={t('products.form.reorderQty')}
+          value={reorderQty}
+          onChangeText={setReorderQty}
+          keyboardType="decimal-pad"
+        />
         <Field label={t('products.form.productCategory')}>
           <TaxonomyChipPicker
             options={categories}
@@ -316,7 +389,8 @@ export default function ProductDetailScreen() {
             theme={theme}
             createLabel={t('products.addLine.trigger')}
             createPlaceholder={t('products.addLine.namePlaceholder')}
-            onCreate={(newName) => createProductLine(companyId!, newName)}
+            createErrorLabel={t('products.addLine.error')}
+            onCreate={handleCreateLine}
           />
         </Field>
 
@@ -354,6 +428,14 @@ export default function ProductDetailScreen() {
               setStockQty(value);
             }}
             keyboardType="decimal-pad"
+          />
+        ) : null}
+
+        {id && variant && locationId && kind !== 'retail' ? (
+          <BottleOpened
+            productId={id}
+            locationId={locationId}
+            onChange={() => void loadLevels(variant.id, locationId).catch(() => {})}
           />
         ) : null}
 

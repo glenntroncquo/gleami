@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/app-icon';
 import { EmptyState } from '@/components/empty-state';
 import { Pressable } from '@/components/pressable-scale';
-import { Button, ErrorBanner, ListGroup, ListRow, SectionHeader, TextField } from '@/components/ui';
+import { Button, DetailRow, ErrorBanner, ListGroup, ListRow, SectionHeader, TextField } from '@/components/ui';
 import { Colors, Design } from '@/constants/theme';
 import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -115,7 +115,6 @@ export function AppointmentPaymentPanel({
   const [priceDraft, setPriceDraft] = React.useState('');
   const [discountDraft, setDiscountDraft] = React.useState('');
   const [paymentType, setPaymentType] = React.useState<CheckoutPaymentType>('cash');
-  const [customAmount, setCustomAmount] = React.useState(false);
   const [priorOrders, setPriorOrders] = React.useState<LinkedOrder[]>([]);
   const [amountDraft, setAmountDraft] = React.useState('');
   const [processing, setProcessing] = React.useState(false);
@@ -253,17 +252,24 @@ export function AppointmentPaymentPanel({
     serviceLines.reduce((sum, line) => sum + lineTax(line), 0) +
     productLines.reduce((sum, line) => sum + lineTax(line), 0);
   const balance = checkoutBalance(total, priorOrders);
-  const amount = amountDraft || balance.remainder.toFixed(2);
+  const alreadySettled = total > 0 && balance.remainder <= 0.001;
+  const amount = amountDraft || (alreadySettled ? '' : balance.remainder.toFixed(2));
   const amountValue = Number(amount.replace(',', '.'));
   const hasItems = serviceLines.length > 0 || productLines.length > 0;
-  const alreadySettled = total > 0 && balance.remainder <= 0.001;
   const canSubmit =
     canCheckout &&
     hasItems &&
     Number.isFinite(amountValue) &&
-    amountValue >= 0 &&
-    !processing &&
-    (alreadySettled || amountValue > 0);
+    amountValue > 0 &&
+    !processing;
+  const recordedPayments = priorOrders.flatMap((order) => {
+    const payments = !order.payment ? [] : Array.isArray(order.payment) ? order.payment : [order.payment];
+    return payments.map((payment, index) => ({
+      key: payment.id ?? `${order.id}-${index}`,
+      method: payment.payment_method ?? null,
+      amount: Number(payment.amount_gross ?? payment.amount ?? 0),
+    }));
+  });
 
   const updatePrice = (key: string, value: string) => {
     const next = Math.max(0, Math.round((Number(value.replace(',', '.')) || 0) * 100) / 100);
@@ -404,15 +410,17 @@ export function AppointmentPaymentPanel({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          accessibilityHint={t('checkout.adjustPrice')}
-          onPress={() => openLine(key, line)}
+          accessibilityHint={alreadySettled ? undefined : t('checkout.adjustPrice')}
+          onPress={() => {
+            if (!alreadySettled) openLine(key, line);
+          }}
           style={styles.lineRow}>
           <View style={styles.lineText}>
             <Text style={[styles.lineName, { color: theme.text }]} numberOfLines={2}>{line.name}</Text>
             {discounted ? <Text style={[styles.lineMeta, { color: theme.muted }]}>{t('checkout.discount')} {discountLabel(line)}</Text> : null}
           </View>
           <Text style={[styles.linePrice, { color: theme.text }]}>{money(lineTotal(line))}</Text>
-          <AppIcon name={open ? 'arrowUp' : 'arrowDown'} size={16} color={theme.muted} />
+          {alreadySettled ? null : <AppIcon name={open ? 'arrowUp' : 'arrowDown'} size={16} color={theme.muted} />}
         </Pressable>
         {open ? renderAdjuster(line, key) : null}
       </View>
@@ -430,7 +438,9 @@ export function AppointmentPaymentPanel({
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             accessibilityHint={t('checkout.adjustPrice')}
-            onPress={() => openLine(key, line)}
+            onPress={() => {
+              if (!alreadySettled) openLine(key, line);
+            }}
             style={styles.lineText}>
             <Text style={[styles.lineName, { color: theme.text }]} numberOfLines={2}>{line.name}</Text>
             {line.stockQty != null ? (
@@ -443,23 +453,27 @@ export function AppointmentPaymentPanel({
             ) : null}
             {discounted ? <Text style={[styles.lineMeta, { color: theme.muted }]}>{t('checkout.discount')} {discountLabel(line)}</Text> : null}
           </Pressable>
-          <View style={styles.qtyStepper}>
-            <Pressable
-              accessibilityLabel={line.quantity <= 1 ? t('common.delete') : t('checkout.decreaseQuantity')}
-              onPress={() => adjustQuantity(key, -1)}
-              hitSlop={6}
-              style={[styles.qtyButton, { backgroundColor: theme.surfaceRaised }]}>
-              <Text style={[styles.qtyButtonText, { color: theme.text }]}>{line.quantity <= 1 ? '×' : '−'}</Text>
-            </Pressable>
+          {alreadySettled ? (
             <Text style={[styles.qtyValue, { color: theme.text }]}>{line.quantity}</Text>
-            <Pressable
-              accessibilityLabel={t('checkout.increaseQuantity')}
-              onPress={() => adjustQuantity(key, 1)}
-              hitSlop={6}
-              style={[styles.qtyButton, { backgroundColor: theme.surfaceRaised }]}>
-              <Text style={[styles.qtyButtonText, { color: theme.text }]}>+</Text>
-            </Pressable>
-          </View>
+          ) : (
+            <View style={styles.qtyStepper}>
+              <Pressable
+                accessibilityLabel={line.quantity <= 1 ? t('common.delete') : t('checkout.decreaseQuantity')}
+                onPress={() => adjustQuantity(key, -1)}
+                hitSlop={6}
+                style={[styles.qtyButton, { backgroundColor: theme.surfaceRaised }]}>
+                <Text style={[styles.qtyButtonText, { color: theme.text }]}>{line.quantity <= 1 ? '×' : '−'}</Text>
+              </Pressable>
+              <Text style={[styles.qtyValue, { color: theme.text }]}>{line.quantity}</Text>
+              <Pressable
+                accessibilityLabel={t('checkout.increaseQuantity')}
+                onPress={() => adjustQuantity(key, 1)}
+                hitSlop={6}
+                style={[styles.qtyButton, { backgroundColor: theme.surfaceRaised }]}>
+                <Text style={[styles.qtyButtonText, { color: theme.text }]}>+</Text>
+              </Pressable>
+            </View>
+          )}
           <Text style={[styles.linePrice, { color: theme.text }]}>{money(lineTotal(line))}</Text>
         </View>
         {open ? renderAdjuster(line, key) : null}
@@ -469,12 +483,6 @@ export function AppointmentPaymentPanel({
 
   const handleComplete = async () => {
     if (!companyId || !canSubmit) return;
-    if (alreadySettled && amountValue <= 0) {
-      publishPayments(companyId, {
-        [appointment.id]: { status: 'paid', amountPaid: total, totalAmount: total },
-      });
-      return;
-    }
     setProcessing(true);
     setError(null);
     try {
@@ -514,9 +522,7 @@ export function AppointmentPaymentPanel({
 
   const due = balance.collected > 0 ? balance.remainder : total;
   const showBreakdown = discount > 0 || tax > 0 || balance.collected > 0;
-  const payLabel = alreadySettled && amountValue <= 0
-    ? t('checkout.done')
-    : t('checkout.payAmount', { amount: money(amountValue) });
+  const payLabel = t('checkout.payAmount', { amount: money(amountValue) });
 
   if (!canCheckout) {
     return (
@@ -543,25 +549,30 @@ export function AppointmentPaymentPanel({
           )}
         </View>
 
+        {alreadySettled && productLines.length === 0 ? null : (
         <View style={styles.section}>
           <SectionHeader title={t('checkout.products')} />
           <ListGroup inset={16}>
             {productLines.map((line) => renderProductLine(line))}
-            <ListRow
-              icon="add"
-              title={t('checkout.addProduct')}
-              chevron={false}
-              onPress={() => setShowProductPicker((value) => !value)}
-              expanded={showProductPicker}
-            />
-            <ListRow
-              icon="barcode"
-              title={t('checkout.scanBarcode')}
-              chevron={false}
-              onPress={() => router.push({ pathname: '/barcode-scanner', params: { event: CHECKOUT_BARCODE_EVENT } })}
-            />
+            {alreadySettled ? null : (
+              <>
+                <ListRow
+                  icon="add"
+                  title={t('checkout.addProduct')}
+                  chevron={false}
+                  onPress={() => setShowProductPicker((value) => !value)}
+                  expanded={showProductPicker}
+                />
+                <ListRow
+                  icon="barcode"
+                  title={t('checkout.scanBarcode')}
+                  chevron={false}
+                  onPress={() => router.push({ pathname: '/barcode-scanner', params: { event: CHECKOUT_BARCODE_EVENT } })}
+                />
+              </>
+            )}
           </ListGroup>
-          {showProductPicker ? (
+          {showProductPicker && !alreadySettled ? (
             <View style={styles.productPicker}>
               <TextField
                 autoFocus
@@ -589,6 +600,7 @@ export function AppointmentPaymentPanel({
             </View>
           ) : null}
         </View>
+        )}
 
         <View style={[styles.dueCard, { backgroundColor: theme.card }]}>
           {showBreakdown ? (
@@ -625,9 +637,23 @@ export function AppointmentPaymentPanel({
           <Text style={[styles.dueValue, { color: theme.text }]}>{money(due)}</Text>
         </View>
 
-        {alreadySettled ? null : (
+        {recordedPayments.length > 0 ? (
           <View style={styles.section}>
-            <SectionHeader title={t('checkout.paymentMethod')} />
+            <SectionHeader title={t('order.payments')} />
+            <ListGroup inset={16}>
+              {recordedPayments.map((payment) => (
+                <DetailRow
+                  key={payment.key}
+                  label={payment.method ? t(`checkout.paymentTypes.${payment.method}`) : t('order.payments')}
+                  value={money(payment.amount)}
+                />
+              ))}
+            </ListGroup>
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+            <SectionHeader title={alreadySettled ? t('checkout.addPayment') : t('checkout.paymentMethod')} />
             <View style={styles.methodGrid}>
               {PAYMENT_TYPES.slice(0, 2).map((type) => {
                 const selected = paymentType === type;
@@ -662,31 +688,25 @@ export function AppointmentPaymentPanel({
                 );
               })}
             </View>
-            {customAmount ? (
-              <TextField
-                label={t('checkout.amount')}
-                value={amount}
-                onChangeText={setAmountDraft}
-                keyboardType="decimal-pad"
-                autoFocus
-              />
-            ) : (
-              <Pressable accessibilityRole="button" onPress={() => setCustomAmount(true)} style={styles.otherAmount}>
-                <Text style={[styles.otherAmountLabel, { color: theme.tint }]}>{t('checkout.otherAmount')}</Text>
-              </Pressable>
-            )}
+            <TextField
+              label={t('checkout.amount')}
+              value={amount}
+              onChangeText={setAmountDraft}
+              keyboardType="decimal-pad"
+            />
           </View>
-        )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Button
-          label={payLabel}
-          onPress={handleComplete}
-          disabled={!canSubmit}
-          loading={processing}
-        />
-      </View>
+      {canSubmit || processing ? (
+        <View style={styles.footer}>
+          <Button
+            label={payLabel}
+            onPress={handleComplete}
+            disabled={!canSubmit}
+            loading={processing}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -737,7 +757,5 @@ const createStyles = (_theme: typeof Colors.light) =>
     methodGrid: { flexDirection: 'row', gap: 8 },
     method: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
     methodLabel: { fontSize: 15, fontWeight: '600' },
-    otherAmount: { alignSelf: 'center', paddingVertical: 8 },
-    otherAmountLabel: { fontSize: 15, fontWeight: '600' },
     footer: { paddingHorizontal: Design.screenPadding, paddingTop: 8, paddingBottom: 12 },
   });

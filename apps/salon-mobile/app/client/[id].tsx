@@ -1,3 +1,6 @@
+import { FicheVisitCard } from '@/components/treatment-fiche-panel';
+import { FICHE_SAVED_EVENT, type FicheSaved } from '@/hooks/use-fiche-session';
+import { fetchClientVisits, type FicheVisitPage } from '@/lib/api/treatment-fiche';
 import { useAppointmentPayments } from '@/hooks/use-appointment-payments';
 import { SwipeableRow } from '@/components/swipeable-row';
 import { ScreenScrollView as ScrollView } from '@/components/screen-scroll-view';
@@ -6,7 +9,7 @@ import { Button, DetailRow, FormFooter, ListGroup, ListRow, SectionHeader, TextF
 import type { AppointmentPaymentInfo } from '@/lib/api/orders';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { DeviceEventEmitter, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -33,6 +36,9 @@ import { appointmentToEvent } from '@/components/calendar/calendar-data';
 import { getListHeaderLabel, toDateKey, toDateKeyFromSalonClock } from '@/components/calendar/date-utils';
 import { EventItem } from '@/components/calendar/types';
 
+const FICHES_FIRST = 3;
+const FICHES_MORE = 10;
+
 export default function ClientDetailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -53,6 +59,12 @@ export default function ClientDetailScreen() {
 
   const [history, setHistory] = React.useState<EventItem[]>([]);
   const paymentStatuses = useAppointmentPayments(companyId, history.map(event => event.appointmentId));
+
+  const [fiches, setFiches] = React.useState<FicheVisitPage>({ visits: [], hasMore: false });
+  const [fichesLimit, setFichesLimit] = React.useState(FICHES_FIRST);
+  const [fichesLoading, setFichesLoading] = React.useState(false);
+  const [fichesFailed, setFichesFailed] = React.useState(false);
+  const fichesRequest = React.useRef(0);
 
   const [isEditing, setIsEditing] = React.useState(false);
   const [firstName, setFirstName] = React.useState('');
@@ -90,6 +102,35 @@ export default function ClientDetailScreen() {
       load();
     }, [load])
   );
+
+  const loadFiches = React.useCallback(async () => {
+    if (!id) return;
+    const request = ++fichesRequest.current;
+    setFichesLoading(true);
+    try {
+      const page = await fetchClientVisits({ clientId: id, onlyWithFiche: true, limit: fichesLimit });
+      if (request !== fichesRequest.current) return;
+      setFiches(page);
+      setFichesFailed(false);
+    } catch {
+      if (request === fichesRequest.current) setFichesFailed(true);
+    } finally {
+      if (request === fichesRequest.current) setFichesLoading(false);
+    }
+  }, [id, fichesLimit]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void loadFiches();
+    }, [loadFiches])
+  );
+
+  React.useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(FICHE_SAVED_EVENT, (saved: FicheSaved) => {
+      if (saved.clientId === id) void loadFiches();
+    });
+    return () => subscription.remove();
+  }, [id, loadFiches]);
 
   const startEditing = () => {
     setFirstName(client?.first_name ?? '');
@@ -205,6 +246,41 @@ export default function ClientDetailScreen() {
               <DetailRow label={t('client.phone')} value={client?.phone} />
             </ListGroup>
           )}
+
+          {fiches.visits.length > 0 || fichesFailed ? (
+            <View>
+              <SectionHeader title={t('fiche.history')} />
+              {fichesFailed ? (
+                <EmptyState
+                  compact
+                  title={t('fiche.loadFailed')}
+                  actionLabel={t('fiche.retry')}
+                  onAction={() => void loadFiches()}
+                />
+              ) : (
+                <View style={styles.fiches}>
+                  {fiches.visits.map((visit) => (
+                    <FicheVisitCard
+                      key={visit.appointmentId}
+                      visit={visit}
+                      onPress={() =>
+                        router.push({ pathname: '/appointment/[id]', params: { id: visit.appointmentId } })
+                      }
+                    />
+                  ))}
+                  {fiches.hasMore ? (
+                    <Button
+                      label={t('fiche.showEarlier')}
+                      variant="secondary"
+                      size="medium"
+                      loading={fichesLoading}
+                      onPress={() => setFichesLimit((current) => current + FICHES_MORE)}
+                    />
+                  ) : null}
+                </View>
+              )}
+            </View>
+          ) : null}
 
           <View>
             <SectionHeader title={t('client.history')} />
@@ -358,6 +434,7 @@ const createStyles = (theme: typeof Colors.light) =>
       color: theme.text,
     },
     form: { gap: 16 },
+    fiches: { gap: 10 },
     addNoteRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',

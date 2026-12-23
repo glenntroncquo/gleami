@@ -539,10 +539,10 @@ export function useEmbeddedPos({
         .eq("is_deleted", false)
         .eq("company_id", companyId);
       const [productsRes, treatmentsRes] = await Promise.all([
-        supabase
+        inventoryClient(supabase)
           .from("product")
           .select(
-            "id, name, price_gross, stock_qty, sku, vat_rate, barcode, product_line_id, product_category_id, product_line(id, name), product_category(id, name)",
+            "id, name, price_gross, stock_qty, sku, vat_rate, barcode, kind, product_line_id, product_category_id, product_line(id, name), product_category(id, name)",
           )
           .eq("active", true)
           .eq("company_id", companyId)
@@ -555,7 +555,9 @@ export function useEmbeddedPos({
       ]);
 
       const withStock = await attachLocationStock(
-        (productsRes.data || []) as PickerProduct[],
+        ((productsRes.data || []) as Array<PickerProduct & { kind?: string | null }>).filter(
+          (product) => product.kind !== "professional",
+        ),
         companyId,
         locationId,
       );
@@ -1068,7 +1070,7 @@ export function useEmbeddedPos({
   const handleSaveOrderPayment = useCallback(async () => {
     if (!selectedOrderDetail || !companyId) {
       toast.error(t("orderPanel.errors.missingOrderOrCompany"));
-      return;
+      return false;
     }
 
     setIsSavingOrderPayment(true);
@@ -1078,16 +1080,16 @@ export function useEmbeddedPos({
       if (editingPaymentId) {
         if (!editingPaymentAmount.trim()) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
         const amount = parseMoneyInput(editingPaymentAmount);
         if (amount === null || amount <= 0) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
         const originalAmount =
           orderPayments.find((p) => p.id === editingPaymentId)?.amount_gross || 0;
-        if (Math.abs(originalAmount - amount) < 0.0001) return;
+        if (Math.abs(originalAmount - amount) < 0.0001) return true;
 
         const { error: updateError } = await supabase
           .from("payment")
@@ -1098,17 +1100,17 @@ export function useEmbeddedPos({
 
         if (updateError) {
           toast.error(`${tPos("orders.error.paymentFailed")}: ${updateError.message}`);
-          return;
+          return false;
         }
       } else {
         if (!newPaymentAmount.trim()) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
         const amount = parseMoneyInput(newPaymentAmount);
         if (amount === null || amount <= 0) {
           toast.error(tPos("orders.error.invalidAmount"));
-          return;
+          return false;
         }
 
         const resolved = await resolveManualPaymentPaidAt({
@@ -1118,7 +1120,7 @@ export function useEmbeddedPos({
         });
         if ("error" in resolved) {
           toast.error(t(`orderPanel.errors.${paymentDateErrorKey(resolved.error)}`));
-          return;
+          return false;
         }
 
         const { error: insertError } = await supabase.from("payment").insert({
@@ -1136,7 +1138,7 @@ export function useEmbeddedPos({
 
         if (insertError) {
           toast.error(`${tPos("orders.error.paymentFailed")}: ${insertError.message}`);
-          return;
+          return false;
         }
       }
 
@@ -1163,9 +1165,11 @@ export function useEmbeddedPos({
       );
       resetOrderPaymentForm();
       await onHistoryRefresh?.();
+      return true;
     } catch (error) {
       console.error("Error saving order payment:", error);
       toast.error(tPos("orders.error.paymentFailed"));
+      return false;
     } finally {
       setIsSavingOrderPayment(false);
     }

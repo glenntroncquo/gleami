@@ -6,7 +6,7 @@ import {
   fetchServiceIdsForLocation,
   withLocationId,
 } from "@/lib/location";
-import { attachLocationStock } from "@/lib/inventory";
+import { attachLocationStock, inventoryClient, isSellableProductKind } from "@/lib/inventory";
 
 export function usePOSData(
   companyId: string | null,
@@ -29,14 +29,25 @@ export function usePOSData(
         setLoading(true);
         const supabase = createClient();
 
-        const { data: productsData } = await supabase
+        const { data: productsData } = await inventoryClient(supabase)
           .from("product")
-          .select("id, name, price_gross, stock_qty, sku, vat_rate, barcode")
+          .select("id, name, price_gross, stock_qty, sku, vat_rate, barcode, kind")
           .eq("active", true)
           .eq("company_id", companyId);
 
+        const sellableProducts = ((productsData || []) as Array<{
+          id: string;
+          name: string | null;
+          price_gross: number | null;
+          stock_qty: number | null;
+          sku: string | null;
+          vat_rate: number | null;
+          barcode: string | null;
+          kind?: string | null;
+        }>).filter((product) => isSellableProductKind(product.kind));
+
         const productsWithStock = await attachLocationStock(
-          productsData || [],
+          sellableProducts,
           companyId,
           locationId,
         );

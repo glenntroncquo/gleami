@@ -70,26 +70,21 @@ export const transformAppointmentToEvents = (
   const serviceNames = services.map((item) => item.name).join(", ");
   const serviceName = serviceNames || "Service";
   const serviceIds = services.map((item) => item.id);
-  const primaryColor = segments[0]?.service?.color || null;
 
   const shared = {
     appointmentId: appointment.id,
     locationId: appointment.location_id ?? null,
-    title: serviceName,
     description: `Client: ${clientName}\nService${
       services.length > 1 ? "s" : ""
     }: ${serviceName}${
       appointment.staff_notes ? `\nNotes: ${appointment.staff_notes}` : ""
     }`,
-    color: mapServiceColorToEventColor(
-      (primaryColor as ServiceColor) ?? null,
-    ),
-    serviceId: serviceIds[0],
     serviceIds,
     client: appointment.client
       ? {
           id: appointment.client.id,
           email: appointment.client.email || "",
+          phone: appointment.client.phone || "",
           first_name: appointment.client.first_name || t("common.unknown"),
           last_name: appointment.client.last_name || t("navigation.clients"),
         }
@@ -97,7 +92,6 @@ export const transformAppointmentToEvents = (
     clientName,
     isWalkIn,
     bookedContact,
-    service: services[0],
     services,
     staff_notes: appointment.staff_notes || null,
     segments: segments.map((segment) => ({
@@ -131,9 +125,38 @@ export const transformAppointmentToEvents = (
     if (!bounds) continue;
 
     const staff = segment.staff;
+    const segmentService =
+      segment.service && segment.service_variant
+        ? {
+            id: segment.service.id,
+            name: segment.service.name,
+            staffId: segment.staff_id,
+            staffName: staffName(segment.staff, "Unassigned"),
+            startsAt: segment.starts_at,
+            endsAt: segment.ends_at,
+            serviceVariant: {
+              id: segment.service_variant.id,
+              name: segment.service_variant.name,
+              price: Number(
+                segment.price ?? segment.service_variant.price ?? 0,
+              ),
+              durationInMinutes: Number(
+                segment.service_variant.client_duration_minutes ?? 0,
+              ),
+            },
+          }
+        : undefined;
+    const segmentTitle = segment.service?.name || "Service";
+
     events.push({
       ...shared,
       id: segment.id,
+      title: segmentTitle,
+      color: mapServiceColorToEventColor(
+        (segment.service?.color as ServiceColor) ?? null,
+      ),
+      serviceId: segment.service?.id || segment.service_id,
+      service: segmentService,
       start: bounds.start,
       end: bounds.end,
       visitStart: laidOut.visit?.start,

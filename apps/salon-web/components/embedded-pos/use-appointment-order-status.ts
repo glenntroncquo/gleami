@@ -8,17 +8,23 @@ export function useAppointmentOrderStatus(appointmentId: string | undefined) {
   const [hasOrder, setHasOrder] = useState(false);
   const [currentAppointmentOrder, setCurrentAppointmentOrder] =
     useState<OrderDialogData | null>(null);
+  const [isLoading, setIsLoading] = useState(Boolean(appointmentId));
 
   const fetchOrderForAppointment = useCallback(async (apptId: string) => {
-    const mapped = await fetchAppointmentOrderData(apptId);
-    if (mapped) {
-      setHasOrder(true);
-      setCurrentAppointmentOrder(mapped);
-    } else {
-      setHasOrder(false);
-      setCurrentAppointmentOrder(null);
+    setIsLoading(true);
+    try {
+      const mapped = await fetchAppointmentOrderData(apptId);
+      if (mapped) {
+        setHasOrder(true);
+        setCurrentAppointmentOrder(mapped);
+      } else {
+        setHasOrder(false);
+        setCurrentAppointmentOrder(null);
+      }
+      return mapped;
+    } finally {
+      setIsLoading(false);
     }
-    return mapped;
   }, []);
 
   const refreshOrderStatus = useCallback(() => {
@@ -34,14 +40,17 @@ export function useAppointmentOrderStatus(appointmentId: string | undefined) {
     if (!appointmentId) {
       setHasOrder(false);
       setCurrentAppointmentOrder(null);
+      setIsLoading(false);
       return;
     }
+    setIsLoading(true);
     void fetchOrderForAppointment(appointmentId);
   }, [appointmentId, fetchOrderForAppointment]);
 
   return {
     hasOrder,
     currentAppointmentOrder,
+    isLoading,
     fetchOrderForAppointment,
     refreshOrderStatus,
   };

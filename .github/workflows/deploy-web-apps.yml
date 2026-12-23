@@ -1,0 +1,133 @@
+name: Deploy Web Apps
+
+# Vercel's own Git integration is off (git.deploymentEnabled: false in each
+# vercel.json), because every push then created a deployment in all six
+# projects and Vercel counts skipped builds toward the 100 a day. This deploys
+# only the apps whose folder changed on main, so a merge costs one deployment
+# per changed app and nothing for backend or mobile changes.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/booking-web/**"
+      - "apps/booking-widget/**"
+      - "apps/marketplace-web/**"
+      - "apps/qr-web/**"
+      - "apps/salon-web/**"
+      - "apps/terms-web/**"
+      - ".github/workflows/deploy-web-apps.yml"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "App to deploy"
+        type: choice
+        default: all
+        options:
+          - all
+          - booking-web
+          - booking-widget
+          - marketplace-web
+          - qr-web
+          - salon-web
+          - terms-web
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_CLI: vercel@68.9.0
+  VERCEL_ORG_ID: team_C3eFkHPn1rChYAZVebVoEZDm
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.detect.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed apps
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_APP: ${{ inputs.app }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          all="booking-web booking-widget marketplace-web qr-web salon-web terms-web"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$INPUT_APP" = "all" ]; then selected="$all"; else selected="$INPUT_APP"; fi
+          elif [ -z "${BEFORE_SHA:-}" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            echo "No usable previous commit: deploying every app."
+            selected="$all"
+          else
+            changed="$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA")"
+            if printf '%s\n' "$changed" | grep -qx ".github/workflows/deploy-web-apps.yml"; then
+              selected="$all"
+            else
+              selected=""
+              for app in $all; do
+                if printf '%s\n' "$changed" | grep -q "^apps/${app}/"; then
+                  selected="$selected $app"
+                fi
+              done
+            fi
+          fi
+
+          json="$(printf '%s\n' $selected | jq -R . | jq -sc 'map(select(length > 0))')"
+          echo "Apps to deploy: $json"
+          echo "apps=$json" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: detect
+    if: needs.detect.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.detect.outputs.apps) }}
+    # One deploy per app at a time. A newer queued run replaces an older one,
+    # which is fine: it deploys a later commit of main.
+    concurrency:
+      group: deploy-web-${{ matrix.app }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy ${{ matrix.app }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "Missing secret VERCEL_TOKEN"
+            exit 1
+          fi
+          case "$APP" in
+            booking-web) export VERCEL_PROJECT_ID=prj_bmEbGi2d9OS28kx0lTjx69RQSbsg ;;
+            booking-widget) export VERCEL_PROJECT_ID=prj_SBjmupUbSFndWQN2j766YmW1w5Ls ;;
+            marketplace-web) export VERCEL_PROJECT_ID=prj_00zt822j8KolXHLdX8WZ5MnC84QI ;;
+            qr-web) export VERCEL_PROJECT_ID=prj_wLHXzHEJmRtcM3eLxpwbHHFIOJA5 ;;
+            salon-web) export VERCEL_PROJECT_ID=prj_UBUzKemILzZ8IzheuLt5afx8JFko ;;
+            terms-web) export VERCEL_PROJECT_ID=prj_63i6Gy7Yp7EGJ3gdG0DH28JRfZ98 ;;
+            *) echo "Unknown app $APP"; exit 1 ;;
+          esac
+          # Run from the repo root: each project builds from its Root Directory
+          # (apps/<app>) with its own Vercel settings and environment variables.
+          out="$(npx --yes "$VERCEL_CLI" deploy --prod --yes --archive=tgz --token "$VERCEL_TOKEN")"
+          # The CLI prints JSON when it is not attached to a terminal.
+          url="$(printf '%s' "$out" | jq -r '.deployment.url // empty' 2>/dev/null || true)"
+          url="${url:-$out}"
+          echo "Deployed $APP: $url"
+          echo "### $APP deployed: $url" >> "$GITHUB_STEP_SUMMARY"

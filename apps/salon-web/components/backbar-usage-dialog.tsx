@@ -60,7 +60,7 @@ export function BackbarUsageDialog({
       return;
     }
     const parsed = parsePositiveNumber(quantity);
-    if (parsed == null) {
+    if (parsed == null || !Number.isInteger(parsed)) {
       toast.error(t("products.backbar.invalidQty"));
       return;
     }

@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { addDays, startOfWeek, subDays, setHours, setMinutes } from "date-fns";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
 import { AppSidebar } from "@/components/app-sidebar";
+import { loadCalendarStaff } from "@/components/participants";
+import { useCompanyId, useLocationId } from "@/lib/company-util";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { ProtectedRoute } from "@/components/protected-route";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ type Staff = {
 
 export default function TimelinePage() {
   const t = useTranslations();
+  const companyId = useCompanyId();
+  const locationId = useLocationId();
 
   const [allStaff, setAllStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,27 +42,24 @@ export default function TimelinePage() {
 
   useEffect(() => {
     async function fetchData() {
+      if (!companyId) {
+        setAllStaff([]);
+        setLoading(false);
+        return;
+      }
       try {
-        const supabase = createClient();
-
-        // Fetch all staff for the timeline
-        const { data: staffList } = await supabase
-          .from("staff")
-          .select("id, first_name, last_name, image_path")
-          .order("first_name");
-
-        if (staffList) {
-          setAllStaff(staffList);
-        }
+        const staffList = await loadCalendarStaff(companyId, locationId);
+        setAllStaff(staffList);
       } catch (error) {
         console.error("Error fetching staff:", error);
+        setAllStaff([]);
       } finally {
         setLoading(false);
       }
     }
 
-    fetchData();
-  }, []);
+    void fetchData();
+  }, [companyId, locationId]);
 
   // Sample unavailabilities
   const sampleUnavailabilities: TimelineUnavailability[] = useMemo(() => {

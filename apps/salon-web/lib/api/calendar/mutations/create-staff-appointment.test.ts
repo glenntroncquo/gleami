@@ -152,6 +152,15 @@ function run() {
     "no code without errorKey/code",
   );
   assertEqual(
+    createStaffAppointmentErrorCode({
+      success: false,
+      error:
+        "Could not retrieve duration from service variant de1c9578-d273-4f6e-aea6-55f544151b0d",
+    }),
+    "INVALID_SERVICE_VARIANT",
+    "a deleted or inactive variant is reported as unavailable",
+  );
+  assertEqual(
     Object.prototype.hasOwnProperty.call(walkIn, "firstName"),
     false,
     "omit blank firstName",

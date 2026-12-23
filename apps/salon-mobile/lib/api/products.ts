@@ -1,3 +1,4 @@
+import { findLineByName } from '@/lib/product-lines';
 import { supabase } from '@/lib/supabase';
 
 /** Live inventory tables/RPCs exist; generated types in this repo predate them. */
@@ -25,7 +26,11 @@ export type ManagedProduct = {
   product_line_id: string | null;
   product_category: ProductTaxonomyRow | null;
   product_line: ProductTaxonomyRow | null;
+  kind?: string | null;
 };
+
+export type ProductKind = 'retail' | 'professional' | 'both';
+export type ProductUnit = 'piece' | 'ml' | 'g';
 
 export type ProductFields = {
   name: string;
@@ -40,6 +45,10 @@ export type ProductFields = {
   active: boolean;
   productCategoryId: string | null;
   productLineId: string | null;
+  kind: ProductKind;
+  unitOfMeasure: ProductUnit;
+  contentSize: number | null;
+  trackInventory: boolean;
 };
 
 export type ProductVariant = {
@@ -52,6 +61,8 @@ export type ProductVariant = {
   is_default: boolean;
   track_inventory: boolean;
   active: boolean;
+  unit_of_measure: string | null;
+  content_size: number | null;
 };
 
 export type LocationStock = {
@@ -79,7 +90,7 @@ export type AdjustStockReason =
 
 const MANAGED_PRODUCT_SELECT = `
   id, name, sku, barcode, description, cost_price, price_net, price_gross, vat_rate,
-  stock_qty, active, product_category_id, product_line_id,
+  stock_qty, active, product_category_id, product_line_id, kind,
   product_category:product_category_id ( id, name ),
   product_line:product_line_id ( id, name )
 `;
@@ -129,7 +140,7 @@ export async function findProductByBarcode(companyId: string, barcode: string): 
 export async function fetchDefaultVariant(productId: string): Promise<ProductVariant | null> {
   const { data, error } = await live
     .from('product_variant')
-    .select('id, company_id, product_id, name, sku, cost_price, is_default, track_inventory, active')
+    .select('id, company_id, product_id, name, sku, cost_price, is_default, track_inventory, active, unit_of_measure, content_size')
     .eq('product_id', productId)
     .eq('is_default', true)
     .maybeSingle();
@@ -202,20 +213,39 @@ export async function adjustStock(input: {
   };
 }
 
-export async function generateInstoreBarcode(productId: string): Promise<string> {
-  const variant = await fetchDefaultVariant(productId);
-  if (!variant) throw new Error('Default variant not found');
-  const { data, error } = await live.rpc('generate_instore_barcode', {
-    p_variant_id: variant.id,
+/** The bottle opened during a visit, if any. Undoing removes the usage, so what is left counts. */
+export async function fetchOpenedBottle(appointmentId: string, variantId: string): Promise<string | null> {
+  const { data, error } = await live
+    .from('backbar_usage')
+    .select('id')
+    .eq('appointment_id', appointmentId)
+    .eq('variant_id', variantId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id ?? null;
+}
+
+/** Takes one bottle out of stock and returns the usage, which undoBottleOpened puts back. */
+export async function recordBottleOpened(input: {
+  variantId: string;
+  locationId: string;
+  appointmentId?: string | null;
+}): Promise<string> {
+  const { data, error } = await live.rpc('record_backbar_usage', {
+    p_location_id: input.locationId,
+    p_variant_id: input.variantId,
+    p_quantity: 1,
+    p_appointment_id: input.appointmentId ?? null,
   });
   if (error) throw error;
-  if (typeof data !== 'string' || !data) throw new Error('Barcode generation failed');
-  const product = await fetchProduct(productId);
-  if (product && !product.barcode) {
-    const { error: updateError } = await supabase.from('product').update({ barcode: data }).eq('id', productId);
-    if (updateError) throw updateError;
-  }
-  return data;
+  return data.id;
+}
+
+export async function undoBottleOpened(usageId: string): Promise<void> {
+  const { error } = await live.rpc('undo_backbar_usage', { p_usage_id: usageId });
+  if (error) throw error;
 }
 
 export async function recordOpeningBalance(input: {
@@ -302,7 +332,7 @@ export async function createProduct(
   locationId?: string | null
 ): Promise<ManagedProduct> {
   const openingQty = locationId ? 0 : fields.stockQty;
-  const { data, error } = await supabase
+  const { data, error } = await live
     .from('product')
     .insert({
       company_id: companyId,
@@ -318,6 +348,7 @@ export async function createProduct(
       active: fields.active,
       product_category_id: fields.productCategoryId,
       product_line_id: fields.productLineId,
+      kind: fields.kind,
       created_at: new Date().toISOString(),
     })
     .select(MANAGED_PRODUCT_SELECT)
@@ -325,6 +356,11 @@ export async function createProduct(
 
   if (error) throw error;
   const product = data as unknown as ManagedProduct;
+  await updateDefaultVariantCatalog(product.id, {
+    unitOfMeasure: fields.unitOfMeasure,
+    contentSize: fields.contentSize,
+    trackInventory: fields.trackInventory,
+  });
   if (locationId && fields.stockQty !== 0) {
     const variant = await fetchDefaultVariant(product.id);
     if (!variant) throw new Error('Default variant not found');
@@ -339,7 +375,7 @@ export async function createProduct(
 }
 
 export async function updateProduct(productId: string, fields: Omit<ProductFields, 'stockQty'>): Promise<void> {
-  const { error } = await supabase
+  const { error } = await live
     .from('product')
     .update({
       name: fields.name,
@@ -353,10 +389,67 @@ export async function updateProduct(productId: string, fields: Omit<ProductField
       active: fields.active,
       product_category_id: fields.productCategoryId,
       product_line_id: fields.productLineId,
+      kind: fields.kind,
       updated_at: new Date().toISOString(),
     })
     .eq('id', productId);
 
+  if (error) throw error;
+  await updateDefaultVariantCatalog(productId, {
+    unitOfMeasure: fields.unitOfMeasure,
+    contentSize: fields.contentSize,
+    trackInventory: fields.trackInventory,
+  });
+}
+
+export async function updateDefaultVariantCatalog(
+  productId: string,
+  fields: { unitOfMeasure: ProductUnit; contentSize: number | null; trackInventory: boolean },
+): Promise<void> {
+  const variant = await fetchDefaultVariant(productId);
+  if (!variant) throw new Error('Default variant not found');
+  const { error } = await live
+    .from('product_variant')
+    .update({
+      unit_of_measure: fields.unitOfMeasure,
+      content_size: fields.contentSize,
+      track_inventory: fields.trackInventory,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', variant.id);
+  if (error) throw error;
+}
+
+export async function fetchLocationReorder(
+  variantId: string,
+  locationId: string,
+): Promise<{ reorderPoint: number | null; reorderQty: number | null }> {
+  const { data, error } = await live
+    .from('inventory_level')
+    .select('reorder_point, reorder_qty')
+    .eq('variant_id', variantId)
+    .eq('location_id', locationId)
+    .maybeSingle();
+  if (error) throw error;
+  return {
+    reorderPoint: data?.reorder_point ?? null,
+    reorderQty: data?.reorder_qty ?? null,
+  };
+}
+
+export async function updateLocationReorder(input: {
+  variantId: string;
+  locationId: string;
+  companyId: string;
+  reorderPoint: number | null;
+  reorderQty: number | null;
+}): Promise<void> {
+  const { error } = await live.rpc('set_location_reorder', {
+    p_variant_id: input.variantId,
+    p_location_id: input.locationId,
+    p_reorder_point: input.reorderPoint,
+    p_reorder_qty: input.reorderQty,
+  });
   if (error) throw error;
 }
 
@@ -389,7 +482,22 @@ export async function fetchProductLines(companyId: string): Promise<ProductTaxon
   return (data as unknown as ProductTaxonomyRow[] | null) ?? [];
 }
 
+/** Creates a line, or returns the one that already has this name. */
 export async function createProductLine(companyId: string, name: string): Promise<ProductTaxonomyRow> {
+  const { data: lines, error: linesError } = await supabase
+    .from('product_line')
+    .select('id, name, is_active')
+    .eq('company_id', companyId);
+  if (linesError) throw linesError;
+  const existing = findLineByName(lines ?? [], name);
+  if (existing) {
+    if (!existing.is_active) {
+      const { error } = await supabase.from('product_line').update({ is_active: true }).eq('id', existing.id);
+      if (error) throw error;
+    }
+    return { id: existing.id, name: existing.name };
+  }
+
   const { data, error } = await supabase
     .from('product_line')
     .insert({

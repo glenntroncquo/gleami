@@ -5,7 +5,8 @@ import {
   RiDeleteBinLine,
   RiLoader4Line,
 } from "@remixicon/react";
-import { ChevronDownIcon, SearchIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ type EmbeddedPosPanelProps = {
 export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
   const t = useTranslations("appointments");
   const tPos = useTranslations();
+  const [showAddPaymentForm, setShowAddPaymentForm] = useState(false);
 
   const {
     rightPanelMode,
@@ -539,6 +541,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                     onClick={() => {
                       setRightPanelMode("cart");
                       setIsPanelOpen(false);
+                      setShowAddPaymentForm(false);
                       resetOrderPaymentForm();
                     }}
                   >
@@ -638,7 +641,24 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <h4 className="text-sm font-semibold">{t("orderPanel.paymentsTitle")}</h4>
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-semibold">{t("orderPanel.paymentsTitle")}</h4>
+                      {!showAddPaymentForm ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-xs text-muted-foreground"
+                          onClick={() => {
+                            setNewPaymentDate(todayBusinessDate(timeZone));
+                            setShowAddPaymentForm(true);
+                          }}
+                        >
+                          <PlusIcon size={12} className="mr-1" />
+                          {t("orderPanel.addPayment")}
+                        </Button>
+                      ) : null}
+                    </div>
                     {isLoadingOrderPayments ? (
                       <div className="py-4 flex justify-center">
                         <RiLoader4Line className="animate-spin text-gray-400" />
@@ -728,6 +748,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                     )}
                   </div>
 
+                  {showAddPaymentForm ? (
                   <div className="space-y-3 rounded-md border p-3">
                     <h4 className="text-sm font-semibold">{t("orderPanel.addPayment")}</h4>
                     <PaymentDateField
@@ -783,6 +804,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                       </div>
                     </div>
                   </div>
+                  ) : null}
                 </>
               )}
             </div>
@@ -801,9 +823,14 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                     {t("orderPanel.actions.cancelEdit")}
                   </Button>
                 )}
+                {showAddPaymentForm || editingPaymentId ? (
                 <Button
                   type="button"
-                  onClick={handleSaveOrderPayment}
+                  onClick={() => {
+                    void handleSaveOrderPayment().then((saved) => {
+                      if (saved) setShowAddPaymentForm(false);
+                    });
+                  }}
                   disabled={isSavingOrderPayment}
                   className="min-w-[10.5rem] justify-center"
                 >
@@ -811,6 +838,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
                     ? t("orderPanel.actions.saving")
                     : t("orderPanel.actions.savePayment")}
                 </Button>
+                ) : null}
               </div>
             </div>
           </>

@@ -1472,7 +1472,6 @@
       "clientType": "Client ou passage",
       "clientOption": "Client",
       "walkInOption": "Passage",
-      "walkInHint": "Aucune fiche client n'est créée. Le nom reste sur cette visite.",
       "phoneMatchFound": "Est-ce {name} ?",
       "useExistingClient": "Utiliser ce client",
       "treatment": "Traitement",

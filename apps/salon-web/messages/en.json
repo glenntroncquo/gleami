@@ -1477,7 +1477,6 @@
       "clientType": "Client or walk-in",
       "clientOption": "Client",
       "walkInOption": "Walk-in",
-      "walkInHint": "No client record is created. The name stays on this visit.",
       "phoneMatchFound": "Is this {name}?",
       "useExistingClient": "Use this client",
       "treatment": "Treatment",

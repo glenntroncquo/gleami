@@ -4424,11 +4424,6 @@ export function AppointmentSheet({
                         {t("form.walkInOption")}
                       </button>
                     </div>
-                    {isWalkIn && (
-                      <p className="text-sm text-muted-foreground">
-                        {t("form.walkInHint")}
-                      </p>
-                    )}
                     {fieldErrors.client && (
                       <p
                         id="appointment-client-error"

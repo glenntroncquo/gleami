@@ -1477,7 +1477,6 @@
       "clientType": "Cliente ou sem marcação",
       "clientOption": "Cliente",
       "walkInOption": "Sem marcação",
-      "walkInHint": "Não é criado um registo de cliente. O nome fica nesta visita.",
       "phoneMatchFound": "É {name}?",
       "useExistingClient": "Usar este cliente",
       "treatment": "Tratamento",

@@ -87,6 +87,10 @@ export default function NewAppointmentScreen() {
 
   const [selectedClient, setSelectedClient] = React.useState<ClientSearchResult | null>(null);
   const [newClientDraft, setNewClientDraft] = React.useState<NewClientDraft | null>(null);
+  // A walk-in is a visit without a client record: only an optional name is kept.
+  const [isWalkIn, setIsWalkIn] = React.useState(false);
+  const [walkInFirstName, setWalkInFirstName] = React.useState('');
+  const [walkInLastName, setWalkInLastName] = React.useState('');
 
   const [startDate, setStartDate] = React.useState<Date>(() => defaultStartDate(params.date, params.time));
 
@@ -112,6 +116,7 @@ export default function NewAppointmentScreen() {
         setCart(items);
         setStaffId(items[0]?.staffId ?? row.staff?.id ?? null);
         if (row.client) {
+          setIsWalkIn(false);
           setSelectedClient({
             id: row.client.id,
             first_name: row.client.first_name,
@@ -119,6 +124,12 @@ export default function NewAppointmentScreen() {
             email: row.client.email,
           });
           setNewClientDraft(null);
+        } else {
+          setIsWalkIn(true);
+          setSelectedClient(null);
+          setNewClientDraft(null);
+          setWalkInFirstName(row.booked_contact?.first_name ?? '');
+          setWalkInLastName(row.booked_contact?.last_name ?? '');
         }
       })
       .catch(() => {
@@ -146,12 +157,19 @@ export default function NewAppointmentScreen() {
 
   React.useEffect(() => {
     const clientSub = DeviceEventEmitter.addListener(APPOINTMENT_DRAFT_EVENTS.selectClient, (client: ClientSearchResult) => {
+      setIsWalkIn(false);
       setSelectedClient(client);
       setNewClientDraft(null);
     });
     const newClientSub = DeviceEventEmitter.addListener(APPOINTMENT_DRAFT_EVENTS.selectNewClient, (draft: NewClientDraft) => {
+      setIsWalkIn(false);
       setSelectedClient(null);
       setNewClientDraft(draft);
+    });
+    const walkInSub = DeviceEventEmitter.addListener(APPOINTMENT_DRAFT_EVENTS.selectWalkIn, () => {
+      setIsWalkIn(true);
+      setSelectedClient(null);
+      setNewClientDraft(null);
     });
     const staffSub = DeviceEventEmitter.addListener(APPOINTMENT_DRAFT_EVENTS.selectStaff, ({ staffId: id }: { staffId: string }) => {
       setStaffId(id);
@@ -186,6 +204,7 @@ export default function NewAppointmentScreen() {
     return () => {
       clientSub.remove();
       newClientSub.remove();
+      walkInSub.remove();
       staffSub.remove();
       serviceSub.remove();
       removeServiceSub.remove();
@@ -197,6 +216,18 @@ export default function NewAppointmentScreen() {
     Haptics.selectionAsync();
     setSelectedClient(null);
     setNewClientDraft(null);
+    setIsWalkIn(false);
+    setWalkInFirstName('');
+    setWalkInLastName('');
+  }, []);
+
+  const switchWalkIn = React.useCallback((walkIn: boolean) => {
+    Haptics.selectionAsync();
+    setIsWalkIn(walkIn);
+    if (walkIn) {
+      setSelectedClient(null);
+      setNewClientDraft(null);
+    }
   }, []);
 
   const totalMinutes = cart.reduce((sum, item) => sum + item.durationMinutes, 0);
@@ -207,10 +238,21 @@ export default function NewAppointmentScreen() {
   }, [startDate, totalMinutes]);
 
   const emailValue = selectedClient?.email ?? newClientDraft?.email.trim() ?? '';
-  const firstNameValue = selectedClient?.first_name ?? newClientDraft?.firstName.trim() ?? '';
-  const lastNameValue = selectedClient?.last_name ?? newClientDraft?.lastName.trim() ?? '';
+  const phoneValue = newClientDraft?.phone.trim() ?? '';
+  const firstNameValue = isWalkIn
+    ? walkInFirstName.trim()
+    : (selectedClient?.first_name ?? newClientDraft?.firstName.trim() ?? '');
+  const lastNameValue = isWalkIn
+    ? walkInLastName.trim()
+    : (selectedClient?.last_name ?? newClientDraft?.lastName.trim() ?? '');
   const hasClientIdentity = Boolean(selectedClient) || firstNameValue.length > 0;
-  const canSave = cart.length > 0 && Boolean(staffId) && emailValue.length > 0 && hasClientIdentity && !submitting && !hydrating;
+  const hasClientContact = emailValue.length > 0 || phoneValue.length > 0;
+  const canSave =
+    cart.length > 0 &&
+    Boolean(staffId) &&
+    (isWalkIn || (hasClientIdentity && (Boolean(selectedClient) || hasClientContact))) &&
+    !submitting &&
+    !hydrating;
 
   const selectedStaff = staffList.find((s) => s.id === staffId) ?? null;
   const staffName = selectedStaff
@@ -246,12 +288,17 @@ export default function NewAppointmentScreen() {
     });
 
   const handleSave = React.useCallback(async () => {
-    if (!companyId || !locationId || cart.length === 0 || !emailValue || !hasClientIdentity || !staffId) {
+    if (!companyId || !locationId || cart.length === 0 || !staffId) {
       setErrorMessage(t('appointment.validationMissingFields'));
       return;
     }
 
-    if (appointmentId && !selectedClient?.id) {
+    if (!isWalkIn && (!hasClientIdentity || (!selectedClient && !hasClientContact))) {
+      setErrorMessage(t('appointment.validationMissingFields'));
+      return;
+    }
+
+    if (appointmentId && !isWalkIn && !selectedClient?.id) {
       setErrorMessage(t('appointment.validationMissingFields'));
       return;
     }
@@ -259,13 +306,15 @@ export default function NewAppointmentScreen() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      if (appointmentId && selectedClient) {
+      if (appointmentId) {
         await updateAppointment({
           appointmentId,
           companyId,
           locationId,
-          clientId: selectedClient.id,
-          email: emailValue,
+          clientId: isWalkIn ? null : selectedClient?.id ?? null,
+          email: isWalkIn ? '' : emailValue,
+          firstName: firstNameValue,
+          lastName: lastNameValue,
           start: startDate,
           notes: notes.trim(),
           staffNotes,
@@ -277,7 +326,8 @@ export default function NewAppointmentScreen() {
           start: startDate,
           companyId,
           locationId,
-          clientId: selectedClient?.id,
+          clientId: isWalkIn ? undefined : selectedClient?.id,
+          walkIn: isWalkIn,
           segments: cart.map((item) => ({
             serviceId: item.serviceId,
             serviceVariantId: item.serviceVariantId,
@@ -288,7 +338,8 @@ export default function NewAppointmentScreen() {
           })),
           firstName: firstNameValue,
           lastName: lastNameValue,
-          email: emailValue,
+          email: isWalkIn ? '' : emailValue,
+          phone: isWalkIn ? undefined : phoneValue,
           notes: notes.trim(),
         });
         DeviceEventEmitter.emit('calendarRefreshAppointments', { appointmentId: created.id });
@@ -320,7 +371,10 @@ export default function NewAppointmentScreen() {
     locationId,
     cart,
     emailValue,
+    phoneValue,
     hasClientIdentity,
+    hasClientContact,
+    isWalkIn,
     staffId,
     firstNameValue,
     lastNameValue,
@@ -502,7 +556,43 @@ export default function NewAppointmentScreen() {
           ) : null}
         </View>
 
-        {selectedClient || newClientDraft ? (
+        <View style={styles.clientTypeRow}>
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ checked: !isWalkIn }}
+            onPress={() => switchWalkIn(false)}
+            style={[styles.clientTypeOption, !isWalkIn && styles.clientTypeOptionSelected]}>
+            <Text style={[styles.clientTypeText, !isWalkIn && styles.clientTypeTextSelected]}>{t('appointment.clientOption')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ checked: isWalkIn }}
+            onPress={() => switchWalkIn(true)}
+            style={[styles.clientTypeOption, isWalkIn && styles.clientTypeOptionSelected]}>
+            <Text style={[styles.clientTypeText, isWalkIn && styles.clientTypeTextSelected]}>{t('appointment.walkInOption')}</Text>
+          </Pressable>
+        </View>
+        {isWalkIn ? (
+          <View style={styles.section}>
+            <Text style={styles.endsHint}>{t('appointment.walkInHint')}</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder={t('appointment.firstName')}
+              placeholderTextColor={theme.muted}
+              value={walkInFirstName}
+              onChangeText={setWalkInFirstName}
+              autoCapitalize="words"
+            />
+            <TextInput
+              style={styles.fieldInput}
+              placeholder={t('appointment.lastName')}
+              placeholderTextColor={theme.muted}
+              value={walkInLastName}
+              onChangeText={setWalkInLastName}
+              autoCapitalize="words"
+            />
+          </View>
+        ) : selectedClient || newClientDraft ? (
           <View style={styles.staffRow}>
             <Pressable style={styles.searchMain} onPress={() => router.push('/appointment-new/client-picker')}>
               <StaffAvatar
@@ -521,7 +611,9 @@ export default function NewAppointmentScreen() {
                     ? clientDisplayName(selectedClient.first_name, selectedClient.last_name, selectedClient.email)
                     : clientDisplayName(newClientDraft?.firstName, newClientDraft?.lastName, newClientDraft?.email ?? '')}
                 </Text>
-                <Text style={styles.clientRowMeta}>{selectedClient ? selectedClient.email : newClientDraft?.email}</Text>
+                <Text style={styles.clientRowMeta}>
+                  {selectedClient ? selectedClient.email : newClientDraft?.email || newClientDraft?.phone}
+                </Text>
               </View>
             </Pressable>
             <Pressable onPress={handleClearClient} hitSlop={8}>
@@ -803,6 +895,31 @@ function createStyles(theme: typeof Colors.light) {
     dateTimePillText: {
       fontSize: 14,
       fontWeight: '600',
+      color: theme.text,
+    },
+    clientTypeRow: {
+      flexDirection: 'row',
+      gap: 8,
+      padding: 4,
+      borderRadius: 12,
+      backgroundColor: theme.surface,
+    },
+    clientTypeOption: {
+      flex: 1,
+      minHeight: Design.touchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 10,
+    },
+    clientTypeOptionSelected: {
+      backgroundColor: theme.card,
+    },
+    clientTypeText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.muted,
+    },
+    clientTypeTextSelected: {
       color: theme.text,
     },
     endsHint: {

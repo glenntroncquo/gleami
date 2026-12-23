@@ -21,7 +21,8 @@ import type {
 
 export interface CancelAppointmentParams {
   appointmentId: string;
-  clientId: string;
+  /** Client visits match on it; a walk-in (null/omitted) matches on id + company. */
+  clientId?: string | null;
   companyId: string;
   locationId?: string;
   canceledBy?: string;
@@ -67,7 +68,7 @@ export interface CreateStaffAppointmentParams {
 }
 
 export type CreateStaffAppointmentResult =
-  | { success: true; id: string; clientId: string }
+  | { success: true; id: string; clientId: string | null }
   | { success: false; error: string };
 
 export interface CreateAppointmentWithReferralParams {
@@ -202,8 +203,12 @@ export const appointmentRepository = {
         ...(params.canceledBy ? { canceled_by: params.canceledBy } : {}),
       })
       .eq("id", params.appointmentId)
-      .eq("client_id", params.clientId)
       .eq("company_id", params.companyId);
+
+    // A walk-in has no client row, so there is no client_id to match on.
+    if (params.clientId) {
+      query = query.eq("client_id", params.clientId);
+    }
 
     if (params.locationId) {
       query = query.eq("location_id", params.locationId);
@@ -379,7 +384,7 @@ export const appointmentRepository = {
       return { success: false, error: "BOOKING_SLOT_TAKEN" };
     }
 
-    return { success: true, id: result.id, clientId: result.client_id ?? "" };
+    return { success: true, id: result.id, clientId: result.client_id ?? null };
   },
 
   async createWithReferral(

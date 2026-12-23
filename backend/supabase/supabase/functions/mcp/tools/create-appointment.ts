@@ -76,12 +76,18 @@ export function registerCreateAppointment(server: McpServer, db: UserDb, token: 
         }],
         ...(client
           ? { clientId: client.id }
-          : {
-            email: args.email ?? "",
-            firstName: args.first_name,
-            lastName: args.last_name,
-            phone: args.phone,
-          }),
+          : args.walk_in
+            ? {
+              email: "",
+              firstName: args.first_name,
+              lastName: args.last_name,
+            }
+            : {
+              email: args.email ?? "",
+              firstName: args.first_name,
+              lastName: args.last_name,
+              phone: args.phone,
+            }),
         staff_notes: args.staff_notes,
       });
       const bookingId = payload.booking_id;

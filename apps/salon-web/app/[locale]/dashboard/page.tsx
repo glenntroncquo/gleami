@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/components/protected-route";
 import { RevenueChart } from "@/components/charts/revenue-chart";
 import { RevenueBarChart } from "@/components/charts/revenue-bar-chart";
 import { ClientCountChart } from "@/components/charts/client-count-chart";
+import { WalkInCountChart } from "@/components/charts/walk-in-count-chart";
 import { AppointmentCountChart } from "@/components/charts/appointment-count-chart";
 import { useTranslations } from "next-intl";
 
@@ -30,6 +31,7 @@ export default function DashboardPage() {
             <RevenueChart />
             <RevenueBarChart />
             <ClientCountChart />
+            <WalkInCountChart />
             <AppointmentCountChart />
           </div>
         </div>

@@ -31,12 +31,13 @@ export async function cancelAppointmentHandler(
     return appointmentRepository.cancelAsGuest(input.appointmentId);
   }
 
-  // Staff path: UUIDs alone no longer authorize anything.
+  // Staff path: UUIDs alone no longer authorize anything. A walk-in has no
+  // client key, so it is matched by company (+ location) alone after the
+  // staff access check below.
   if (!auth) {
     throw new UnauthenticatedError();
   }
   if (
-    !input.clientId ||
     !input.companyId ||
     !appointmentMatchesCancelKeys(appointment, {
       clientId: input.clientId,

@@ -17,6 +17,7 @@ type Appointment = {
   staff_notes: string | null;
   is_canceled: boolean;
   location_id: string;
+  booked_contact: { first_name?: string | null; last_name?: string | null } | null;
   client: { id: string; first_name: string | null; last_name: string | null } | null;
   appointment_segment: Segment[] | null;
 };
@@ -33,7 +34,7 @@ export function registerGetAppointment(server: McpServer, db: UserDb) {
     (args) => runTool(async () => {
       const row = await queryOne<Appointment>(
         db.from("appointment").select(`
-          id, start, end, notes, staff_notes, is_canceled, location_id,
+          id, start, end, notes, staff_notes, is_canceled, location_id, booked_contact,
           client:client_id ( id, first_name, last_name ),
           appointment_segment (
             sequence,
@@ -49,9 +50,14 @@ export function registerGetAppointment(server: McpServer, db: UserDb) {
       const start = wallClock(row.start);
       const end = wallClock(row.end);
       const services = [...(row.appointment_segment ?? [])].sort((a, b) => a.sequence - b.sequence);
+      // Same chain as the calendar day: client, then the name staff typed
+      // for a walk-in, then "Walk-in".
+      const who = [row.client?.first_name, row.client?.last_name].filter(Boolean).join(" ").trim() ||
+        [row.booked_contact?.first_name, row.booked_contact?.last_name].filter(Boolean).join(" ").trim() ||
+        "Walk-in";
       const lines = [
         `${shop?.name ?? "Shop"} · ${shop?.timezone ?? "shop time"} · ${start.date}`,
-        `${start.time}–${end.time} · ${personName(row.client?.first_name, row.client?.last_name)}${row.is_canceled ? " · canceled" : ""}`,
+        `${start.time}–${end.time} · ${who}${row.is_canceled ? " · canceled" : ""}${row.client ? "" : " · walk-in"}`,
         `id: ${row.id}`,
       ];
       if (row.client?.id) lines.push(`client_id: ${row.client.id}`);

@@ -2,10 +2,11 @@ import { requireShopAccess } from "../../../infrastructure/auth/guard.ts";
 import type { AuthContext } from "../../../infrastructure/auth/context.ts";
 
 export function appointmentMatchesCancelKeys(
-  appointment: { clientId: string; companyId: string; locationId: string },
-  input: { clientId: string; companyId: string; locationId?: string },
+  appointment: { clientId: string | null; companyId: string; locationId: string },
+  input: { clientId?: string; companyId: string; locationId?: string },
 ): boolean {
-  if (appointment.clientId !== input.clientId) return false;
+  // A walk-in (null client) matches only a caller that sends no client id.
+  if ((input.clientId ?? null) !== appointment.clientId) return false;
   if (appointment.companyId !== input.companyId) return false;
   if (input.locationId && appointment.locationId !== input.locationId) return false;
   return true;

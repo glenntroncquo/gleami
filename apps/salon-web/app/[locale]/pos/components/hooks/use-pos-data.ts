@@ -96,6 +96,7 @@ export function usePOSData(
             start,
             end,
             order_item!appointment_id(id),
+            booked_contact,
             client:client_id (id, first_name, last_name, email),
             appointment_segment (
               id,

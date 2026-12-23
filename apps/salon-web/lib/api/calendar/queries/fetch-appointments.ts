@@ -49,6 +49,10 @@ export type AppointmentCalendarEvent = {
   end: string;
   notes: string | null;
   staff_notes: string | null;
+  booked_contact?: {
+    first_name?: string | null;
+    last_name?: string | null;
+  } | null;
   client: {
     id: string;
     first_name: string | null;
@@ -67,6 +71,7 @@ const APPOINTMENT_SELECT = `
     end,
     notes,
     staff_notes,
+    booked_contact,
     client:client_id (
       id,
       first_name,

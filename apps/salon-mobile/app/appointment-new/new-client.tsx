@@ -30,8 +30,10 @@ export default function NewClientScreen() {
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
   const [email, setEmail] = React.useState('');
+  const [phone, setPhone] = React.useState('');
   const [duplicateStatus, setDuplicateStatus] = React.useState<DuplicateStatus>('idle');
   const [duplicateMatch, setDuplicateMatch] = React.useState<ClientSearchResult | null>(null);
+  const [phoneMatch, setPhoneMatch] = React.useState<ClientSearchResult | null>(null);
 
   const duplicateDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -63,7 +65,28 @@ export default function NewClientScreen() {
     };
   }, [email, companyId]);
 
-  const canSave = firstName.trim().length > 0 && EMAIL_PATTERN.test(email.trim());
+  React.useEffect(() => {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 6 || !companyId) {
+      setPhoneMatch(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchClients(phone.trim(), companyId);
+        setPhoneMatch(results[0] ?? null);
+      } catch {
+        setPhoneMatch(null);
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [phone, companyId]);
+
+  const emailValue = email.trim();
+  const phoneValue = phone.trim();
+  const canSave =
+    firstName.trim().length > 0 &&
+    ((emailValue.length > 0 && EMAIL_PATTERN.test(emailValue)) || (emailValue.length === 0 && phoneValue.replace(/\D/g, '').length >= 6));
 
   const handleSave = React.useCallback(() => {
     if (!canSave) return;
@@ -72,9 +95,10 @@ export default function NewClientScreen() {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
+      phone: phone.trim(),
     });
     router.dismissTo('/appointment-new');
-  }, [canSave, firstName, lastName, email, router]);
+  }, [canSave, firstName, lastName, email, phone, router]);
 
   const useExistingClient = React.useCallback(() => {
     if (!duplicateMatch) return;
@@ -115,6 +139,38 @@ export default function NewClientScreen() {
           autoComplete="email"
           textContentType="emailAddress"
         />
+        <TextField
+          label={t('appointment.phone')}
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+        />
+
+        {phoneMatch && duplicateStatus !== 'duplicate' ? (
+          <View style={[styles.banner, styles.bannerColumn, { backgroundColor: theme.warningSurface }]}>
+            <View style={styles.bannerHeading}>
+              <AppIcon name="person" size={18} color={theme.warning} />
+              <View style={styles.flex}>
+                <Text style={[styles.bannerTitle, { color: theme.text }]}>{t('appointment.phoneMatchFound')}</Text>
+                <Text style={[styles.bannerMeta, { color: theme.muted }]}>
+                  {clientDisplayName(phoneMatch.first_name, phoneMatch.last_name, phoneMatch.email)}
+                </Text>
+              </View>
+            </View>
+            <Button
+              label={t('appointment.useExistingClient')}
+              variant="secondary"
+              size="medium"
+              onPress={() => {
+                Haptics.selectionAsync();
+                DeviceEventEmitter.emit(APPOINTMENT_DRAFT_EVENTS.selectClient, phoneMatch);
+                router.dismissTo('/appointment-new');
+              }}
+            />
+          </View>
+        ) : null}
 
         {duplicateStatus === 'checking' ? (
           <RowListSkeleton count={1} avatar={false} style={styles.skeleton} />

@@ -17,7 +17,7 @@ type AppointmentRow = {
   id: string;
   start: string;
   end: string;
-  client_id: string;
+  client_id: string | null;
   company_id: string;
   staff_id: string;
   location_id: string | null;
@@ -27,7 +27,7 @@ type AppointmentRow = {
 
 export type SendAppointmentConfirmationResult = {
   sent: boolean;
-  skipped: "past" | "no_email" | null;
+  skipped: "past" | "no_email" | "walk_in" | null;
   clientEmailId?: string;
 };
 
@@ -60,6 +60,12 @@ export async function sendAppointmentConfirmation(
   const row = appointment as AppointmentRow;
   if (isBeforeToday(row.start)) {
     return { sent: false, skipped: "past" };
+  }
+
+  // A walk-in has no client to email: neither the client confirmation nor
+  // the salon/staff notice is sent.
+  if (!row.client_id) {
+    return { sent: false, skipped: "walk_in" };
   }
 
   const { data: client, error: clientError } = await supabaseAdmin

@@ -94,6 +94,46 @@ export async function fetchMonthlyClients(
   }
 }
 
+export async function fetchMonthlyWalkIns(
+  companyId: string,
+  locationId?: string | null,
+): Promise<{ data: MonthlyCountData | null; error: PostgrestError | null }> {
+  const supabase = createClient();
+  const now = new Date();
+  const rangeStart = startOfMonth(addMonths(now, -23));
+  const rangeEnd = endOfMonth(now);
+
+  try {
+    const { data, error } = await withLocationId(
+      supabase
+        .from("appointment")
+        .select("start")
+        .eq("company_id", companyId)
+        .eq("is_canceled", false)
+        .is("client_id", null)
+        .gte("start", rangeStart.toISOString())
+        .lte("start", rangeEnd.toISOString()),
+      locationId,
+    );
+    if (error) return { data: null, error };
+
+    const monthlyData = buildMonthlySkeleton(rangeStart, 24);
+    const monthMap = new Map(monthlyData.map((item) => [item.month, item]));
+    for (const row of (data || []) as TableRow[]) {
+      if (!row.start) continue;
+      const monthKey = format(startOfMonth(new Date(row.start)), "MMM yyyy");
+      const slot = monthMap.get(monthKey);
+      if (!slot) continue;
+      slot.count += 1;
+    }
+    const total = monthlyData.reduce((sum, month) => sum + month.count, 0);
+    return { data: { monthlyData, total }, error: null };
+  } catch (error) {
+    console.error("Error fetching monthly walk-ins:", error);
+    return { data: null, error: error as PostgrestError };
+  }
+}
+
 export async function fetchMonthlyAppointments(
   companyId: string,
   serviceIds?: string[],

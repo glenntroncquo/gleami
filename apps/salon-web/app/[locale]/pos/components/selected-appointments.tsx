@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { useTranslations } from "next-intl";
 import type { Appointment } from "./types";
 
 interface SelectedAppointmentsProps {
@@ -10,6 +11,7 @@ export function SelectedAppointments({
   selectedAppointmentIds,
   appointments,
 }: SelectedAppointmentsProps) {
+  const t = useTranslations();
   if (selectedAppointmentIds.length === 0) {
     return null;
   }
@@ -27,7 +29,19 @@ export function SelectedAppointments({
           if (!appointment) return null;
           return (
             <div key={appointmentId} className="text-sm text-blue-900">
-              {appointment.client?.first_name} {appointment.client?.last_name}
+              {[
+                appointment.client?.first_name,
+                appointment.client?.last_name,
+              ]
+                .filter(Boolean)
+                .join(" ") ||
+                [
+                  appointment.booked_contact?.first_name,
+                  appointment.booked_contact?.last_name,
+                ]
+                  .filter(Boolean)
+                  .join(" ") ||
+                t("appointments.walkIn")}
               {appointment.start
                 ? ` - ${format(new Date(appointment.start), "HH:mm")}`
                 : ""}

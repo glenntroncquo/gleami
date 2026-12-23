@@ -14,6 +14,8 @@ export type CreateStaffAppointmentInput = {
   services: CreateStaffAppointmentService[];
   price?: number;
   clientId?: string;
+  /** True when staff chose "Walk-in": no client record is created. */
+  walkIn?: boolean;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -41,8 +43,11 @@ export type CreateStaffAppointmentBody = {
 };
 
 /**
- * Without clientId the edge function finds or creates the salon's client by
- * email. The typed person fields are always sent; they are kept on the visit.
+ * Without clientId the edge function resolves the client from what staff
+ * typed: an email finds or creates the salon's client, a phone creates one,
+ * and a walk-in (no email, no phone) leaves the visit without a client while
+ * the typed name is kept on the visit. The typed person fields are always
+ * sent; they are kept on the visit.
  */
 export function buildCreateStaffAppointmentBody(
   input: CreateStaffAppointmentInput,
@@ -56,15 +61,16 @@ export function buildCreateStaffAppointmentBody(
       serviceVariantId: service.serviceVariantId,
       ...(service.staffId ? { staffId: service.staffId } : {}),
     })),
-    email: input.email?.trim() ?? "",
+    // A walk-in must not carry contact details: they would create a client.
+    email: input.walkIn ? "" : input.email?.trim() ?? "",
   };
 
   if (input.locationId) body.locationId = input.locationId;
   if (input.price != null) body.price = input.price;
-  if (input.clientId?.trim()) body.clientId = input.clientId.trim();
+  if (!input.walkIn && input.clientId?.trim()) body.clientId = input.clientId.trim();
   if (input.firstName?.trim()) body.firstName = input.firstName.trim();
   if (input.lastName?.trim()) body.lastName = input.lastName.trim();
-  if (input.phone?.trim()) body.phone = input.phone.trim();
+  if (!input.walkIn && input.phone?.trim()) body.phone = input.phone.trim();
   if (input.notes) body.notes = input.notes;
   if (input.staffNotes) body.staff_notes = input.staffNotes;
   if (input.imageData) body.imageData = input.imageData;

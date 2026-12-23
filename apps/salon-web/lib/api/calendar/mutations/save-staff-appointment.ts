@@ -22,6 +22,11 @@ export type SaveStaffAppointmentInput = {
     lastName: string;
     phone?: string;
   };
+  /** True when the visit is (or becomes) a walk-in: no client record. */
+  walkIn?: boolean;
+  /** Walk-in names; they are kept on the visit, not on a client. */
+  firstName?: string;
+  lastName?: string;
   start: Date;
   notes: string;
   staffNotes: string;

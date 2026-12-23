@@ -29,6 +29,8 @@ export type EventItem = {
   textColor: string;
   clientName: string;
   clientId: string | null;
+  /** A visit without a client record; the name, if any, was typed for the visit. */
+  isWalkIn: boolean;
   staffName: string;
   staffId: string | null;
   staffIds: string[];

@@ -19,11 +19,12 @@ export type CartItem = {
   phases: ServiceWithVariants['service_variant'][number]['service_variant_phase'];
 };
 
-export type NewClientDraft = { firstName: string; lastName: string; email: string };
+export type NewClientDraft = { firstName: string; lastName: string; email: string; phone: string };
 
 export const APPOINTMENT_DRAFT_EVENTS = {
   selectClient: 'appointmentDraft:selectClient',
   selectNewClient: 'appointmentDraft:selectNewClient',
+  selectWalkIn: 'appointmentDraft:selectWalkIn',
   selectStaff: 'appointmentDraft:selectStaff',
   addService: 'appointmentDraft:addService',
   removeService: 'appointmentDraft:removeService',

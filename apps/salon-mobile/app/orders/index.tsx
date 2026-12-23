@@ -11,7 +11,7 @@ import { Colors, Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useLocation } from '@/contexts/location-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { fetchOrders, normalizePaymentStatus, OrderListItem } from '@/lib/api/orders';
+import { fetchOrders, normalizePaymentStatus, orderClientLabel, OrderListItem } from '@/lib/api/orders';
 
 function statusStyle(status: string | null, theme: typeof Colors.light) {
   return { backgroundColor: theme.surface, color: status === 'paid' ? theme.text : theme.muted };
@@ -104,8 +104,7 @@ export default function OrdersListScreen() {
             <EmptyState icon="pointOfSale" title={t('order.noOrders')} subtitle={t('order.noOrdersHint')} />
           }
           renderItem={({ item }) => {
-            const clientName =
-              `${item.client?.first_name ?? ''} ${item.client?.last_name ?? ''}`.trim() || t('calendar.unknownClient');
+            const clientName = orderClientLabel(item, t('calendar.walkIn'), t('calendar.unknownClient'));
             const normalizedStatus = normalizePaymentStatus(item.payment_status);
             const badge = statusStyle(normalizedStatus, theme);
             return (

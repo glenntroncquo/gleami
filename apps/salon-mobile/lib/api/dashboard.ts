@@ -129,6 +129,39 @@ export async function fetchMonthlyAppointments(companyId: string, locationId?: s
   return { monthlyData, total: last12.reduce((sum, m) => sum + m.count, 0) };
 }
 
+/** Walk-in visits (no client) per month. */
+export async function fetchMonthlyWalkIns(companyId: string, locationId?: string | null): Promise<MonthlyCountData> {
+  const months = buildMonthSkeleton(24);
+  const rangeStart = new Date(months[0].year, months[0].monthIndex, 1);
+  const rangeEndExclusive = new Date(months[months.length - 1].year, months[months.length - 1].monthIndex + 1, 1);
+
+  if (!locationId) {
+    return { monthlyData: months.map((month) => ({ ...month, count: 0 })), total: 0 };
+  }
+
+  const { data, error } = await supabase
+    .from('appointment')
+    .select('start, status, is_canceled')
+    .eq('company_id', companyId)
+    .eq('location_id', locationId)
+    .is('client_id', null)
+    .gte('start', rangeStart.toISOString())
+    .lt('start', rangeEndExclusive.toISOString());
+  if (error) throw error;
+
+  const byKey = new Map<string, number>();
+  (data ?? []).forEach((row) => {
+    if (isAppointmentCanceled(row)) return;
+    const d = new Date(row.start);
+    const key = monthKey(d.getFullYear(), d.getMonth());
+    byKey.set(key, (byKey.get(key) ?? 0) + 1);
+  });
+
+  const monthlyData = months.map((month) => ({ ...month, count: byKey.get(month.key) ?? 0 }));
+  const last12 = monthlyData.slice(-12);
+  return { monthlyData, total: last12.reduce((sum, m) => sum + m.count, 0) };
+}
+
 /** New clients (by `client.created_at`) per month, linked via `client_location` ⋈ `location.company_id`. */
 export async function fetchMonthlyClients(companyId: string, locationId?: string | null): Promise<MonthlyCountData> {
   const months = buildMonthSkeleton(24);

@@ -411,10 +411,13 @@
     "revenueExclVat": "excl. VAT",
     "noRevenueData": "No revenue data available",
     "clientsPerMonth": "Clients per Month",
+    "walkInsPerMonth": "Walk-ins per Month",
     "appointmentsPerMonth": "Appointments per Month",
     "clients": "Clients",
+    "walkIns": "Walk-ins",
     "appointments": "Appointments",
     "noClientData": "No client data available",
+    "noWalkInData": "No walk-in data available",
     "noAppointmentData": "No appointment data available"
   },
   "auth": {
@@ -1465,9 +1468,17 @@
       "staffNotQualified": "The selected staff member doesn't offer this service at this location.",
       "serviceNotAtLocation": "This service isn't offered at this location.",
       "serviceCheckedOut": "This service has already been checked out and can't be removed.",
-      "invalidClient": "This client doesn't belong to this salon. Search for the client again."
+      "invalidClient": "This client doesn't belong to this salon. Search for the client again.",
+      "clientContactRequired": "Add an email or a phone number, or choose Walk-in."
     },
+    "walkIn": "Walk-in",
     "form": {
+      "clientType": "Client or walk-in",
+      "clientOption": "Client",
+      "walkInOption": "Walk-in",
+      "walkInHint": "No client record is created. The name stays on this visit.",
+      "phoneMatchFound": "Is this {name}?",
+      "useExistingClient": "Use this client",
       "treatment": "Treatment",
       "treatments": "Treatments",
       "treatmentSummary": "{count, plural, one {# treatment} other {# treatments}} · {minutes} min · €{price}",

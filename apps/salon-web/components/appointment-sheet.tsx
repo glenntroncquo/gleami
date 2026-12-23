@@ -376,6 +376,7 @@ export function AppointmentSheet({
     treatment?: string;
     variant?: string;
     staff?: string;
+    client?: string;
     startTime?: string;
     endTime?: string;
   }>({});
@@ -459,11 +460,17 @@ export function AppointmentSheet({
     id: string;
     email: string | null;
   } | null>(null);
+  // A walk-in is a visit without a client record: the typed name is kept on
+  // the visit, and no email, phone or reminder is involved.
+  const [isWalkIn, setIsWalkIn] = useState(false);
+  const [phoneMatch, setPhoneMatch] = useState<ClientSearchResult | null>(null);
   // Existing clients keep the name on the client record. Booking never
-  // overwrites it; staff edit the name on the client page.
+  // overwrites it; staff edit the name on the client page. A walk-in's name
+  // lives on the visit, so it stays editable.
   const clientNamesLocked =
-    Boolean(appointmentRecordId) ||
-    Boolean(pickedClientId(pickedClient, clientEmail));
+    !isWalkIn &&
+    (Boolean(appointmentRecordId) ||
+      Boolean(pickedClientId(pickedClient, clientEmail)));
 
   type PosSessionState =
     | { mode: "checkout"; services: EmbeddedPosServiceInput[] }
@@ -1933,6 +1940,7 @@ export function AppointmentSheet({
     setClientPhone("");
     phoneFetchedForClientIdRef.current = null;
     setPickedClient(null);
+    setIsWalkIn(false);
     setNotes("");
     setStaffNotes("");
     setStaffImagePath(null);
@@ -2149,6 +2157,7 @@ export function AppointmentSheet({
 
   // Handle client selection
   const selectClient = async (client: ClientSearchResult) => {
+    setIsWalkIn(false);
     setPickedClient({ id: client.id, email: client.email });
     setClientEmail(client.email);
     setClientFirstName(client.first_name || "");
@@ -2173,6 +2182,50 @@ export function AppointmentSheet({
       console.error("Error fetching client phone:", error);
     }
   };
+
+  // Toggle between a real client and a walk-in visit.
+  const switchWalkIn = (walkIn: boolean) => {
+    if (walkIn === isWalkIn) return;
+    setIsWalkIn(walkIn);
+    if (walkIn) {
+      // A walk-in carries no contact details; the name stays on the visit.
+      setPickedClient(null);
+      setClientEmail("");
+      setClientPhone("");
+      setClientHistory(null);
+      clientSearch.setSearchTerm("");
+      clientSearch.setShowDropdown(false);
+    }
+    setPhoneMatch(null);
+    setFieldErrors((prev) =>
+      prev.client ? { ...prev, client: undefined } : prev,
+    );
+  };
+
+  useEffect(() => {
+    if (isWalkIn || appointmentRecordId || pickedClient || !companyId) {
+      setPhoneMatch(null);
+      return;
+    }
+    const digits = clientPhone.replace(/\D/g, "");
+    if (digits.length < 6) {
+      setPhoneMatch(null);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase.functions.invoke("client-search", {
+          body: { search_term: clientPhone.trim(), company_id: companyId },
+        });
+        const match = ((data as ClientSearchResult[]) || [])[0] ?? null;
+        setPhoneMatch(match);
+      } catch {
+        setPhoneMatch(null);
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [appointmentRecordId, clientPhone, companyId, isWalkIn, pickedClient]);
 
   // Helper function to ensure time strings are properly formatted
   const formatTimeString = (timeString: string): string => {
@@ -2219,6 +2272,17 @@ export function AppointmentSheet({
     if (missingStaff) {
       nextFieldErrors.staff = t("error.selectStaff");
     }
+    const clientContact = clientEmail.trim();
+    if (
+      !isWalkIn &&
+      !pickedClientId(pickedClient, clientContact) &&
+      !clientContact &&
+      !clientPhone.trim()
+    ) {
+      // Client mode needs an email or phone to find or create the client;
+      // without one staff should pick Walk-in instead.
+      nextFieldErrors.client = t("error.clientContactRequired");
+    }
     if (!startTime || !validateTimeFormat(startTime)) {
       nextFieldErrors.startTime = t("error.enterStartTime");
     }
@@ -2242,9 +2306,11 @@ export function AppointmentSheet({
           ? "appointment-variant"
           : nextFieldErrors.staff
             ? "appointment-staff"
-            : nextFieldErrors.startTime
-              ? "start-time"
-              : "end-time";
+            : nextFieldErrors.client
+              ? "appointment-client-search"
+              : nextFieldErrors.startTime
+                ? "start-time"
+                : "end-time";
       requestAnimationFrame(() => {
         document.getElementById(focusId)?.focus();
       });
@@ -2268,7 +2334,11 @@ export function AppointmentSheet({
       selectedStaffId,
       selectedServiceId,
       selectedServiceVariantId,
+      isWalkIn,
       clientEmail,
+      clientFirstName,
+      clientLastName,
+      clientPhone,
       notes,
       staffNotes,
       startDate: startDate.toISOString(),
@@ -2386,6 +2456,9 @@ export function AppointmentSheet({
               lastName,
               phone: clientPhone,
             },
+            walkIn: isWalkIn,
+            firstName,
+            lastName,
             start,
             notes,
             staffNotes,
@@ -2404,6 +2477,7 @@ export function AppointmentSheet({
             })),
             price: totalPrice,
             clientId,
+            walkIn: isWalkIn,
             firstName,
             lastName,
             email,
@@ -2494,12 +2568,21 @@ export function AppointmentSheet({
           first_name: visitStaff?.first_name || "",
           last_name: visitStaff?.last_name || "",
         },
-        client: {
-          id: saved.clientId || event?.client?.id || "",
-          email: email,
-          first_name: firstName,
-          last_name: lastName,
-        },
+        client: isWalkIn
+          ? undefined
+          : {
+              id: saved.clientId || event?.client?.id || "",
+              email: email,
+              first_name: firstName,
+              last_name: lastName,
+            },
+        clientName:
+          [firstName, lastName].filter(Boolean).join(" ").trim() ||
+          (isWalkIn ? t("walkIn") : ""),
+        isWalkIn,
+        bookedContact: isWalkIn
+          ? { first_name: firstName || null, last_name: lastName || null }
+          : null,
         service: {
           id: primaryTreatment.serviceId,
           name: primaryTreatment.service.name,
@@ -2781,6 +2864,16 @@ export function AppointmentSheet({
           ? { id: event.client.id, email: event.client.email ?? null }
           : null,
       );
+
+      // A walk-in keeps only the name typed for the visit.
+      setIsWalkIn(!event.client?.id);
+      if (!event.client?.id) {
+        setClientFirstName(event.bookedContact?.first_name || "");
+        setClientLastName(event.bookedContact?.last_name || "");
+        setClientEmail("");
+        setClientPhone("");
+        clientSearch.setSearchTerm("");
+      }
 
       // Set client email if available
       if (event.client?.email) {
@@ -4273,6 +4366,58 @@ export function AppointmentSheet({
                     )}
                   </div>
 
+                  <div className="*:not-first:mt-1.5">
+                    <div
+                      role="radiogroup"
+                      aria-label={t("form.clientType")}
+                      className="inline-flex gap-1 rounded-lg border border-border bg-muted p-1"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={!isWalkIn}
+                        onClick={() => switchWalkIn(false)}
+                        className={cn(
+                          "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                          !isWalkIn
+                            ? "bg-background shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {t("form.clientOption")}
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isWalkIn}
+                        onClick={() => switchWalkIn(true)}
+                        className={cn(
+                          "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                          isWalkIn
+                            ? "bg-background shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {t("form.walkInOption")}
+                      </button>
+                    </div>
+                    {isWalkIn && (
+                      <p className="text-sm text-muted-foreground">
+                        {t("form.walkInHint")}
+                      </p>
+                    )}
+                    {fieldErrors.client && (
+                      <p
+                        id="appointment-client-error"
+                        role="alert"
+                        className="text-sm text-destructive"
+                      >
+                        {fieldErrors.client}
+                      </p>
+                    )}
+                  </div>
+
+                  {!isWalkIn && (
                   <div className="*:not-first:mt-1.5 relative">
                     <Label htmlFor="appointment-client-search">{t("form.clientEmail")}</Label>
                     <div className="relative">
@@ -4329,6 +4474,7 @@ export function AppointmentSheet({
                       </div>
                     )}
                   </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="*:not-first:mt-1.5">
@@ -4363,7 +4509,7 @@ export function AppointmentSheet({
                     </div>
                   </div>
 
-                  {!appointmentRecordId && (
+                  {!isWalkIn && !appointmentRecordId && (
                     <div className="*:not-first:mt-1.5">
                       <Label htmlFor="client-phone">
                         {t("form.clientPhone")}
@@ -4377,6 +4523,26 @@ export function AppointmentSheet({
                         onChange={(e) => setClientPhone(e.target.value)}
                         className="text-base"
                       />
+                      {phoneMatch && (
+                        <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
+                          <p className="text-sm">
+                            {t("form.phoneMatchFound", {
+                              name:
+                                [phoneMatch.first_name, phoneMatch.last_name]
+                                  .filter(Boolean)
+                                  .join(" ")
+                                  .trim() || phoneMatch.email,
+                            })}
+                          </p>
+                          <button
+                            type="button"
+                            className="text-sm font-medium underline"
+                            onClick={() => selectClient(phoneMatch)}
+                          >
+                            {t("form.useExistingClient")}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 

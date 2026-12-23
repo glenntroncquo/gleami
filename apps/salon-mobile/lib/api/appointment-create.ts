@@ -21,8 +21,11 @@ export type CreateAppointmentPayload = {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string;
   notes: string;
   clientId?: string;
+  /** True when staff chose Walk-in: no client record is created. */
+  walkIn?: boolean;
 };
 
 /** A refusal from appointment-create-staff, e.g. SLOT_TAKEN or INVALID_CLIENT. */
@@ -76,10 +79,12 @@ export async function createAppointment(payload: CreateAppointmentPayload): Prom
         staffId: segment.staffId,
       })),
       price: totalPrice,
-      ...(payload.clientId ? { clientId: payload.clientId } : {}),
+      ...(payload.walkIn || !payload.clientId ? {} : { clientId: payload.clientId }),
       firstName: payload.firstName,
       lastName: payload.lastName,
-      email: payload.email,
+      // A walk-in must not carry contact details: they would create a client.
+      email: payload.walkIn ? '' : payload.email,
+      ...(!payload.walkIn && payload.phone?.trim() ? { phone: payload.phone.trim() } : {}),
       notes: payload.notes,
       imageData: null,
     },

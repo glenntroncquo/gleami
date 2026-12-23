@@ -21,7 +21,7 @@ export type Database = {
           cancel_reason: string | null
           canceled_by: string | null
           client_email: string | null
-          client_id: string
+          client_id: string | null
           company_id: string
           created_at: string
           deposit_amount: number | null
@@ -53,7 +53,7 @@ export type Database = {
           cancel_reason?: string | null
           canceled_by?: string | null
           client_email?: string | null
-          client_id: string
+          client_id?: string | null
           company_id: string
           created_at?: string
           deposit_amount?: number | null
@@ -84,7 +84,7 @@ export type Database = {
           cancel_reason?: string | null
           canceled_by?: string | null
           client_email?: string | null
-          client_id?: string
+          client_id?: string | null
           company_id?: string
           created_at?: string
           deposit_amount?: number | null
@@ -3999,12 +3999,15 @@ export type Database = {
           p_appointment_id: string
           p_client_email?: string
           p_client_id?: string
+          p_first_name?: string
+          p_last_name?: string
           p_location_id?: string
           p_notes?: string
           p_segments: Json
           p_staff_image_path?: string
           p_staff_notes?: string
           p_start: string
+          p_walk_in?: boolean
         }
         Returns: Json
       }

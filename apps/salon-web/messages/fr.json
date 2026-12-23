@@ -756,10 +756,13 @@
     "revenueExclVat": "hors TVA",
     "noRevenueData": "Aucune donnée de revenu disponible",
     "clientsPerMonth": "Clients par mois",
+    "walkInsPerMonth": "Passages par mois",
     "appointmentsPerMonth": "Rendez-vous par mois",
     "clients": "Clients",
+    "walkIns": "Passages",
     "appointments": "Rendez-vous",
     "noClientData": "Aucune donnée client disponible",
+    "noWalkInData": "Aucune donnée de passage disponible",
     "noAppointmentData": "Aucune donnée de rendez-vous disponible"
   },
   "calendar": {
@@ -1460,9 +1463,17 @@
       "staffNotQualified": "Le membre de l'équipe sélectionné ne propose pas ce service dans cet établissement.",
       "serviceNotAtLocation": "Ce service n'est pas proposé dans cet établissement.",
       "serviceCheckedOut": "Ce service a déjà été encaissé et ne peut pas être supprimé.",
-      "invalidClient": "Ce client n'appartient pas à ce salon. Recherchez à nouveau le client."
+      "invalidClient": "Ce client n'appartient pas à ce salon. Recherchez à nouveau le client.",
+      "clientContactRequired": "Ajoutez un e-mail ou un numéro de téléphone, ou choisissez Passage."
     },
+    "walkIn": "Passage",
     "form": {
+      "clientType": "Client ou passage",
+      "clientOption": "Client",
+      "walkInOption": "Passage",
+      "walkInHint": "Aucune fiche client n'est créée. Le nom reste sur cette visite.",
+      "phoneMatchFound": "Est-ce {name} ?",
+      "useExistingClient": "Utiliser ce client",
       "treatment": "Traitement",
       "treatments": "Traitements",
       "treatmentSummary": "{count, plural, one {# traitement} other {# traitements}} · {minutes} min · {price} €",

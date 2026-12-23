@@ -24,16 +24,17 @@ export function registerCancelAppointment(server: McpServer, db: UserDb, token: 
       );
       if (!visit) return "No visit with that id is visible to this login.";
       if (visit.is_canceled) return "That visit is already canceled.";
-      if (!visit.client_id) return "That visit has no client, so it cannot be canceled from here.";
       if (!await hasShopPermission(db, visit.location_id, "calendar:manage")) {
         return "This login cannot change the calendar.";
       }
       const shops = await loadShops(db);
       const shop = shops.find((item) => item.id === visit.location_id);
       if (!shop) return "That shop is not one this login can open.";
+      // A walk-in has no client id to pass; the edge function matches the
+      // visit by company and location instead.
       await callUserFunction("appointment-cancel", token, {
         appointmentId: visit.id,
-        clientId: visit.client_id,
+        ...(visit.client_id ? { clientId: visit.client_id } : {}),
         companyId: shop.companyId,
         locationId: visit.location_id,
       });

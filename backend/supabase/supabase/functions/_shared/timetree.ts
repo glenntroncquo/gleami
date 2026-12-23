@@ -195,7 +195,7 @@ export async function fetchAppointmentEventDetails(
 
   const { data: appointment, error: appointmentError } = await supabase
     .from("appointment")
-    .select("id, company_id, client_id, staff_id, notes, external_reference_id")
+    .select("id, company_id, client_id, staff_id, notes, external_reference_id, booked_contact")
     .eq("id", appointmentId)
     .single();
 
@@ -205,16 +205,24 @@ export async function fetchAppointmentEventDetails(
     );
   }
 
+  // A walk-in has no client row; the name staff typed lives on the visit.
+  const booked = (appointment.booked_contact ?? {}) as {
+    first_name?: string | null;
+    last_name?: string | null;
+  };
+
   const [
     { data: client, error: clientError },
     { data: staff, error: staffError },
     services,
   ] = await Promise.all([
-    supabase
-      .from("client")
-      .select("first_name, last_name")
-      .eq("id", appointment.client_id)
-      .single(),
+    appointment.client_id
+      ? supabase
+        .from("client")
+        .select("first_name, last_name")
+        .eq("id", appointment.client_id)
+        .single()
+      : Promise.resolve({ data: null, error: null }),
     supabase
       .from("staff")
       .select("first_name, last_name")
@@ -223,15 +231,19 @@ export async function fetchAppointmentEventDetails(
     fetchAppointmentServices(supabase, appointmentId),
   ]);
 
-  if (clientError || !client) {
+  if (appointment.client_id && (clientError || !client)) {
     throw new Error(`Error fetching client: ${clientError?.message ?? "not found"}`);
   }
   if (staffError || !staff) {
     throw new Error(`Error fetching staff: ${staffError?.message ?? "not found"}`);
   }
 
-  const clientName = `${client.first_name ?? ""} ${client.last_name ?? ""}`.trim() ||
-    "Unknown Client";
+  const nameFrom = (first: string | null | undefined, last: string | null | undefined) =>
+    `${first ?? ""} ${last ?? ""}`.trim();
+  const clientName =
+    nameFrom(client?.first_name, client?.last_name) ||
+    nameFrom(booked.first_name, booked.last_name) ||
+    "Walk-in";
   const staffName = `${staff.first_name ?? ""} ${staff.last_name ?? ""}`.trim() ||
     "Unknown Staff";
 

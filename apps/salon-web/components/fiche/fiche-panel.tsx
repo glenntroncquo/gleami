@@ -125,7 +125,8 @@ function FicheEditor({
           />
           <div className="min-w-0 flex-1">
             <h3 className="break-words text-base font-semibold text-gray-900">
-              {visit.treatments.join(" + ") || t("unknownTreatment")}
+              {visit.treatments.join(" + ") ||
+                t(visit.appointmentId ? "unknownTreatment" : "title")}
             </h3>
             <p className="text-sm text-gray-500">
               {[

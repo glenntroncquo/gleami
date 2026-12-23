@@ -32,7 +32,7 @@ export function FicheVisitHistory({
       <h3 className="text-sm font-semibold text-gray-900">{t("earlierVisits")}</h3>
       {visits.map((visit) => (
         <VisitCard
-          key={visit.appointmentId}
+          key={visit.id}
           visit={visit}
           currentLines={snapshot.lines}
           session={session}
@@ -100,7 +100,8 @@ function VisitCard({
         />
         <div className="min-w-0 flex-1">
           <h4 className="break-words text-sm font-semibold text-gray-900">
-            {visit.treatments.join(" + ") || t("unknownTreatment")}
+            {visit.treatments.join(" + ") ||
+              t(visit.appointmentId ? "unknownTreatment" : "title")}
           </h4>
           <p className="text-xs text-gray-500">
             {[dates.age(visit), dates.date(visit), visit.staff.join(", ")]

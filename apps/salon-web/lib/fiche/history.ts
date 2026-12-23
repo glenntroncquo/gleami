@@ -24,7 +24,9 @@ export type VisitRow = {
 };
 
 export type FicheVisit = {
-  appointmentId: string;
+  id: string;
+  /** Null for a fiche that was written down without a visit. */
+  appointmentId: string | null;
   /** Salon wall clock. */
   start: string;
   treatments: string[];
@@ -57,6 +59,7 @@ export function describeVisit(
   if (people.length === 0 && row.staff) people.push(row.staff);
   const firstService = segments.find((segment) => segment.service)?.service;
   return {
+    id: row.id,
     appointmentId: row.id,
     start: row.start,
     treatments: unique(
@@ -78,6 +81,36 @@ export function describeVisit(
       people.map((person) => (person.first_name ?? person.last_name ?? "").trim()),
     ),
     fiche: fiche && !isFicheEmpty(fiche) ? fiche : null,
+  };
+}
+
+/** A fiche on its own, dated by when it was written. */
+export function describeLooseFiche(
+  id: string,
+  start: string,
+  fiche: FicheContent | null,
+): FicheVisit {
+  return {
+    id,
+    appointmentId: null,
+    start,
+    treatments: [],
+    color: "var(--border)",
+    staff: [],
+    fiche: fiche && !isFicheEmpty(fiche) ? fiche : null,
+  };
+}
+
+/** One page of two lists that are each newest first, as if they were one list. */
+export function mergeVisitPage(
+  visits: FicheVisit[],
+  loose: FicheVisit[],
+  { offset, limit }: { offset: number; limit: number },
+): { visits: FicheVisit[]; hasMore: boolean } {
+  const merged = [...visits, ...loose].sort((a, b) => b.start.localeCompare(a.start));
+  return {
+    visits: merged.slice(offset, offset + limit),
+    hasMore: merged.length > offset + limit,
   };
 }
 

@@ -23,7 +23,8 @@ type FicheLineRowProps = {
   line: FicheLine;
   snapshot: FicheSnapshot;
   session: FicheSession;
-  appointmentId: string;
+  /** Null for a fiche without a visit: opened bottles are booked on a visit. */
+  appointmentId: string | null;
   locationId: string | null;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
@@ -159,7 +160,7 @@ function FicheLineEditor({
         </div>
       </div>
 
-      {line.productId && locationId ? (
+      {line.productId && locationId && appointmentId ? (
         <BottleOpened
           key={line.productId}
           productId={line.productId}

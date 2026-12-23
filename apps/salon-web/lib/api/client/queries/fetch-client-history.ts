@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { hydrateOrderItemCatalog } from "@/lib/api/orders/hydrate-order-item-catalog";
 import { ORDER_ITEM_CATALOG_SELECT } from "@/lib/api/orders/order-item-service-ids";
+import { isReceivedPayment } from "@/lib/client-history/client-profile";
 import { withLocationId } from "@/lib/location";
 
 export type ClientHistoryClient = {
@@ -10,6 +11,13 @@ export type ClientHistoryClient = {
   last_name: string | null;
   email: string | null;
   phone: string | null;
+  is_business: boolean;
+  company_name: string | null;
+  vat_number: string | null;
+  billing_street: string | null;
+  billing_postal_code: string | null;
+  billing_city: string | null;
+  peppol_id: string | null;
 };
 
 export type ClientHistoryOrderItem = {
@@ -199,6 +207,35 @@ export function buildTimeline(
   );
 }
 
+/** Adds a later page to the pages already loaded. */
+export function mergeClientHistory(
+  previous: ClientHistory | null,
+  next: ClientHistory,
+): ClientHistory {
+  const dedupeById = <T extends { id: string }>(items: T[]): T[] => [
+    ...new Map(items.map((item) => [item.id, item])).values(),
+  ];
+  const appointments = dedupeById([
+    ...(previous?.appointments ?? []),
+    ...next.appointments,
+  ]);
+  // Orders linked to any known appointment must not appear standalone,
+  // even when their appointment only arrives on a later page.
+  const linkedOrderIds = new Set(
+    appointments.flatMap((appointment) => appointment.order?.id ?? []),
+  );
+  const standaloneOrders = dedupeById([
+    ...(previous?.standaloneOrders ?? []),
+    ...next.standaloneOrders,
+  ]).filter((order) => !linkedOrderIds.has(order.id));
+  return {
+    client: next.client,
+    appointments,
+    standaloneOrders,
+    timeline: buildTimeline(appointments, standaloneOrders),
+  };
+}
+
 /**
  * Order IDs already represented on an appointment row in history.
  * Standalone orders must exclude these so each sale appears once.
@@ -245,7 +282,9 @@ export async function fetchClientHistory(
 
   const { data: clientData, error: clientError } = await supabase
     .from("client")
-    .select("id, first_name, last_name, email, phone")
+    .select(
+      "id, first_name, last_name, email, phone, is_business, company_name, vat_number, billing_street, billing_postal_code, billing_city, peppol_id",
+    )
     .eq("id", clientId)
     .single();
 
@@ -339,7 +378,7 @@ export async function fetchClientHistory(
         .in("order_id", orderIdsFromAppointments),
       supabase
         .from("payment")
-        .select("order_id, amount_gross")
+        .select("order_id, amount_gross, status")
         .in("order_id", orderIdsFromAppointments),
     ]);
 
@@ -358,8 +397,9 @@ export async function fetchClientHistory(
     for (const payment of (payments || []) as Array<{
       order_id: string | null;
       amount_gross: number | null;
+      status: string | null;
     }>) {
-      if (!payment.order_id) continue;
+      if (!payment.order_id || !isReceivedPayment(payment.status)) continue;
       const current = amountPaidByOrderId.get(payment.order_id) || 0;
       amountPaidByOrderId.set(payment.order_id, current + (payment.amount_gross || 0));
     }
@@ -511,14 +551,15 @@ export async function fetchClientHistory(
   if (standaloneOrderIds.length > 0) {
     const { data: standalonePayments } = await supabase
       .from("payment")
-      .select("order_id, amount_gross")
+      .select("order_id, amount_gross, status")
       .in("order_id", standaloneOrderIds);
 
     for (const payment of (standalonePayments || []) as Array<{
       order_id: string | null;
       amount_gross: number | null;
+      status: string | null;
     }>) {
-      if (!payment.order_id) continue;
+      if (!payment.order_id || !isReceivedPayment(payment.status)) continue;
       const current = amountPaidByOrderId.get(payment.order_id) || 0;
       amountPaidByOrderId.set(payment.order_id, current + (payment.amount_gross || 0));
     }
@@ -564,7 +605,8 @@ export async function fetchClientHistory(
 
   return {
     data: {
-      client: clientData as ClientHistoryClient,
+      // The generated types do not list the business columns yet.
+      client: clientData as unknown as ClientHistoryClient,
       appointments: transformedAppointments,
       standaloneOrders,
       timeline,

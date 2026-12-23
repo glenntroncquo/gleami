@@ -1181,19 +1181,19 @@
     "success": {
       "created": "Client created successfully!",
       "updated": "Client updated successfully!",
-      "deleted": "Client deleted successfully!"
+      "deleted": "Client deleted successfully!",
+      "noteDeleted": "Note deleted"
     },
     "error": {
       "createFailed": "Failed to create client. Please try again.",
       "updateFailed": "Failed to update client. Please try again.",
       "deleteFailed": "Failed to delete client. Please try again.",
       "missingFields": "Please fill in all required fields",
-      "emailExists": "A client with this email already exists in this salon."
+      "emailExists": "A client with this email already exists in this salon.",
+      "noteFailed": "Couldn't update the note."
     },
     "checkout": "Checkout",
-    "checkoutGeneral": "Checkout products or treatments for this client",
     "checkoutAppointment": "Checkout this appointment",
-    "checkoutMobileUnavailable": "Checkout is available on desktop only. Please use a larger screen or the POS page.",
     "business": "Business client",
     "companyName": "Company name",
     "vatNumber": "VAT number",
@@ -1206,7 +1206,17 @@
     "loadFailed": "Couldn't load clients. Please try again.",
     "retry": "Try again",
     "searchResults": "Matching clients",
-    "openClient": "Open {name}"
+    "openClient": "Open {name}",
+    "visits": "Visits",
+    "spent": "Spent",
+    "notes": "Notes",
+    "deleteNote": "Delete note",
+    "upcoming": "Upcoming",
+    "canceled": "Canceled",
+    "noShow": "No-show",
+    "stillDue": "{amount} due",
+    "refunded": "Refunded",
+    "clientLoadFailed": "Couldn't load this client."
   },
   "treatments": {
     "title": "Treatments",

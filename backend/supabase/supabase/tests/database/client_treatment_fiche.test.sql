@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(15);
+select plan(21);
 
 alter table public.appointment disable trigger appointment_insert_sync_timetree_create;
 alter table public.appointment disable trigger appointment_update_sync_timetree_cancel;
@@ -210,6 +210,72 @@ select throws_ok(
   'fiche client must match the visit',
   'the fiche client must be the visit client'
 );
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"32000000-0000-4000-a000-000000000001","role":"authenticated"}';
+select lives_ok(
+  $$
+    select public.save_client_fiche_without_visit(
+      '32000000-0000-4000-ab00-000000000001',
+      '32000000-0000-4000-e000-000000000001',
+      'Card from the previous salon',
+      jsonb_build_array(jsonb_build_object('product_name', 'Toner', 'quantity', 10, 'unit', 'ml'))
+    )
+  $$,
+  'a fiche can be saved without a visit'
+);
+select public.save_client_fiche_without_visit(
+  '32000000-0000-4000-ab00-000000000001',
+  '32000000-0000-4000-e000-000000000001',
+  'Corrected card',
+  jsonb_build_array(jsonb_build_object('product_name', 'Toner', 'quantity', 15, 'unit', 'ml'))
+);
+select is(
+  (select array_agg(f.notes || ' ' || l.quantity) from public.client_treatment_fiche f
+    join public.client_treatment_fiche_line l on l.fiche_id = f.id
+   where f.client_id = '32000000-0000-4000-e000-000000000001' and f.appointment_id is null),
+  array['Corrected card 15'],
+  'saving again updates the same fiche'
+);
+select lives_ok(
+  $$
+    select public.save_client_fiche_without_visit(
+      '32000000-0000-4000-ab00-000000000002', '32000000-0000-4000-e000-000000000001', 'Second one'
+    )
+  $$,
+  'a client can have several fiches without a visit'
+);
+select throws_ok(
+  $$
+    select public.save_client_fiche_without_visit(
+      '32000000-0000-4000-ab00-000000000003', '32000000-0000-4000-e000-000000000002', 'Nope'
+    )
+  $$,
+  '42501', 'not allowed',
+  'staff cannot write a fiche for a client of another salon'
+);
+select throws_ok(
+  $$
+    select public.save_client_fiche_without_visit(
+      (select id from public.client_treatment_fiche
+        where appointment_id = '32000000-0000-4000-aa00-000000000001'),
+      '32000000-0000-4000-e000-000000000001', 'Overwrite'
+    )
+  $$,
+  '42501', 'not allowed',
+  'the fiche of a visit cannot be overwritten this way'
+);
+set local request.jwt.claims = '{"sub":"32000000-0000-4000-a000-000000000002","role":"authenticated"}';
+select throws_ok(
+  $$
+    select public.save_client_fiche_without_visit(
+      '32000000-0000-4000-ab00-000000000001', '32000000-0000-4000-e000-000000000002', 'Taken over'
+    )
+  $$,
+  '42501', 'not allowed',
+  'another salon cannot take over a fiche by its id'
+);
+reset role;
 
 select * from finish();
 rollback;

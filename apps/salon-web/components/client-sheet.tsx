@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { RiCloseLargeLine } from "@remixicon/react";
+import { useEffect, useState, type FormEvent } from "react";
+import { RiCloseLine } from "@remixicon/react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -13,18 +13,16 @@ import {
   linkClientToLocation,
   primaryOrSoleLocationId,
 } from "@/lib/location";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetFooter,
-} from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+  clientFormValues,
+  clientRow,
+  missingClientFields,
+  type ClientFormField,
+} from "@/lib/api/client/client-form";
+import { ClientForm, ClientFormFooter } from "@/components/client/client-form";
+import { HeaderButton } from "@/components/client/client-header";
+import { ClientSheetShell } from "@/components/client/client-sheet-shell";
+import { SheetTitle } from "@/components/ui/sheet";
 
 interface ClientSheetProps {
   isOpen: boolean;
@@ -36,40 +34,22 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
   const t = useTranslations();
   const companyId = useCompanyId();
   const locationId = useLocationId();
-  const isMobile = useIsMobile();
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [isBusiness, setIsBusiness] = useState(false);
-  const [companyName, setCompanyName] = useState("");
-  const [vatNumber, setVatNumber] = useState("");
-  const [billingStreet, setBillingStreet] = useState("");
-  const [billingPostal, setBillingPostal] = useState("");
-  const [billingCity, setBillingCity] = useState("");
-  const [peppolId, setPeppolId] = useState("");
+  const [values, setValues] = useState(() => clientFormValues());
+  const [invalid, setInvalid] = useState<ClientFormField[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) {
-      setFirstName("");
-      setLastName("");
-      setEmail("");
-      setPhone("");
-      setIsBusiness(false);
-      setCompanyName("");
-      setVatNumber("");
-      setBillingStreet("");
-      setBillingPostal("");
-      setBillingCity("");
-      setPeppolId("");
-      setIsLoading(false);
-    }
+    if (!isOpen) return;
+    setValues(clientFormValues());
+    setInvalid([]);
   }, [isOpen]);
 
-  const handleSave = async () => {
-    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault();
+    const missing = missingClientFields(values);
+    setInvalid(missing);
+    if (missing.length > 0) {
       toast.error(t("clients.error.missingFields"));
       return;
     }
@@ -85,25 +65,13 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
 
       const { data: createdClient, error: clientError } = await supabase
         .from("client")
-        .insert({
-          company_id: companyId,
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          email: email.trim(),
-          phone: phone.trim() || null,
-          is_business: isBusiness,
-          company_name: companyName.trim() || null,
-          vat_number: vatNumber.trim() || null,
-          billing_street: billingStreet.trim() || null,
-          billing_postal_code: billingPostal.trim() || null,
-          billing_city: billingCity.trim() || null,
-          peppol_id: peppolId.trim() || null,
-        })
+        .insert({ company_id: companyId, ...clientRow(values) })
         .select("id")
         .single();
 
       if (clientError || !createdClient) {
         console.error("Error creating client:", clientError);
+        if (isDuplicateClientEmail(clientError)) setInvalid(["email"]);
         toast.error(
           isDuplicateClientEmail(clientError)
             ? t("clients.error.emailExists")
@@ -140,141 +108,27 @@ export function ClientSheet({ isOpen, onClose, onRefresh }: ClientSheetProps) {
   };
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side={isMobile ? "bottom" : "right"}
-        className={cn(
-          "[&>button:first-of-type]:hidden",
-          isMobile
-            ? "h-[90vh] max-h-[90vh] rounded-t-xl border-t-2 border-t-gray-200 bg-white/95 backdrop-blur-sm w-full"
-            : "sm:top-4 sm:bottom-4 sm:right-4 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl sm:border sm:border-border sm:overflow-hidden transition-all duration-300 ease-out",
-          isMobile ? "w-full max-w-full" : "w-full sm:w-[480px] sm:max-w-[480px]",
-          "!gap-0 !p-0",
-        )}
+    <ClientSheetShell isOpen={isOpen} onClose={onClose}>
+      <form
+        noValidate
+        className="flex h-full min-h-0 flex-col"
+        onSubmit={(event) => void handleSave(event)}
       >
-        <div className="flex h-full min-h-0 overflow-hidden bg-white">
-          <div
-            className={cn(
-              "flex flex-col h-full min-h-0 overflow-hidden bg-white flex-shrink-0",
-              isMobile ? "w-full" : "w-full sm:w-[480px]",
-            )}
-          >
-            <div className="border-b-1">
-              {isMobile && (
-                <div className="flex justify-center pt-3 pb-2">
-                  <div className="w-12 h-1 bg-gray-300 rounded-full" />
-                </div>
-              )}
-              <SheetHeader>
-                <div className="flex justify-between items-center w-full p-4 pb-3">
-                  <SheetTitle className="text-xl font-semibold text-gray-900">
-                    {t("clients.create")}
-                  </SheetTitle>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={onClose}
-                    className="h-8 w-8 text-gray-500 hover:text-gray-900 hover:bg-gray-100"
-                    aria-label="Close"
-                  >
-                    <RiCloseLargeLine size={18} />
-                  </Button>
-                </div>
-              </SheetHeader>
-            </div>
-
-            <div
-              className={cn(
-                "flex-1 overflow-y-auto min-h-0 space-y-4",
-                isMobile ? "px-4 py-4" : "px-6 py-6",
-              )}
-            >
-              <div className="space-y-2">
-                <Label htmlFor="client-first-name">
-                  {t("staff.form.firstName")}
-                </Label>
-                <Input
-                  id="client-first-name"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  className="text-base"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="client-last-name">{t("staff.form.lastName")}</Label>
-                <Input
-                  id="client-last-name"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  className="text-base"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="client-email">{t("common.email")}</Label>
-                <Input
-                  id="client-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="text-base"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="client-phone">{t("common.phone")}</Label>
-                <Input
-                  id="client-phone"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="text-base"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={isBusiness}
-                  onChange={(e) => setIsBusiness(e.target.checked)}
-                />
-                {t("clients.business")}
-              </label>
-              {isBusiness ? (
-                <div className="space-y-3">
-                  <Input placeholder={t("clients.companyName")} value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-                  <Input placeholder={t("clients.vatNumber")} value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} />
-                  <Input placeholder={t("clients.billingStreet")} value={billingStreet} onChange={(e) => setBillingStreet(e.target.value)} />
-                  <Input placeholder={t("clients.billingPostal")} value={billingPostal} onChange={(e) => setBillingPostal(e.target.value)} />
-                  <Input placeholder={t("clients.billingCity")} value={billingCity} onChange={(e) => setBillingCity(e.target.value)} />
-                  <Input placeholder={t("clients.peppolId")} value={peppolId} onChange={(e) => setPeppolId(e.target.value)} />
-                </div>
-              ) : null}
-            </div>
-
-            <SheetFooter className="border-t border-gray-100 p-4 mt-auto">
-              <div className="flex w-full gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="flex-1"
-                  onClick={onClose}
-                  disabled={isLoading}
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  type="button"
-                  className="flex-1"
-                  onClick={handleSave}
-                  disabled={isLoading}
-                >
-                  {isLoading ? t("common.loading") : t("common.save")}
-                </Button>
-              </div>
-            </SheetFooter>
+        <header className="flex items-center justify-between px-6 pt-5 pb-4">
+          <SheetTitle className="text-xl tracking-tight">{t("clients.create")}</SheetTitle>
+          <div className="-mr-2">
+            <HeaderButton
+              icon={RiCloseLine}
+              label={t("appointments.sheet.actions.close")}
+              onClick={onClose}
+            />
           </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
+          <ClientForm autoFocus values={values} invalid={invalid} onChange={setValues} />
         </div>
-      </SheetContent>
-    </Sheet>
+        <ClientFormFooter isSaving={isLoading} onCancel={onClose} />
+      </form>
+    </ClientSheetShell>
   );
 }

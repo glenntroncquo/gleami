@@ -1,5 +1,5 @@
 -- Reference copy only; do not apply this file.
--- Canonical source: supabase/migrations/20261223100000_inactive_staff_not_bookable.sql
+-- Canonical source: supabase/migrations/20261223120000_inactive_staff_not_bookable.sql
 -- (clients belong to one salon: client.company_id).
 
 CREATE OR REPLACE FUNCTION public.create_appointment(p_company_id uuid, p_staff_id uuid, p_client_id uuid, p_price numeric, p_notes text, p_duration_in_minutes integer, p_start timestamp with time zone, p_end timestamp with time zone, p_actual_start timestamp with time zone, p_actual_end timestamp with time zone, p_image_path text, p_segments jsonb DEFAULT '[]'::jsonb, p_location_id uuid DEFAULT NULL::uuid, p_booked_contact jsonb DEFAULT NULL::jsonb)

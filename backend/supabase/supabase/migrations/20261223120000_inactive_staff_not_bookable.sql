@@ -4,7 +4,7 @@
 -- is handled by the schedule).
 --
 -- The functions are the latest definitions (20261204100000_client_per_salon,
--- 20261222150000_walk_in_visits) with only the STAFF_INACTIVE check added.
+-- 20261223110000_walk_in_visits) with only the STAFF_INACTIVE check added.
 
 create or replace function public.create_appointment(p_company_id uuid, p_staff_id uuid, p_client_id uuid, p_price numeric, p_notes text, p_duration_in_minutes integer, p_start timestamp with time zone, p_end timestamp with time zone, p_actual_start timestamp with time zone, p_actual_end timestamp with time zone, p_image_path text, p_segments jsonb DEFAULT '[]'::jsonb, p_location_id uuid DEFAULT NULL::uuid, p_booked_contact jsonb DEFAULT NULL::jsonb)
  RETURNS jsonb

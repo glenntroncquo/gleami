@@ -1477,7 +1477,6 @@
       "clientType": "Klant of passant",
       "clientOption": "Klant",
       "walkInOption": "Passant",
-      "walkInHint": "Er wordt geen klant aangemaakt. De naam blijft op dit bezoek.",
       "phoneMatchFound": "Is dit {name}?",
       "useExistingClient": "Gebruik deze klant",
       "treatment": "Behandeling",

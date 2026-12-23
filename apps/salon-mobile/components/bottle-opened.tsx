@@ -3,6 +3,7 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { PillButton } from '@/components/action-footer';
 import { AppIcon } from '@/components/app-icon';
 import { Pressable } from '@/components/pressable-scale';
 import { ListGroup, ListRow, useTheme } from '@/components/ui';
@@ -36,9 +37,40 @@ export function BottleOpened(props: Props) {
   return <BottleOpenedRow key={`${props.productId}:${props.locationId}:${props.appointmentId ?? ''}`} {...props} />;
 }
 
-function BottleOpenedRow({ productId, locationId, appointmentId, onChange }: Props) {
+/** The same action as a small on/off pill, for on the fiche. */
+export function BottlePill(props: Props) {
+  return <BottlePillButton key={`${props.productId}:${props.locationId}:${props.appointmentId ?? ''}`} {...props} />;
+}
+
+function BottlePillButton(props: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { bottle, status, load, toggle } = useOpenedBottle(props);
+  if (status === 'loadFailed') {
+    return <PillButton icon="refresh" label={t('fiche.bottle.opened')} onPress={() => void load()} />;
+  }
+  if (!bottle) return null;
+  const opened = bottle.usageId !== null;
+  return (
+    <View style={styles.wrap}>
+      <PillButton
+        icon={opened ? 'check' : undefined}
+        label={t('fiche.bottle.opened')}
+        accessibilityLabel={opened ? `${t('fiche.bottle.opened')}. ${t('fiche.bottle.undo')}` : t('fiche.bottle.open')}
+        selected={opened}
+        disabled={status === 'saving'}
+        onPress={() => void toggle()}
+      />
+      {status === 'saveFailed' ? (
+        <Text accessibilityRole="alert" style={[styles.error, { color: theme.error }]}>
+          {t('fiche.bottle.failed')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function useOpenedBottle({ productId, locationId, appointmentId, onChange }: Props) {
   const [bottle, setBottle] = React.useState<Bottle | null>(null);
   const [status, setStatus] = React.useState<'loading' | 'ready' | 'loadFailed' | 'saving' | 'saveFailed'>('loading');
   const busy = React.useRef(false);
@@ -83,6 +115,14 @@ function BottleOpenedRow({ productId, locationId, appointmentId, onChange }: Pro
       busy.current = false;
     }
   };
+
+  return { bottle, status, load, toggle };
+}
+
+function BottleOpenedRow(props: Props) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { bottle, status, load, toggle } = useOpenedBottle(props);
 
   if (status === 'loadFailed') {
     return (

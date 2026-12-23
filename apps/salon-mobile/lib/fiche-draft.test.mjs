@@ -5,7 +5,9 @@ import {
   createFicheSession,
   ficheCount,
   groupProductsByLine,
+  lineDetails,
   parseQuantity,
+  productsUsedBefore,
   stepQuantity,
 } from './fiche-draft.ts';
 
@@ -185,4 +187,17 @@ test('the count covers every earlier fiche plus this one once it is filled in', 
   await session.reloadVisits();
   assert.equal(ficheCount(session.getSnapshot()), 15);
   await session.flush();
+});
+
+test('an old separate note shows in the one details field', () => {
+  assert.equal(lineDetails(draft('a', { specification: '7/1 + 6%', note: 'uitgroei' })), '7/1 + 6% · uitgroei');
+  assert.equal(lineDetails(draft('a', { note: 'uitgroei' })), 'uitgroei');
+  // Typed text stays exactly as typed, or a space at the end could never be entered.
+  assert.equal(lineDetails(draft('a', { specification: '7/1 ' })), '7/1 ');
+});
+
+test('products used before come latest visit first, once, and only while they can be picked', () => {
+  const products = ['a', 'b', 'c'].map((id) => ({ id, name: id }));
+  const visits = [{ fiche: fiche([stored('b'), stored(null), stored('gone')]) }, { fiche: null }, { fiche: fiche([stored('a'), stored('b')]) }];
+  assert.deepEqual(productsUsedBefore(products, visits).map((product) => product.id), ['b', 'a']);
 });

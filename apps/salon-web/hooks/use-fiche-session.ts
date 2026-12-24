@@ -28,12 +28,12 @@ export type FicheTarget =
   | { appointmentId: string }
   | { ficheId: string; clientId: string; companyId: string; locationId: string | null };
 
-function targetKey(target: FicheTarget): string {
+export function ficheTargetKey(target: FicheTarget): string {
   return "appointmentId" in target ? target.appointmentId : target.ficheId;
 }
 
 function entryFor(target: FicheTarget): Entry {
-  const key = targetKey(target);
+  const key = ficheTargetKey(target);
   const existing = sessions.get(key);
   if (existing) return existing;
   const entry: Entry = {
@@ -69,7 +69,7 @@ export function useVisitFiche(appointmentId: string | null): FicheSession | null
 export function useFiche(target: FicheTarget | null): FicheSession | null {
   const t = useTranslations("fiche");
   const entry = useMemo(() => (target ? entryFor(target) : null), [target]);
-  const key = target && targetKey(target);
+  const key = target && ficheTargetKey(target);
 
   useEffect(() => {
     if (!entry || !key) return;

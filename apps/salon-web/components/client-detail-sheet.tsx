@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState, type FormEvent } from "react";
-import { RiArrowLeftLine, RiCloseLine } from "@remixicon/react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { RiCloseLine } from "@remixicon/react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -17,7 +17,7 @@ import { EmbeddedPosPanel, useEmbeddedPos } from "@/components/embedded-pos";
 import { Button } from "@/components/ui/button";
 import { SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useFiche, type FicheTarget } from "@/hooks/use-fiche-session";
+import { ficheTargetKey, useFiche, type FicheTarget } from "@/hooks/use-fiche-session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isDuplicateClientEmail } from "@/lib/api/client/client-errors";
 import {
@@ -86,6 +86,18 @@ export function ClientDetailSheet({
         : null,
   });
   const isPosOpen = pos.isPanelOpen && !isMobile;
+  const ficheKey = ficheTarget && ficheTargetKey(ficheTarget);
+
+  // The history next to the fiche shows what was saved.
+  useEffect(() => {
+    if (!ficheSession) return;
+    let last = ficheSession.getSnapshot().save;
+    return ficheSession.subscribe(() => {
+      const { save } = ficheSession.getSnapshot();
+      if (save === "saved" && last !== "saved") void reload();
+      last = save;
+    });
+  }, [ficheSession, reload]);
 
   const handleClose = () => {
     onClose();
@@ -94,8 +106,17 @@ export function ClientDetailSheet({
     pos.closePanel();
   };
 
+  const closeFiche = () => {
+    setFicheTarget(null);
+    // The fiche saves itself; the history has to show what was saved.
+    void ficheSession?.flush().then(reload);
+  };
+
   const openFiche = (target: FicheTarget) => {
+    // Opening it again would load it over what is being typed.
+    if (ficheTargetKey(target) === ficheKey) return;
     pos.closePanel();
+    closeFiche();
     setFicheTarget(target);
   };
 
@@ -104,19 +125,25 @@ export function ClientDetailSheet({
     openFiche({ ficheId, clientId, companyId, locationId });
   };
 
-  const closeFiche = () => {
-    setFicheTarget(null);
-    // The fiche saves itself; the history has to show what was saved.
-    void ficheSession?.flush().then(reload);
-  };
-
   const stopEditing = useCallback(() => setIsEditing(false), []);
 
   return (
     <ClientSheetShell
       isOpen={isOpen}
       onClose={handleClose}
-      aside={isPosOpen ? <EmbeddedPosPanel pos={pos} /> : null}
+      aside={
+        ficheTarget && !isMobile ? (
+          <aside
+            key={ficheKey}
+            aria-label={t("fiche.title")}
+            className="fiche-surface bg-muted flex h-full w-96 shrink-0 flex-col border-l"
+          >
+            <FichePanel isColumn session={ficheSession} />
+          </aside>
+        ) : isPosOpen ? (
+          <EmbeddedPosPanel pos={pos} />
+        ) : null
+      }
       onOpenAutoFocus={(event) => {
         // Without this the first button gets the focus ring.
         event.preventDefault();
@@ -128,7 +155,8 @@ export function ClientDetailSheet({
           stopEditing();
         } else if (ficheTarget) {
           event.preventDefault();
-          closeFiche();
+          // Inside the fiche's product search, Escape closes the search only.
+          if (!(event.target as Element | null)?.closest?.("[data-fiche-search]")) closeFiche();
         } else if (document.activeElement instanceof HTMLTextAreaElement) {
           // Someone is writing a note.
           event.preventDefault();
@@ -137,7 +165,8 @@ export function ClientDetailSheet({
       onInteractOutside={(event) => {
         const target = event.target as Element | null;
         // A stray click must not throw away an edit, and a toast is not "outside".
-        if (isEditing || ficheTarget || target?.closest("[data-sonner-toaster]")) event.preventDefault();
+        // An open fiche saves itself when the sheet closes.
+        if (isEditing || target?.closest("[data-sonner-toaster]")) event.preventDefault();
       }}
     >
       {isEditing && profile ? (
@@ -150,30 +179,21 @@ export function ClientDetailSheet({
             onUpdated?.();
           }}
         />
-      ) : ficheTarget ? (
-        <>
-          <header className="flex items-center gap-2 px-6 pt-5 pb-4">
-            <div className="-ml-2">
-              <HeaderButton
-                icon={RiArrowLeftLine}
-                label={t("common.previous")}
-                onClick={closeFiche}
-              />
-            </div>
-            <SheetTitle className="min-w-0 truncate text-xl tracking-tight">
-              {[client?.first_name, client?.last_name].filter(Boolean).join(" ") ||
-                t("fiche.title")}
-            </SheetTitle>
-          </header>
-          <div className="fiche-surface relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-1 pb-6">
-            <FichePanel session={ficheSession} />
-          </div>
-        </>
+      ) : ficheTarget && isMobile ? (
+        <div key={ficheKey} className="fiche-surface flex h-full min-h-0 flex-col">
+          <SheetTitle className="sr-only">{t("fiche.title")}</SheetTitle>
+          <FichePanel isColumn session={ficheSession} />
+          <footer className="border-t px-6 py-4">
+            <Button type="button" size="lg" className="w-full" onClick={closeFiche}>
+              {t("fiche.done")}
+            </Button>
+          </footer>
+        </div>
       ) : (
         <>
           <ClientHeader
             client={client}
-            onEdit={profile && !isPosOpen ? () => setIsEditing(true) : undefined}
+            onEdit={profile && !isPosOpen && !ficheTarget ? () => setIsEditing(true) : undefined}
             onClose={handleClose}
           />
           <div className="relative min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-6 pt-1 pb-6">
@@ -201,11 +221,18 @@ export function ClientDetailSheet({
                   onCheckout={
                     isMobile
                       ? undefined
-                      : (appointment) =>
-                          void pos.openAppointmentCheckout(appointment.id, appointment.services)
+                      : (appointment) => {
+                          closeFiche();
+                          void pos.openAppointmentCheckout(appointment.id, appointment.services);
+                        }
                   }
                   onOpenOrder={
-                    isMobile ? undefined : (order) => void pos.openOrderDetailPanel(order)
+                    isMobile
+                      ? undefined
+                      : (order) => {
+                          closeFiche();
+                          void pos.openOrderDetailPanel(order);
+                        }
                   }
                 />
               </>
@@ -223,7 +250,17 @@ export function ClientDetailSheet({
           {/* An open order has its own close button. */}
           {profile && !isMobile && !(isPosOpen && pos.rightPanelMode === "order") ? (
             <footer className="border-t px-6 py-4">
-              {isPosOpen ? (
+              {ficheTarget ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="w-full"
+                  onClick={closeFiche}
+                >
+                  {t("fiche.done")}
+                </Button>
+              ) : isPosOpen ? (
                 <Button
                   type="button"
                   variant="outline"

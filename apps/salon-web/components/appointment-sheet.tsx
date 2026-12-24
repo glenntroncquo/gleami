@@ -2984,7 +2984,10 @@ export function AppointmentSheet({
       <SheetContent
         side={isMobile ? "bottom" : "right"}
         onEscapeKeyDown={(event) => {
-          if (clientSearch.showDropdown) {
+          if ((event.target as Element | null)?.closest?.("[data-fiche-search]")) {
+            // Inside the fiche's product search, Escape closes the search only.
+            event.preventDefault();
+          } else if (clientSearch.showDropdown) {
             event.preventDefault();
             clientSearch.setShowDropdown(false);
           }

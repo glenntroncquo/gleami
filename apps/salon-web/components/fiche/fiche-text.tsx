@@ -8,7 +8,14 @@ import { formatAmount, formatFormula, type FicheDraftLine } from "@/lib/fiche/dr
 import { visitAge, visitDay, type FicheVisit } from "@/lib/fiche/history";
 
 /** Product, what was mixed, and how much. Formulas wrap: a cut-off formula is useless. */
-export function FormulaText({ line }: { line: FicheDraftLine }) {
+export function FormulaText({
+  line,
+  showAmount = true,
+}: {
+  line: FicheDraftLine;
+  /** False when the amount is edited next to it. */
+  showAmount?: boolean;
+}) {
   const t = useTranslations("fiche");
   const formula = formatFormula(line);
   const amount = formatAmount(line);
@@ -23,7 +30,7 @@ export function FormulaText({ line }: { line: FicheDraftLine }) {
         ) : null}
         {formula ? <span className="block text-sm text-gray-700">{formula}</span> : null}
       </span>
-      {amount ? (
+      {showAmount && amount ? (
         <span className="shrink-0 text-sm font-semibold tabular-nums text-gray-900">
           {amount}
         </span>

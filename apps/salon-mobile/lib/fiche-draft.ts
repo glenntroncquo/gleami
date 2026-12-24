@@ -10,7 +10,7 @@ export type FicheSnapshot = {
   save: 'idle' | 'saving' | 'saved' | 'failed';
   lines: FicheLine[];
   notes: string;
-  /** Earlier visits loaded so far, newest first. */
+  /** Earlier visits with a fiche loaded so far, newest first. A cleared fiche still counts for paging. */
   visits: FicheVisit[];
   history: 'loading' | 'ready' | 'failed';
   hasMoreVisits: boolean;
@@ -76,6 +76,18 @@ export function formatAmount(line: Pick<TreatmentFicheDraftLine, 'quantity' | 'u
 
 export function formatFormula(line: Pick<TreatmentFicheDraftLine, 'specification' | 'note'>): string {
   return [line.specification.trim(), line.note.trim()].filter(Boolean).join(' · ');
+}
+
+/** What was mixed, as one text. Older fiches kept a separate note per product. */
+export function lineDetails(line: Pick<TreatmentFicheDraftLine, 'specification' | 'note'>): string {
+  return line.note.trim() ? formatFormula(line) : line.specification;
+}
+
+/** Products from the client's earlier fiches that can still be picked, latest visit first. */
+export function productsUsedBefore(products: CatalogProductOption[], visits: FicheVisit[]): CatalogProductOption[] {
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const ids = new Set(visits.flatMap((visit) => visit.fiche?.lines.map((line) => line.product_id) ?? []));
+  return [...ids].flatMap((id) => (id && byId.get(id)) || []);
 }
 
 export function sameProduct(

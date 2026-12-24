@@ -22,6 +22,7 @@ import { cancelAppointment } from '@/lib/api/appointment-cancel';
 import { isAppointmentCanceled } from '@/lib/api/appointment-status';
 import { fetchAppointmentById, fetchClientAppointments, type AppointmentRow } from '@/lib/api/calendar';
 import { addClientNote, Client, ClientNote, deleteClientNote, fetchClient, fetchClientNotes } from '@/lib/api/clients';
+import { SectionTabs } from '@/components/sliding-tabs';
 import { StaffAvatar } from '@/components/staff-avatar';
 import { TreatmentFichePanel } from '@/components/treatment-fiche-panel';
 import { ficheCount, type FicheSession } from '@/lib/fiche-draft';
@@ -209,10 +210,10 @@ export default function AppointmentDetailScreen() {
     if (staff.length === 0 && appointment?.staff) staff.push(appointment.staff);
     return staff;
   })();
-  const tabs: Array<{ key: DetailTab; label: string }> = [
+  const tabs: { key: DetailTab; label: string; badge?: React.ReactNode }[] = [
     { key: 'overview', label: t('appointment.tabs.overview') },
-    { key: 'client', label: t('appointment.tabs.client') },
-    { key: 'fiche', label: t('appointment.tabs.fiche') },
+    { key: 'client', label: t('appointment.tabs.client'), badge: <TabBadge count={notes.length} /> },
+    { key: 'fiche', label: t('appointment.tabs.fiche'), badge: <FicheTabBadge session={fiche} /> },
     { key: 'payment', label: t('appointment.tabs.payment') },
   ];
 
@@ -322,25 +323,7 @@ export default function AppointmentDetailScreen() {
             </View>
           </View>
 
-          <View style={[styles.tabBar, { borderBottomColor: theme.border }]}>
-            {tabs.map((tab) => {
-              const selected = activeTab === tab.key;
-              return (
-                <Pressable
-                  key={tab.key}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => setActiveTab(tab.key)}
-                  style={[styles.tab, selected && { borderBottomColor: theme.text }]}>
-                  <View style={styles.tabLabelRow}>
-                    <Text style={[styles.tabLabel, { color: selected ? theme.text : theme.muted }]}>{tab.label}</Text>
-                    {tab.key === 'client' ? <TabBadge count={notes.length} /> : null}
-                    {tab.key === 'fiche' ? <FicheTabBadge session={fiche} /> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+          <SectionTabs items={tabs} selected={activeTab} onSelect={setActiveTab} />
 
           {activeTab === 'payment' ? (
             appointment ? (
@@ -353,6 +336,14 @@ export default function AppointmentDetailScreen() {
             ) : (
               <EmptyState icon="eventBusy" title={t('client.failedToLoad')} />
             )
+          ) : activeTab === 'fiche' ? (
+            appointment ? (
+              <TreatmentFichePanel
+                visit={describeVisit(appointment)}
+                session={fiche}
+                locationId={appointment.location_id ?? locationId}
+              />
+            ) : null
           ) : (
           <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             <ErrorBanner message={error} />
@@ -440,7 +431,7 @@ export default function AppointmentDetailScreen() {
                 ) : null}
               </>
             ) : activeTab === 'client' && event.isWalkIn ? (
-              <EmptyState compact icon="person" title={t('calendar.walkIn')} subtitle={t('appointment.walkInHint')} />
+              <EmptyState compact icon="person" title={t('calendar.walkIn')} />
             ) : activeTab === 'client' ? (
               <>
                 <ListGroup>
@@ -465,19 +456,7 @@ export default function AppointmentDetailScreen() {
                   </View>
                 ) : null}
               </>
-            ) : activeTab === 'fiche' ? (
-              <>
-                {appointment ? (
-                  <TreatmentFichePanel
-                    visit={describeVisit(appointment)}
-                    session={fiche}
-                    locationId={appointment.location_id ?? locationId}
-                  />
-                ) : null}
-              </>
-            ) : (
-              null
-            )}
+            ) : null}
           </ScrollView>
           )}
         </View>
@@ -509,26 +488,6 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   tabbedContent: { flex: 1 },
-  tabBar: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'space-between',
-    paddingHorizontal: Design.screenPadding - 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.light.border,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  tabLabel: { fontSize: 12.5, fontWeight: '600' },
   tabBadge: {
     minWidth: 18,
     height: 18,
@@ -547,20 +506,20 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   clientAvatarLarge: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
   },
   clientAvatarLargeText: { fontSize: 15, fontWeight: '700' },
   clientHeaderText: { flex: 1, gap: 2 },
-  clientHeaderName: { fontSize: 17, fontWeight: '700' },
-  clientHeaderMeta: { fontSize: 13 },
+  clientHeaderName: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.3 },
+  clientHeaderMeta: { fontSize: 14, lineHeight: 20 },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Design.screenPadding,
-    paddingTop: 8,
+    paddingTop: 20,
     paddingBottom: 24,
     gap: 24,
   },

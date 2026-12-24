@@ -11,6 +11,7 @@ const ICONS = {
   privacy: 'document-text-outline',
   terms: 'shield-checkmark-outline',
   add: 'add',
+  arrowForward: 'arrow-forward',
   back: 'chevron-back',
   barcode: 'scan-outline',
   calendar: 'calendar-outline',

@@ -582,7 +582,6 @@ export default function NewAppointmentScreen() {
         </View>
         {isWalkIn ? (
           <View style={styles.section}>
-            <Text style={styles.endsHint}>{t('appointment.walkInHint')}</Text>
             <TextInput
               style={styles.fieldInput}
               placeholder={t('appointment.firstName')}

@@ -31,7 +31,7 @@ function sessionForVisit(appointmentId: string, clientId: string, companyId: str
   const beforeDay = toDateKeyFromSalonClock(start);
   const session = createFicheSession({
     load: () => fetchAppointmentFiche(appointmentId),
-    loadVisits: (page) => fetchClientVisits({ clientId, beforeDay, ...page }),
+    loadVisits: (page) => fetchClientVisits({ clientId, beforeDay, onlyWithFiche: true, ...page }),
     countEarlierFiches: () => countEarlierFiches(clientId, beforeDay),
     loadCatalog: () => fetchFicheCatalogProducts(companyId),
     save: async (draft) => {

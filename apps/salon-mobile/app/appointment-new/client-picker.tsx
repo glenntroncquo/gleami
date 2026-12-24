@@ -177,7 +177,6 @@ export default function ClientPickerScreen() {
         <ListGroup>
           <ListRow
             title={t('appointment.walkInOption')}
-            subtitle={t('appointment.walkInHint')}
             icon="person"
             onPress={() => {
               DeviceEventEmitter.emit(APPOINTMENT_DRAFT_EVENTS.selectWalkIn);

@@ -1181,19 +1181,19 @@
     "success": {
       "created": "Client created successfully!",
       "updated": "Client updated successfully!",
-      "deleted": "Client deleted successfully!"
+      "deleted": "Client deleted successfully!",
+      "noteDeleted": "Note deleted"
     },
     "error": {
       "createFailed": "Failed to create client. Please try again.",
       "updateFailed": "Failed to update client. Please try again.",
       "deleteFailed": "Failed to delete client. Please try again.",
       "missingFields": "Please fill in all required fields",
-      "emailExists": "A client with this email already exists in this salon."
+      "emailExists": "A client with this email already exists in this salon.",
+      "noteFailed": "Couldn't update the note."
     },
     "checkout": "Checkout",
-    "checkoutGeneral": "Checkout products or treatments for this client",
     "checkoutAppointment": "Checkout this appointment",
-    "checkoutMobileUnavailable": "Checkout is available on desktop only. Please use a larger screen or the POS page.",
     "business": "Business client",
     "companyName": "Company name",
     "vatNumber": "VAT number",
@@ -1206,7 +1206,17 @@
     "loadFailed": "Couldn't load clients. Please try again.",
     "retry": "Try again",
     "searchResults": "Matching clients",
-    "openClient": "Open {name}"
+    "openClient": "Open {name}",
+    "visits": "Visits",
+    "spent": "Spent",
+    "notes": "Notes",
+    "deleteNote": "Delete note",
+    "upcoming": "Upcoming",
+    "canceled": "Canceled",
+    "noShow": "No-show",
+    "stillDue": "{amount} due",
+    "refunded": "Refunded",
+    "clientLoadFailed": "Couldn't load this client."
   },
   "treatments": {
     "title": "Treatments",
@@ -1976,22 +1986,12 @@
   },
   "fiche": {
     "title": "Treatment fiche",
-    "technique": "Technique",
-    "notesPlaceholder": "Technique, timing, or other details",
     "product": "Product",
-    "addProducts": "Add products",
     "searchProductPlaceholder": "Search by product or line",
     "noSearchResults": "Nothing found for \"{query}\"",
-    "noProfessionalProducts": "No products for the fiche yet",
-    "noProfessionalProductsHint": "Set a product's use to Professional to pick it here.",
     "productsFailed": "Could not load the products.",
     "noLine": "No line",
-    "lineProductCount": "{count, plural, one {# product} other {# products}}",
-    "lineSelectedCount": "{count} of {total} selected",
-    "doneWithCount": "{count, plural, one {Done · # product} other {Done · # products}}",
     "done": "Done",
-    "removeProductTitle": "Remove {product}?",
-    "removeProductMessage": "The amount and shade you filled in will be lost.",
     "specification": "Shade or mix",
     "specificationPlaceholder": "e.g. 7/1 + 6%, gel polish 142",
     "quantity": "Amount",
@@ -2001,8 +2001,6 @@
     "lineNotePlaceholder": "e.g. regrowth only",
     "removeLine": "Remove",
     "useSame": "Use same",
-    "useAgain": "Use {product} again",
-    "alreadyAdded": "{product} is on the fiche",
     "saving": "Saving…",
     "saved": "Saved",
     "saveFailed": "Could not save the fiche.",
@@ -2011,15 +2009,7 @@
     "loading": "Loading…",
     "retry": "Try again",
     "needsClient": "A treatment fiche needs a client on this visit.",
-    "earlierVisits": "Earlier visits",
-    "showEarlier": "Show earlier visits",
-    "noEarlierVisits": "No earlier visits yet",
-    "noEarlierVisitsHint": "What you note today shows up here at the next visit.",
-    "historyFailed": "Could not load earlier visits.",
-    "nothingNoted": "No fiche filled in",
     "unknownTreatment": "Treatment",
-    "copyAll": "Copy all",
-    "copied": "Copied",
     "age": {
       "today": "Today",
       "yesterday": "Yesterday",
@@ -2036,6 +2026,12 @@
       "failed": "Could not update the stock.",
       "loadFailed": "Could not load the stock."
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "whatDidYouDo": "What did you do?",
+    "sameAsLastTime": "Same as last time",
+    "addProduct": "Add product",
+    "addCustom": "Add “{name}”",
+    "recent": "Used before",
+    "noProducts": "No products found"
   }
 }

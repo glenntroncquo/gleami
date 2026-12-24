@@ -255,6 +255,21 @@ select {
   );
 }
 
+/* The fiche editor is written in fixed light grays, as the appointment sheet is always white. */
+.dark .fiche-surface {
+  --color-white: var(--background);
+  --color-gray-900: var(--foreground);
+  --color-gray-700: var(--foreground);
+  --color-gray-600: var(--muted-foreground);
+  --color-gray-500: var(--muted-foreground);
+  --color-gray-400: var(--muted-foreground);
+  --color-gray-300: var(--border);
+  --color-gray-200: var(--border);
+  --color-gray-100: var(--border);
+  --color-gray-50: var(--muted);
+  --color-blue-50: var(--accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gleami-loading-dot {
     animation: none;

@@ -6,7 +6,14 @@ import {
   type FicheContentLine,
   type FicheDraftLine,
 } from "./draft";
-import { describeVisit, lastUseOfLine, visitAge } from "./history";
+import {
+  describeLooseFiche,
+  describeVisit,
+  lastUseOfLine,
+  mergeVisitPage,
+  visitAge,
+} from "./history";
+
 import {
   createFicheSession,
   ficheCount,
@@ -51,6 +58,19 @@ const stored = (
   sort_order: 0,
   ...extra,
 });
+
+{
+  const visits = ["2026-12-20", "2026-12-10", "2026-12-01"].map((start) =>
+    describeVisit({ id: start, start }),
+  );
+  const loose = [describeLooseFiche("card", "2026-12-15", null)];
+  const page = (offset: number) => {
+    const { visits: rows, hasMore } = mergeVisitPage(visits, loose, { offset, limit: 2 });
+    return [rows.map((row) => row.id), hasMore];
+  };
+  assertEqual(page(0), [["2026-12-20", "card"], true], "first page mixes both, newest first");
+  assertEqual(page(2), [["2026-12-10", "2026-12-01"], false], "next page repeats nothing");
+}
 
 const openVisit = (extra: Partial<OpenVisit> = {}): OpenVisit => ({
   ...describeVisit({ id: "visit", start: "2026-12-22T10:00:00" }),

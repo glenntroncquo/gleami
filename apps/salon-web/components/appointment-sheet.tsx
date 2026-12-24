@@ -136,8 +136,8 @@ import {
 } from "@/components/embedded-pos";
 import type { EmbeddedPosServiceInput } from "@/components/embedded-pos";
 import {
-  buildTimeline,
   fetchClientHistory as fetchClientHistoryById,
+  mergeClientHistory,
   type ClientHistory,
 } from "@/lib/api/client/queries/fetch-client-history";
 
@@ -767,35 +767,7 @@ export function AppointmentSheet({
 
       if (error || !data) return;
 
-      setClientHistory((prev) => {
-        const dedupeById = <T extends { id: string }>(items: T[]): T[] => {
-          const seen = new Set<string>();
-          return items.filter((item) =>
-            seen.has(item.id) ? false : (seen.add(item.id), true),
-          );
-        };
-        const appointments = dedupeById([
-          ...(prev?.appointments ?? []),
-          ...data.appointments,
-        ]);
-        // Orders linked to any known appointment must not appear standalone,
-        // even when their appointment only arrives on a later page.
-        const linkedOrderIds = new Set(
-          appointments
-            .map((apt) => apt.order?.id)
-            .filter((id): id is string => Boolean(id)),
-        );
-        const standaloneOrders = dedupeById([
-          ...(prev?.standaloneOrders ?? []),
-          ...data.standaloneOrders,
-        ]).filter((order) => !linkedOrderIds.has(order.id));
-        return {
-          client: data.client,
-          appointments,
-          standaloneOrders,
-          timeline: buildTimeline(appointments, standaloneOrders),
-        };
-      });
+      setClientHistory((prev) => mergeClientHistory(prev, data));
       setHistoryPage(nextPage);
       setHistoryHasMore(hasMore);
     } catch (error) {
@@ -3012,7 +2984,10 @@ export function AppointmentSheet({
       <SheetContent
         side={isMobile ? "bottom" : "right"}
         onEscapeKeyDown={(event) => {
-          if (clientSearch.showDropdown) {
+          if ((event.target as Element | null)?.closest?.("[data-fiche-search]")) {
+            // Inside the fiche's product search, Escape closes the search only.
+            event.preventDefault();
+          } else if (clientSearch.showDropdown) {
             event.preventDefault();
             clientSearch.setShowDropdown(false);
           }

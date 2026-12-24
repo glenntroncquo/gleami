@@ -1,16 +1,23 @@
 "use client";
 
 import {
-  RiAddLine,
   RiDeleteBinLine,
   RiLoader4Line,
 } from "@remixicon/react";
-import { ChevronDownIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import {
+  PickerEmpty,
+  PickerGroup,
+  PickerItem,
+  PickerList,
+  PickerSection,
+  PickerSkeleton,
+  ProductPicker,
+} from "@/components/product-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -19,11 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Collapsible,
-  CollapsibleContent,
-} from "@/components/ui/collapsible";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -135,318 +137,142 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
     resetOrderPaymentForm,
   } = pos;
 
+  const focusProductSearch = () => {
+    requestAnimationFrame(() => {
+      productSearchInputRef.current?.focus();
+    });
+  };
+
+  const renderProduct = (p: (typeof pickerRecentProducts)[number]) => {
+    const grossPrice = Math.round((p.price_gross || 0) * 100) / 100;
+    const stockQty = typeof p.available === "number" ? p.available : p.stock_qty || 0;
+    return (
+      <PickerItem
+        key={p.id}
+        title={p.name || t("sheet.unnamedProduct")}
+        subtitle={p.sku || tPos("common.notAvailable")}
+        onSelect={() => handleAddProductToCart(p)}
+      >
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="text-sm font-semibold text-primary tabular-nums">
+            €{grossPrice.toFixed(2)}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span
+              className={cn(
+                "w-1.5 h-1.5 rounded-full",
+                stockQty <= 0 ? "bg-red-500" : stockQty <= 5 ? "bg-orange-500" : "bg-green-500",
+              )}
+            />
+            <span className="text-xs text-muted-foreground tabular-nums">{stockQty}</span>
+          </div>
+        </div>
+      </PickerItem>
+    );
+  };
+
   return (
     <>
       <div className="w-[384px] flex-shrink-0 border-l border-gray-200 bg-gray-50 flex flex-col h-full min-h-0 overflow-hidden">
         {rightPanelMode === "cart" ? (
           <>
-            <div
+            <ProductPicker
               ref={inlinePickerContainerRef}
-              className="relative z-10 flex h-20 flex-shrink-0 flex-col justify-center border-b border-gray-200 bg-white px-6"
+              inputRef={productSearchInputRef}
+              className="h-20 border-b border-gray-200 bg-white px-6"
+              placeholder={t("sheet.inlinePicker.searchPlaceholder")}
+              addLabel={t("sheet.actions.addItems")}
+              query={productSearchQuery}
+              onQueryChange={(query, isCleared) => {
+                setProductSearchQuery(query);
+                if (isCleared) focusProductSearch();
+              }}
+              isOpen={showInlineProductPicker}
+              onToggle={() => {
+                setShowInlineProductPicker((prev) => !prev);
+                fetchItems();
+                focusProductSearch();
+              }}
+              onInputFocus={() => {
+                fetchItems();
+              }}
             >
-              <div className="flex w-full items-center justify-between gap-3">
-                <div className="relative w-[260px]">
-                  <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground size-4" />
-                  <Input
-                    ref={productSearchInputRef}
-                    placeholder={t("sheet.inlinePicker.searchPlaceholder")}
-                    value={productSearchQuery}
-                    onChange={(e) => setProductSearchQuery(e.target.value)}
-                    onFocus={() => {
-                      fetchItems();
-                    }}
-                    className="pl-9"
-                  />
-                  {productSearchQuery.trim() && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="absolute right-1 top-1/2 -translate-y-1/2 h-8 px-2"
-                      onClick={() => {
-                        setProductSearchQuery("");
-                        requestAnimationFrame(() => {
-                          productSearchInputRef.current?.focus();
-                        });
-                      }}
-                      aria-label={tPos("common.clear")}
-                    >
-                      <XIcon className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => {
-                    setShowInlineProductPicker((prev) => !prev);
-                    fetchItems();
-                    requestAnimationFrame(() => {
-                      productSearchInputRef.current?.focus();
-                    });
-                  }}
-                  title={t("sheet.actions.addItems")}
-                  aria-label={t("sheet.actions.addItems")}
-                >
-                  <RiAddLine size={16} />
-                </Button>
-              </div>
-
-              <Collapsible open={showInlineProductPicker}>
-                <CollapsibleContent className="absolute left-0 right-0 top-full z-50 border-t bg-white shadow-lg max-h-[min(55vh,28rem)] flex flex-col overflow-hidden">
-                  <div className="p-4 flex flex-col min-h-0 flex-1 overflow-hidden">
-                    <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y -mx-1 px-1 pb-2">
-                      {loadingItems ? (
-                        <div className="p-3 space-y-3 rounded-md border bg-muted/10">
-                          <Skeleton className="h-8 w-40" />
-                          <div className="space-y-2">
-                            {Array.from({ length: 6 }).map((_, i) => (
-                              <div key={`picker-skel-${i}`} className="flex items-center justify-between gap-3">
-                                <div className="min-w-0 flex-1 space-y-1">
-                                  <Skeleton className="h-4 w-48" />
-                                  <Skeleton className="h-3 w-24" />
-                                </div>
-                                <Skeleton className="h-4 w-14" />
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : pickerGroups.length === 0 && pickerTreatmentGroups.length === 0 ? (
-                        <div className="py-10 text-center text-sm text-muted-foreground rounded-md border bg-muted/10">
-                          {t("sheet.inlinePicker.noResults")}
-                        </div>
-                      ) : (
-                        <div className="rounded-md border bg-muted/10 divide-y">
-                          {pickerGroups.length > 0 && (
-                            <>
-                              <div className="px-3 py-2 text-xs font-semibold text-muted-foreground bg-white sticky top-0 z-[1] border-b">
-                                {t("sheet.addItemsDialog.products")}
-                              </div>
-                              {!productSearchQuery.trim() && pickerRecentProducts.length > 0 && (
-                                <div className="bg-white">
-                                  <div className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                                    {t("sheet.inlinePicker.recent")}
-                                  </div>
-                                  <div className="divide-y">
-                                    {pickerRecentProducts.map((p) => {
-                                      const grossPrice =
-                                        Math.round((p.price_gross || 0) * 100) / 100;
-                                      const stockQty =
-                                        typeof p.available === "number"
-                                          ? p.available
-                                          : p.stock_qty || 0;
-                                      return (
-                                        <button
-                                          key={`recent-${p.id}`}
-                                          type="button"
-                                          className="w-full px-3 py-2 text-left hover:bg-muted/30"
-                                          onClick={() => handleAddProductToCart(p)}
-                                        >
-                                          <div className="flex items-center justify-between gap-3">
-                                            <div className="min-w-0">
-                                              <div className="text-sm font-medium truncate">
-                                                {p.name || t("sheet.unnamedProduct")}
-                                              </div>
-                                              <div className="text-xs text-muted-foreground truncate">
-                                                {p.sku || tPos("common.notAvailable")}
-                                              </div>
-                                            </div>
-                                            <div className="flex items-center gap-3 shrink-0">
-                                              <div className="text-sm font-semibold text-primary tabular-nums">
-                                                €{grossPrice.toFixed(2)}
-                                              </div>
-                                              <div className="flex items-center gap-1.5">
-                                                <span
-                                                  className={cn(
-                                                    "w-1.5 h-1.5 rounded-full",
-                                                    stockQty <= 0
-                                                      ? "bg-red-500"
-                                                      : stockQty <= 5
-                                                        ? "bg-orange-500"
-                                                        : "bg-green-500",
-                                                  )}
-                                                />
-                                                <span className="text-xs text-muted-foreground tabular-nums">
-                                                  {stockQty}
-                                                </span>
-                                              </div>
-                                            </div>
-                                          </div>
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              )}
-                              {pickerGroups.map((group) => {
-                                const isCollapsed = Boolean(
-                                  collapsedPickerLineKeys[group.lineKey],
-                                );
-                                return (
-                                  <div key={group.lineKey}>
-                                    <button
-                                      type="button"
-                                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold bg-muted/40 hover:bg-muted/60"
-                                      onClick={() => {
-                                        setCollapsedPickerLineKeys((prev) => ({
-                                          ...prev,
-                                          [group.lineKey]: !prev[group.lineKey],
-                                        }));
-                                      }}
-                                    >
-                                      <span className="flex items-center gap-2 min-w-0">
-                                        <ChevronDownIcon
-                                          className={cn(
-                                            "h-4 w-4 transition-transform",
-                                            isCollapsed && "-rotate-90",
-                                          )}
-                                        />
-                                        <span className="truncate">{group.title}</span>
-                                      </span>
-                                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                                        {group.count}
-                                      </span>
-                                    </button>
-                                    {!isCollapsed && (
-                                      <div className="divide-y bg-white">
-                                        {group.items.map((p) => {
-                                          const grossPrice =
-                                            Math.round((p.price_gross || 0) * 100) / 100;
-                                          const stockQty =
-                                        typeof p.available === "number"
-                                          ? p.available
-                                          : p.stock_qty || 0;
-                                          return (
-                                            <button
-                                              key={p.id}
-                                              type="button"
-                                              className="w-full px-3 py-2 text-left hover:bg-muted/30"
-                                              onClick={() => handleAddProductToCart(p)}
-                                            >
-                                              <div className="flex items-center justify-between gap-3">
-                                                <div className="min-w-0">
-                                                  <div className="text-sm font-medium truncate">
-                                                    {p.name || t("sheet.unnamedProduct")}
-                                                  </div>
-                                                  <div className="text-xs text-muted-foreground truncate">
-                                                    {p.sku || tPos("common.notAvailable")}
-                                                  </div>
-                                                </div>
-                                                <div className="flex items-center gap-3 shrink-0">
-                                                  <div className="text-sm font-semibold text-primary tabular-nums">
-                                                    €{grossPrice.toFixed(2)}
-                                                  </div>
-                                                  <div className="flex items-center gap-1.5">
-                                                    <span
-                                                      className={cn(
-                                                        "w-1.5 h-1.5 rounded-full",
-                                                        stockQty <= 0
-                                                          ? "bg-red-500"
-                                                          : stockQty <= 5
-                                                            ? "bg-orange-500"
-                                                            : "bg-green-500",
-                                                      )}
-                                                    />
-                                                    <span className="text-xs text-muted-foreground tabular-nums">
-                                                      {stockQty}
-                                                    </span>
-                                                  </div>
-                                                </div>
-                                              </div>
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </>
-                          )}
-
-                          {pickerTreatmentGroups.length > 0 && (
-                            <>
-                              <div className="px-3 py-2 text-xs font-semibold text-muted-foreground bg-white sticky top-0 z-[1] border-b border-t">
-                                {t("sheet.addItemsDialog.treatments")}
-                              </div>
-                              {pickerTreatmentGroups.map((group) => {
-                                const isCollapsed = Boolean(
-                                  collapsedPickerTreatmentKeys[group.serviceKey],
-                                );
-                                return (
-                                  <div key={group.serviceKey}>
-                                    <button
-                                      type="button"
-                                      className="w-full flex items-center justify-between px-3 py-2 text-sm font-semibold bg-muted/40 hover:bg-muted/60"
-                                      onClick={() => {
-                                        setCollapsedPickerTreatmentKeys((prev) => ({
-                                          ...prev,
-                                          [group.serviceKey]: !prev[group.serviceKey],
-                                        }));
-                                      }}
-                                    >
-                                      <span className="flex items-center gap-2 min-w-0">
-                                        <ChevronDownIcon
-                                          className={cn(
-                                            "h-4 w-4 transition-transform",
-                                            isCollapsed && "-rotate-90",
-                                          )}
-                                        />
-                                        <span className="truncate">{group.title}</span>
-                                      </span>
-                                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                                        {group.count}
-                                      </span>
-                                    </button>
-                                    {!isCollapsed && (
-                                      <div className="divide-y bg-white">
-                                        {group.options.map((option) => {
-                                          const grossPrice =
-                                            Math.round((option.price || 0) * 100) / 100;
-                                          return (
-                                            <button
-                                              key={option.id}
-                                              type="button"
-                                              className="w-full px-3 py-2 text-left hover:bg-muted/30"
-                                              onClick={() =>
-                                                handleAddServiceToCart(
-                                                  group.service,
-                                                  option,
-                                                )
-                                              }
-                                            >
-                                              <div className="flex items-center justify-between gap-3">
-                                                <div className="min-w-0">
-                                                  <div className="text-sm font-medium truncate">
-                                                    {option.name}
-                                                  </div>
-                                                  {option.duration_in_minutes ? (
-                                                    <div className="text-xs text-muted-foreground truncate">
-                                                      {option.duration_in_minutes} min
-                                                    </div>
-                                                  ) : null}
-                                                </div>
-                                                <div className="text-sm font-semibold text-primary tabular-nums shrink-0">
-                                                  €{grossPrice.toFixed(2)}
-                                                </div>
-                                              </div>
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </>
-                          )}
-                        </div>
+              {loadingItems ? (
+                <PickerSkeleton />
+              ) : pickerGroups.length === 0 && pickerTreatmentGroups.length === 0 ? (
+                <PickerEmpty>{t("sheet.inlinePicker.noResults")}</PickerEmpty>
+              ) : (
+                <PickerList>
+                  {pickerGroups.length > 0 && (
+                    <>
+                      <div className="px-3 py-2 text-xs font-semibold text-muted-foreground bg-white sticky top-0 z-[1] border-b">
+                        {t("sheet.addItemsDialog.products")}
+                      </div>
+                      {!productSearchQuery.trim() && pickerRecentProducts.length > 0 && (
+                        <PickerSection title={t("sheet.inlinePicker.recent")}>
+                          {pickerRecentProducts.map(renderProduct)}
+                        </PickerSection>
                       )}
-                    </div>
-                  </div>
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
+                      {pickerGroups.map((group) => (
+                        <PickerGroup
+                          key={group.lineKey}
+                          title={group.title}
+                          count={group.count}
+                          isOpen={!collapsedPickerLineKeys[group.lineKey]}
+                          onToggle={() => {
+                            setCollapsedPickerLineKeys((prev) => ({
+                              ...prev,
+                              [group.lineKey]: !prev[group.lineKey],
+                            }));
+                          }}
+                        >
+                          {group.items.map(renderProduct)}
+                        </PickerGroup>
+                      ))}
+                    </>
+                  )}
+
+                  {pickerTreatmentGroups.length > 0 && (
+                    <>
+                      <div className="px-3 py-2 text-xs font-semibold text-muted-foreground bg-white sticky top-0 z-[1] border-b border-t">
+                        {t("sheet.addItemsDialog.treatments")}
+                      </div>
+                      {pickerTreatmentGroups.map((group) => (
+                        <PickerGroup
+                          key={group.serviceKey}
+                          title={group.title}
+                          count={group.count}
+                          isOpen={!collapsedPickerTreatmentKeys[group.serviceKey]}
+                          onToggle={() => {
+                            setCollapsedPickerTreatmentKeys((prev) => ({
+                              ...prev,
+                              [group.serviceKey]: !prev[group.serviceKey],
+                            }));
+                          }}
+                        >
+                          {group.options.map((option) => (
+                            <PickerItem
+                              key={option.id}
+                              title={option.name}
+                              subtitle={
+                                option.duration_in_minutes
+                                  ? `${option.duration_in_minutes} min`
+                                  : null
+                              }
+                              onSelect={() => handleAddServiceToCart(group.service, option)}
+                            >
+                              <div className="text-sm font-semibold text-primary tabular-nums shrink-0">
+                                €{(Math.round((option.price || 0) * 100) / 100).toFixed(2)}
+                              </div>
+                            </PickerItem>
+                          ))}
+                        </PickerGroup>
+                      ))}
+                    </>
+                  )}
+                </PickerList>
+              )}
+            </ProductPicker>
 
             <div className="flex-1 overflow-y-auto overscroll-y-contain touch-pan-y p-4 sm:p-6 space-y-4 min-h-0 pb-4">
               {cart.length === 0 ? (

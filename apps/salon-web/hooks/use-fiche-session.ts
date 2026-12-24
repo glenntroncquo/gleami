@@ -7,7 +7,9 @@ import {
   fetchEarlierVisits,
   fetchFicheCatalog,
   fetchFicheVisit,
+  fetchLooseFiche,
   saveFiche,
+  saveLooseFiche,
 } from "@/lib/fiche/queries";
 import {
   createFicheSession,
@@ -21,35 +23,58 @@ type Entry = { session: FicheSession; users: number };
 /** Reopening a visit while it is still saving, or after saving failed, continues the same draft. */
 const sessions = new Map<string, Entry>();
 
-function entryForVisit(appointmentId: string): Entry {
-  const existing = sessions.get(appointmentId);
+/** A fiche belongs to a visit, or to the client alone. */
+export type FicheTarget =
+  | { appointmentId: string }
+  | { ficheId: string; clientId: string; companyId: string; locationId: string | null };
+
+export function ficheTargetKey(target: FicheTarget): string {
+  return "appointmentId" in target ? target.appointmentId : target.ficheId;
+}
+
+function entryFor(target: FicheTarget): Entry {
+  const key = ficheTargetKey(target);
+  const existing = sessions.get(key);
   if (existing) return existing;
   const entry: Entry = {
     session: createFicheSession({
-      load: () => fetchFicheVisit(appointmentId),
       loadVisits: fetchEarlierVisits,
       countEarlierFiches,
       loadCatalog: (visit) => fetchFicheCatalog(visit.companyId),
-      save: (draft) => saveFiche({ appointmentId, ...draft }),
+      ...("appointmentId" in target
+        ? {
+            load: () => fetchFicheVisit(target.appointmentId),
+            save: (draft) => saveFiche(target.appointmentId, draft),
+          }
+        : {
+            load: () => fetchLooseFiche(target),
+            save: (draft) => saveLooseFiche(target, draft),
+          }),
     }),
     users: 0,
   };
-  sessions.set(appointmentId, entry);
+  sessions.set(key, entry);
   return entry;
 }
 
-/** Owns the fiche of the visit on screen: loads it, and saves pending edits on the way out. */
 export function useVisitFiche(appointmentId: string | null): FicheSession | null {
+  const target = useMemo(() => (appointmentId ? { appointmentId } : null), [appointmentId]);
+  return useFiche(target);
+}
+
+/**
+ * Owns the fiche on screen: loads it, and saves pending edits on the way out.
+ * Keep the target the same object for as long as the fiche is open.
+ */
+export function useFiche(target: FicheTarget | null): FicheSession | null {
   const t = useTranslations("fiche");
-  const entry = useMemo(
-    () => (appointmentId ? entryForVisit(appointmentId) : null),
-    [appointmentId],
-  );
+  const entry = useMemo(() => (target ? entryFor(target) : null), [target]);
+  const key = target && ficheTargetKey(target);
 
   useEffect(() => {
-    if (!entry || !appointmentId) return;
+    if (!entry || !key) return;
     const { session } = entry;
-    sessions.set(appointmentId, entry);
+    sessions.set(key, entry);
     entry.users += 1;
     void session.reload();
 
@@ -71,11 +96,11 @@ export function useVisitFiche(appointmentId: string | null): FicheSession | null
       entry.users -= 1;
       void session.flush().then((clean) => {
         if (entry.users > 0) return;
-        if (clean) sessions.delete(appointmentId);
+        if (clean) sessions.delete(key);
         else toast.error(t("saveFailed"), { description: t("saveFailedHint") });
       });
     };
-  }, [entry, appointmentId, t]);
+  }, [entry, key, t]);
 
   return entry?.session ?? null;
 }

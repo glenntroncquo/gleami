@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDays, format } from "date-fns";
 
 import { recordBackbarUsage, undoBackbarUsage } from "@/lib/inventory";
 import { withLocationId } from "@/lib/location";
@@ -12,9 +13,12 @@ import {
   type FicheDraftLine,
 } from "./draft";
 import {
+  describeLooseFiche,
   describeVisit,
   isFicheEmpty,
+  mergeVisitPage,
   visitDay,
+  type FicheVisit,
   type VisitRow,
 } from "./history";
 import type { FicheVisitPage, OpenVisit } from "./session";
@@ -91,7 +95,59 @@ export async function fetchFicheVisit(appointmentId: string): Promise<OpenVisit>
   };
 }
 
-/** The client's visits on earlier days at the visit's own location, newest first. */
+type LooseFicheRow = FicheRow & { id: string; created_at: string };
+
+function toLooseFiche(row: LooseFicheRow): FicheVisit {
+  // Visits are salon wall clock, so a fiche without one is put on the same clock.
+  const start = format(new Date(row.created_at), "yyyy-MM-dd'T'HH:mm:ss");
+  return describeLooseFiche(row.id, start, toFiche(row));
+}
+
+/** The client's filled-in fiches without a visit, newest first. */
+async function fetchLooseFiches(clientId: string): Promise<FicheVisit[]> {
+  const { data, error } = await untypedClient()
+    .from("client_treatment_fiche")
+    .select(`id, created_at, ${FICHE_SELECT}`)
+    .eq("client_id", clientId)
+    .is("appointment_id", null)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data as unknown as LooseFicheRow[]).map(toLooseFiche).filter((item) => item.fiche);
+}
+
+/** Those written up to and including the day of the visit, without the open one. */
+async function fetchEarlierLooseFiches(visit: OpenVisit): Promise<FicheVisit[]> {
+  if (!visit.clientId) return [];
+  const nextDay = format(addDays(new Date(`${visitDay(visit)}T12:00:00`), 1), "yyyy-MM-dd");
+  return (await fetchLooseFiches(visit.clientId)).filter(
+    (item) => item.id !== visit.id && item.start < nextDay,
+  );
+}
+
+/** A fiche without a visit. One that is not saved yet opens empty, dated now. */
+export async function fetchLooseFiche(target: {
+  ficheId: string;
+  clientId: string;
+  companyId: string;
+  locationId: string | null;
+}): Promise<OpenVisit> {
+  const { ficheId, ...owner } = target;
+  const { data, error } = await untypedClient()
+    .from("client_treatment_fiche")
+    .select(`id, created_at, ${FICHE_SELECT}`)
+    .eq("id", ficheId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const row = (data as unknown as LooseFicheRow | null) ?? {
+    id: ficheId,
+    created_at: new Date().toISOString(),
+    notes: null,
+    client_treatment_fiche_line: [],
+  };
+  return { ...toLooseFiche(row), ...owner };
+}
+
+/** Earlier visits at the visit's own location and fiches without a visit, newest first. */
 export async function fetchEarlierVisits(
   visit: OpenVisit,
   { offset, limit }: { offset: number; limit: number },
@@ -107,17 +163,19 @@ export async function fetchEarlierVisits(
   const { data, error } = await withLocationId(query, visit.locationId)
     .order("start", { ascending: false })
     .order("id", { ascending: false })
+    // From the start, because fiches without a visit shift the pages.
     // One extra row tells whether there is a next page.
-    .range(offset, offset + limit);
+    .range(0, offset + limit);
   if (error) throw new Error(error.message);
   const rows = data as unknown as (VisitRow & { fiche: Embedded<FicheRow> })[];
-  return {
-    visits: rows.slice(0, limit).map((row) => describeVisit(row, toFiche(one(row.fiche)))),
-    hasMore: rows.length > limit,
-  };
+  return mergeVisitPage(
+    rows.map((row) => describeVisit(row, toFiche(one(row.fiche)))),
+    await fetchEarlierLooseFiches(visit),
+    { offset, limit },
+  );
 }
 
-/** How many of the visits from fetchEarlierVisits have a filled-in fiche. */
+/** How many filled-in fiches fetchEarlierVisits would list. */
 export async function countEarlierFiches(visit: OpenVisit): Promise<number> {
   if (!visit.clientId) return 0;
   const query = untypedClient()
@@ -132,38 +190,44 @@ export async function countEarlierFiches(visit: OpenVisit): Promise<number> {
   const { data, error } = await withLocationId(query, visit.locationId);
   if (error) throw new Error(error.message);
   type Row = { fiche: Embedded<{ notes: string | null; lines: unknown[] }> };
-  return (data as Row[]).filter((row) => {
+  const onVisits = (data as Row[]).filter((row) => {
     const fiche = one(row.fiche);
     return fiche && !isFicheEmpty(fiche);
   }).length;
+  return onVisits + (await fetchEarlierLooseFiches(visit)).length;
 }
 
-/** Every filled-in fiche of a client, by appointment. */
-export async function fetchClientFiches(
-  clientId: string,
-): Promise<Record<string, FicheContent>> {
-  const { data, error } = await untypedClient()
-    .from("client_treatment_fiche")
-    .select(`appointment_id, ${FICHE_SELECT}`)
-    .eq("client_id", clientId);
-  if (error) throw new Error(error.message);
-  const fiches: Record<string, FicheContent> = {};
-  for (const row of data as unknown as (FicheRow & { appointment_id: string })[]) {
+export type ClientFiches = {
+  byAppointment: Record<string, FicheContent>;
+  /** Without a visit, newest first. */
+  loose: FicheVisit[];
+};
+
+/** Every filled-in fiche of a client. */
+export async function fetchClientFiches(clientId: string): Promise<ClientFiches> {
+  const [visits, loose] = await Promise.all([
+    untypedClient()
+      .from("client_treatment_fiche")
+      .select(`appointment_id, ${FICHE_SELECT}`)
+      .eq("client_id", clientId)
+      .not("appointment_id", "is", null),
+    fetchLooseFiches(clientId),
+  ]);
+  if (visits.error) throw new Error(visits.error.message);
+  const byAppointment: ClientFiches["byAppointment"] = {};
+  for (const row of visits.data as unknown as (FicheRow & { appointment_id: string })[]) {
     const fiche = toFiche(row);
-    if (fiche && !isFicheEmpty(fiche)) fiches[row.appointment_id] = fiche;
+    if (fiche && !isFicheEmpty(fiche)) byAppointment[row.appointment_id] = fiche;
   }
-  return fiches;
+  return { byAppointment, loose };
 }
 
-export async function saveFiche(input: {
-  appointmentId: string;
-  notes: string;
-  lines: FicheDraftLine[];
-}): Promise<void> {
-  const { error } = await callUntypedRpc(createClient(), "save_client_treatment_fiche", {
-    p_appointment_id: input.appointmentId,
-    p_notes: input.notes.trim() || null,
-    p_lines: input.lines
+type FicheDraft = { notes: string; lines: FicheDraftLine[] };
+
+function draftArgs(draft: FicheDraft) {
+  return {
+    p_notes: draft.notes.trim() || null,
+    p_lines: draft.lines
       // A deleted product leaves a line with only its name.
       .filter((line) => Boolean(line.productId || line.productName.trim()))
       .map((line, index) => ({
@@ -175,6 +239,25 @@ export async function saveFiche(input: {
         note: line.note.trim() || null,
         sort_order: index,
       })),
+  };
+}
+
+export async function saveFiche(appointmentId: string, draft: FicheDraft): Promise<void> {
+  const { error } = await callUntypedRpc(createClient(), "save_client_treatment_fiche", {
+    p_appointment_id: appointmentId,
+    ...draftArgs(draft),
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function saveLooseFiche(
+  target: { ficheId: string; clientId: string },
+  draft: FicheDraft,
+): Promise<void> {
+  const { error } = await callUntypedRpc(createClient(), "save_client_fiche_without_visit", {
+    p_fiche_id: target.ficheId,
+    p_client_id: target.clientId,
+    ...draftArgs(draft),
   });
   if (error) throw new Error(error.message);
 }

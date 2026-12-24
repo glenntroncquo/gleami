@@ -647,7 +647,7 @@ export default function ClientPage() {
 
         {/* Client detail sheet: full history when clicking a row */}
         <ClientDetailSheet
-          clientId={selectedClient?.id ?? null}
+          client={selectedClient}
           companyId={companyId}
           isOpen={isClientSheetOpen}
           onClose={() => setIsClientSheetOpen(false)}

@@ -1709,7 +1709,7 @@
       "noAverage": "—",
       "vsLastMonth": "vs vorige maand",
       "previousValue": "Vorige maand {value}",
-      "dailySeries": "Cumulatieve ontvangsten deze maand",
+      "yearSeries": "Per maand in {year}",
       "closedSection": "Gesloten",
       "tickets": "tickets",
       "noTickets": "Geen tickets",

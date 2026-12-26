@@ -1709,7 +1709,7 @@
       "noAverage": "—",
       "vsLastMonth": "vs last month",
       "previousValue": "Last month {value}",
-      "dailySeries": "Cumulative takings this month",
+      "yearSeries": "By month in {year}",
       "closedSection": "Closed",
       "tickets": "tickets",
       "noTickets": "No tickets",

@@ -155,7 +155,8 @@ import { asLocationClient, asRangeQuery, offeredServiceIdsForLocation } from "@/
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { useConnectCharges } from "@/lib/api/billing/use-connect-charges";
-import { fetchDayBookOrders, type Order } from "@/lib/api/orders/queries";
+import { fetchDayBookOrders, fetchDayBookYear, type Order } from "@/lib/api/orders/queries";
+import { dayBookYearTotals, type DayBookYearData } from "@/lib/day-book/year";
 import {
   buildPayLinkReturnUrls,
   createPaymentCheckout,
@@ -304,6 +305,8 @@ function OrdersPage() {
   const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
   const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
   const showDayBookViews = false;
+  // Hidden for everyone: these figures live on the dashboard, not in front of staff.
+  const showDayBookSummary = false;
   const [layout, setLayout] = useState<"board" | "table" | "legacy">("table");
   const [closedDates, setClosedDates] = useState<string[]>([]);
   const [refunds, setRefunds] = useState<DayBookRefund[]>([]);
@@ -314,6 +317,7 @@ function OrdersPage() {
     average: number | null;
     outstandingAmount: number;
   } | null>(null);
+  const [yearData, setYearData] = useState<{ key: string; rows: DayBookYearData } | null>(null);
   const [closingDate, setClosingDate] = useState<string | null>(null);
   const [pendingCloseDate, setPendingCloseDate] = useState<string | null>(null);
   const [pendingCloseDays, setPendingCloseDays] = useState<string[]>([]);
@@ -506,7 +510,7 @@ function OrdersPage() {
   }, []);
 
   useEffect(() => {
-    if (!companyId) {
+    if (!showDayBookSummary || !companyId) {
       setPreviousMonthSummary(null);
       return;
     }
@@ -586,6 +590,24 @@ function OrdersPage() {
       cancelled = true;
     };
   }, [companyId, currentMonth, locationId, timeZone]);
+
+  const currentYear = currentMonth.getFullYear();
+  const yearKey = `${companyId}:${locationId}:${currentYear}`;
+  // Runs again after every reload of the tickets, so new payments show up.
+  useEffect(() => {
+    if (!showDayBookSummary || !companyId || loading) return;
+    let cancelled = false;
+    fetchDayBookYear(companyId, currentYear, locationId)
+      .then((rows) => {
+        if (!cancelled) setYearData({ key: yearKey, rows });
+      })
+      .catch((error) => {
+        console.error("Error fetching day book year:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, currentYear, data, loading, locationId, yearKey]);
 
   const getTotalPaid = (
     order: Order,
@@ -1161,17 +1183,6 @@ function OrdersPage() {
         sum + Math.max(getOrderTotalAmount(order) - getTotalPaid(order), 0),
       0,
     );
-    const today = businessDate(new Date().toISOString(), timeZone) || "";
-    const viewingPastMonth = Boolean(today) && format(currentMonth, "yyyy-MM") < today.slice(0, 7);
-    const dailyTotals = dayGroups
-      .filter((day) => viewingPastMonth || !today || day.date <= today)
-      .map((day) => day.total);
-    const seriesSource = dailyTotals.length > 0 ? dailyTotals : dayGroups.map((day) => day.total);
-    let runningTotal = 0;
-    const series = seriesSource.map((amount) => {
-      runningTotal += amount;
-      return runningTotal;
-    });
     const monthTax = dayBookVat(dayGroups);
     return {
       monthTotal,
@@ -1181,9 +1192,34 @@ function OrdersPage() {
       average: paymentCount > 0 ? monthTotal / paymentCount : null,
       outstandingAmount,
       outstandingCount: outstandingOrders.length,
-      series,
     };
-  }, [currentMonth, dayGroups, filteredData, timeZone]);
+  }, [dayGroups, filteredData]);
+
+  const yearSeries = useMemo(() => {
+    if (yearData?.key !== yearKey) return null;
+    const months = dayBookYearTotals({
+      ...yearData.rows,
+      year: currentYear,
+      timeZone,
+      paymentMethods:
+        selectedPaymentTypes.length === paymentTypes.length ? undefined : selectedPaymentTypes,
+    });
+    const toPoints = (pick: (month: (typeof months)[number]) => number | null) =>
+      months.map((month, index) => {
+        const value = pick(month);
+        return {
+          label: formatWithLocale(new Date(currentYear, index, 1), "MMMM yyyy", locale),
+          value,
+          display: value == null ? t("orders.dayBook.noAverage") : `€${value.toFixed(2)}`,
+          active: index === currentMonth.getMonth(),
+        };
+      });
+    return {
+      total: toPoints((month) => month.total),
+      average: toPoints((month) => month.average),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearData, yearKey, currentMonth, currentYear, timeZone, selectedPaymentTypes, locale, t]);
 
   // Only initialize table after mount to prevent state updates during render
   const table = useReactTable({
@@ -2115,15 +2151,15 @@ function OrdersPage() {
             </div>
           </div>
 
-          {layout === "board" || layout === "table" ? (
+          {showDayBookSummary && (layout === "board" || layout === "table") ? (
             <DayBookSummary
               items={[
                 {
                   icon: "total",
                   label: t("orders.dayBook.monthTotal"),
                   value: `€${boardSummary.monthTotal.toFixed(2)}`,
-                  series: boardSummary.series,
-                  seriesLabel: t("orders.dayBook.dailySeries"),
+                  series: yearSeries?.total,
+                  seriesLabel: t("orders.dayBook.yearSeries", { year: String(currentYear) }),
                   delta: monthDelta(
                     boardSummary.monthTotal,
                     previousMonthSummary?.monthTotal ?? null,
@@ -2153,8 +2189,8 @@ function OrdersPage() {
                     boardSummary.average == null
                       ? t("orders.dayBook.noAverage")
                       : `€${boardSummary.average.toFixed(2)}`,
-                  series: boardSummary.series,
-                  seriesLabel: t("orders.dayBook.dailySeries"),
+                  series: yearSeries?.average,
+                  seriesLabel: t("orders.dayBook.yearSeries", { year: String(currentYear) }),
                   delta:
                     boardSummary.average == null || previousMonthSummary == null
                       ? null

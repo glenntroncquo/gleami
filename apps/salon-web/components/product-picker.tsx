@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 export function ProductPicker({
   ref,
   inputRef,
+  inputProps,
   query,
   onQueryChange,
   placeholder,
@@ -29,13 +30,15 @@ export function ProductPicker({
 }: Omit<ComponentProps<"div">, "ref"> & {
   ref?: Ref<HTMLDivElement>;
   inputRef: Ref<HTMLInputElement>;
+  inputProps?: ComponentProps<typeof Input>;
   query: string;
   /** Clearing gives the focus back to the input. */
   onQueryChange: (query: string, isCleared?: boolean) => void;
   placeholder: string;
-  addLabel: string;
+  addLabel?: string;
   isOpen: boolean;
-  onToggle: () => void;
+  /** Leave out for a search bar without the button next to it. */
+  onToggle?: () => void;
   onInputFocus?: () => void;
   dropdownClassName?: string;
 }) {
@@ -50,6 +53,7 @@ export function ProductPicker({
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground size-4" />
           <Input
+            {...inputProps}
             ref={inputRef}
             placeholder={placeholder}
             aria-label={placeholder}
@@ -72,17 +76,19 @@ export function ProductPicker({
             </Button>
           ) : null}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onToggle}
-          title={addLabel}
-          aria-label={addLabel}
-          aria-expanded={isOpen}
-        >
-          <RiAddLine size={16} />
-        </Button>
+        {onToggle ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onToggle}
+            title={addLabel}
+            aria-label={addLabel}
+            aria-expanded={isOpen}
+          >
+            <RiAddLine size={16} />
+          </Button>
+        ) : null}
       </div>
 
       <Collapsible open={isOpen}>
@@ -103,9 +109,16 @@ export function ProductPicker({
   );
 }
 
-export function PickerList({ children }: { children: ReactNode }) {
-  return <div className="rounded-md border bg-muted/10 divide-y overflow-clip">{children}</div>;
+export function PickerList({ children, ...props }: Omit<ComponentProps<"div">, "className">) {
+  return (
+    <div {...props} className="rounded-md border bg-muted/10 divide-y overflow-clip">
+      {children}
+    </div>
+  );
 }
+
+/** For a list that is walked through from the search bar. */
+type PickerRowProps = Omit<ComponentProps<"button">, "className" | "onClick" | "type">;
 
 export function PickerSkeleton() {
   return (
@@ -150,10 +163,14 @@ export function PickerGroup({
   count,
   isOpen,
   onToggle,
+  isActive = false,
+  rowProps,
   children,
 }: {
   title: string;
   count: number;
+  isActive?: boolean;
+  rowProps?: PickerRowProps;
   isOpen: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -161,9 +178,13 @@ export function PickerGroup({
   return (
     <div>
       <button
+        {...rowProps}
         type="button"
         aria-expanded={isOpen}
-        className="w-full cursor-pointer flex items-center justify-between px-3 py-2 text-sm font-semibold bg-muted/40 hover:bg-muted/60"
+        className={cn(
+          "w-full cursor-pointer flex items-center justify-between px-3 py-2 text-sm font-semibold",
+          isActive ? "bg-gray-100" : "bg-muted/40 hover:bg-muted/60",
+        )}
         onClick={onToggle}
       >
         <span className="flex items-center gap-2 min-w-0">
@@ -183,18 +204,26 @@ export function PickerItem({
   title,
   subtitle,
   onSelect,
+  isActive = false,
+  rowProps,
   children,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   onSelect: () => void;
+  isActive?: boolean;
+  rowProps?: PickerRowProps;
   /** At the end of the row, such as the price. */
   children?: ReactNode;
 }) {
   return (
     <button
+      {...rowProps}
       type="button"
-      className="w-full cursor-pointer bg-white px-3 py-2 text-left hover:bg-muted/30"
+      className={cn(
+        "w-full cursor-pointer px-3 py-2 text-left",
+        isActive ? "bg-gray-100" : "bg-white hover:bg-muted/30",
+      )}
       onClick={onSelect}
     >
       <div className="flex items-center justify-between gap-3">

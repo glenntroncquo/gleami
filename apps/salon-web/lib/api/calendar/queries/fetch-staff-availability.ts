@@ -22,23 +22,12 @@ export type StaffScheduleException = {
   kind: "available_addition" | "unavailable";
 };
 
-export type StaffAvailabilityData = {
-  rules: StaffScheduleRule[];
-  exceptions: StaffScheduleException[];
-};
-
-export async function fetchStaffAvailability(
+/** The weekly schedule; the same for every week, so it needs no dates. */
+export async function fetchStaffScheduleRules(
   staffId: string,
   companyId: string,
-  startDate: Date,
-  endDate: Date,
-): Promise<{
-  data: StaffAvailabilityData | null;
-  error: PostgrestError | null;
-}> {
-  const supabase = createClient();
-
-  const { data: rules, error: ruleError } = await supabase
+): Promise<{ data: StaffScheduleRule[]; error: PostgrestError | null }> {
+  const { data, error } = await createClient()
     .from("staff_schedule_rule")
     .select(
       "id, staff_id, company_id, day_of_week, start_time, end_time, effective_from, effective_to, is_active",
@@ -47,11 +36,16 @@ export async function fetchStaffAvailability(
     .eq("company_id", companyId)
     .eq("is_active", true);
 
-  if (ruleError) {
-    return { data: null, error: ruleError };
-  }
+  return { data: (data as StaffScheduleRule[]) || [], error };
+}
 
-  const { data: exceptions, error: exceptionError } = await supabase
+export async function fetchStaffScheduleExceptions(
+  staffId: string,
+  companyId: string,
+  startDate: Date,
+  endDate: Date,
+): Promise<{ data: StaffScheduleException[]; error: PostgrestError | null }> {
+  const { data, error } = await createClient()
     .from("staff_schedule_exception")
     .select("id, staff_id, company_id, starts_at, ends_at, kind")
     .eq("staff_id", staffId)
@@ -59,15 +53,5 @@ export async function fetchStaffAvailability(
     .lte("starts_at", endDate.toISOString())
     .gte("ends_at", startDate.toISOString());
 
-  if (exceptionError) {
-    return { data: null, error: exceptionError };
-  }
-
-  return {
-    data: {
-      rules: (rules as StaffScheduleRule[]) || [],
-      exceptions: (exceptions as StaffScheduleException[]) || [],
-    },
-    error: null,
-  };
+  return { data: (data as StaffScheduleException[]) || [], error };
 }

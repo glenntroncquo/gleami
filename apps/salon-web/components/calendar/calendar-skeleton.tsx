@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { centerTimeInScroller } from "@/components/event-calendar/center-time";
 import {
   EndHour,
   StartHour,
@@ -42,10 +43,7 @@ export function WeekGridSkeleton() {
     const minutes = (now.getHours() - StartHour) * 60 + now.getMinutes();
     const span = (EndHour - StartHour) * 60;
     const ratio = Math.min(1, Math.max(0, minutes / span));
-    scroller.scrollTop = Math.max(
-      0,
-      grid.offsetTop + ratio * grid.offsetHeight - scroller.clientHeight * 0.35,
-    );
+    centerTimeInScroller(scroller, grid, ratio);
   }, []);
 
   return (
@@ -72,7 +70,11 @@ export function WeekGridSkeleton() {
         ))}
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-hidden">
-        <div className="grid" style={{ gridTemplateColumns: WeekGridColumns }}>
+        <div
+          ref={gridRef}
+          className="grid"
+          style={{ gridTemplateColumns: WeekGridColumns }}
+        >
           <div className="border-r border-border/70">
             {Array.from({ length: HOURS }, (_, hour) => (
               <div

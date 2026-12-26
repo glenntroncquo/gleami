@@ -2,20 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { areIntervalsOverlapping, eachDayOfInterval, getDay } from "date-fns";
-import { fetchStaffAvailability } from "@/lib/api/calendar/queries/fetch-staff-availability";
+import {
+  fetchStaffScheduleExceptions,
+  fetchStaffScheduleRules,
+  type StaffScheduleException,
+  type StaffScheduleRule,
+} from "@/lib/api/calendar/queries/fetch-staff-availability";
 import { applyTimeOnDate } from "@/lib/api/calendar/layout-segments";
 import { useCompanyId } from "@/lib/company-util";
 import { toast } from "sonner";
 
-type AvailabilityPeriod = {
+type Period = {
   start: Date;
   end: Date;
 };
 
-type UnavailabilityPeriod = {
-  start: Date;
-  end: Date;
-};
+function reportError(error: unknown) {
+  console.error("Error fetching staff availability:", error);
+  toast.error("Failed to load staff availability");
+}
 
 function isRuleEffectiveOn(day: Date, from: string | null, to: string | null): boolean {
   const dayKey = day.toISOString().slice(0, 10);
@@ -30,88 +35,70 @@ export function useStaffAvailability(
   endDate: Date
 ) {
   const companyId = useCompanyId();
-  const [availabilities, setAvailabilities] = useState<AvailabilityPeriod[]>(
-    []
-  );
-  const [unavailabilities, setUnavailabilities] = useState<
-    UnavailabilityPeriod[]
-  >([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [rules, setRules] = useState<StaffScheduleRule[]>([]);
+  const [exceptions, setExceptions] = useState<StaffScheduleException[]>([]);
+
+  // Apart from the exceptions, so another week shows its hours straight away.
+  useEffect(() => {
+    setRules((current) => (current.length === 0 ? current : []));
+    if (!staffId || !companyId) return;
+    let isStale = false;
+    fetchStaffScheduleRules(staffId, companyId)
+      .then(({ data, error }) => {
+        if (isStale) return;
+        if (error) reportError(error);
+        else setRules(data);
+      })
+      .catch((error) => {
+        if (!isStale) reportError(error);
+      });
+    return () => {
+      isStale = true;
+    };
+  }, [staffId, companyId]);
 
   useEffect(() => {
-    if (!staffId || !companyId) {
-      setAvailabilities([]);
-      setUnavailabilities([]);
-      return;
-    }
-
-    const loadAvailability = async () => {
-      setIsLoading(true);
-      try {
-        const { data, error } = await fetchStaffAvailability(
-          staffId,
-          companyId,
-          startDate,
-          endDate
-        );
-
-        if (error) {
-          console.error("Error fetching staff availability:", error);
-          toast.error("Failed to load staff availability");
-          return;
-        }
-
-        if (!data) {
-          setAvailabilities([]);
-          setUnavailabilities([]);
-          return;
-        }
-
-        const expandedAvailabilities: AvailabilityPeriod[] = [];
-        const days = eachDayOfInterval({ start: startDate, end: endDate });
-
-        data.rules.forEach((rule) => {
-          days.forEach((day) => {
-            if (getDay(day) !== rule.day_of_week) return;
-            if (!isRuleEffectiveOn(day, rule.effective_from, rule.effective_to)) {
-              return;
-            }
-            expandedAvailabilities.push({
-              start: applyTimeOnDate(day, rule.start_time),
-              end: applyTimeOnDate(day, rule.end_time),
-            });
-          });
-        });
-
-        data.exceptions.forEach((exception) => {
-          if (exception.kind === "available_addition") {
-            expandedAvailabilities.push({
-              start: new Date(exception.starts_at),
-              end: new Date(exception.ends_at),
-            });
-          }
-        });
-
-        const processedUnavailabilities: UnavailabilityPeriod[] =
-          data.exceptions
-            .filter((exception) => exception.kind === "unavailable")
-            .map((exception) => ({
-              start: new Date(exception.starts_at),
-              end: new Date(exception.ends_at),
-            }));
-
-        setAvailabilities(expandedAvailabilities);
-        setUnavailabilities(processedUnavailabilities);
-      } catch (error) {
-        console.error("Error loading availability:", error);
-        toast.error("Failed to load staff availability");
-      } finally {
-        setIsLoading(false);
-      }
+    setExceptions((current) => (current.length === 0 ? current : []));
+    if (!staffId || !companyId) return;
+    let isStale = false;
+    fetchStaffScheduleExceptions(staffId, companyId, startDate, endDate)
+      .then(({ data, error }) => {
+        if (isStale) return;
+        if (error) reportError(error);
+        else setExceptions(data);
+      })
+      .catch((error) => {
+        if (!isStale) reportError(error);
+      });
+    return () => {
+      isStale = true;
     };
-
-    loadAvailability();
   }, [staffId, companyId, startDate, endDate]);
+
+  const { availabilities, unavailabilities } = useMemo(() => {
+    const availabilities: Period[] = [];
+    const unavailabilities: Period[] = [];
+    const days = eachDayOfInterval({ start: startDate, end: endDate });
+    rules.forEach((rule) => {
+      days.forEach((day) => {
+        if (getDay(day) !== rule.day_of_week) return;
+        if (!isRuleEffectiveOn(day, rule.effective_from, rule.effective_to)) return;
+        availabilities.push({
+          start: applyTimeOnDate(day, rule.start_time),
+          end: applyTimeOnDate(day, rule.end_time),
+        });
+      });
+    });
+    exceptions.forEach((exception) => {
+      const period = {
+        start: new Date(exception.starts_at),
+        end: new Date(exception.ends_at),
+      };
+      if (exception.kind === "available_addition") availabilities.push(period);
+      else if (exception.kind === "unavailable") unavailabilities.push(period);
+    });
+    return { availabilities, unavailabilities };
+  }, [rules, exceptions, startDate, endDate]);
 
   const checkTimeSlot = useMemo(
     () => (date: Date, time: number) => {
@@ -149,8 +136,5 @@ export function useStaffAvailability(
     [availabilities, unavailabilities]
   );
 
-  return {
-    checkTimeSlot,
-    isLoading,
-  };
+  return { checkTimeSlot };
 }

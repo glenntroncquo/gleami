@@ -245,7 +245,9 @@ select {
   line-height: 1 !important;
 }
 
+/* A light tint under the stripes, so the free time stands out as white. */
 .calendar-unavailable {
+  background-color: #f8f9fc;
   background-image: repeating-linear-gradient(
     135deg,
     transparent 0,
@@ -253,6 +255,27 @@ select {
     color-mix(in srgb, var(--muted-foreground) 14%, transparent) 9px,
     color-mix(in srgb, var(--muted-foreground) 14%, transparent) 10px
   );
+}
+
+.dark .calendar-unavailable {
+  background-color: transparent;
+}
+
+/* The quarter under the mouse, with its time. */
+@media (hover: hover) {
+  .calendar-quarter:hover::before {
+    content: attr(data-time);
+    position: absolute;
+    inset: 1px 2px;
+    display: flex;
+    align-items: center;
+    padding-inline: 6px;
+    color: var(--foreground);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* The fiche editor is written in fixed light grays, as the appointment sheet is always white. */

@@ -22,6 +22,7 @@ interface DraggableEventProps {
   multiDayWidth?: number;
   isFirstDay?: boolean;
   isLastDay?: boolean;
+  hideStaff?: boolean;
   "aria-hidden"?: boolean | "true" | "false";
 }
 
@@ -35,6 +36,7 @@ export function DraggableEvent({
   multiDayWidth,
   isFirstDay = true,
   isLastDay = true,
+  hideStaff,
   "aria-hidden": ariaHidden,
 }: DraggableEventProps) {
   const { activeId } = useCalendarDnd();
@@ -136,6 +138,7 @@ export function DraggableEvent({
         onTouchStart={handleTouchStart}
         dndListeners={ENABLE_APPOINTMENT_DRAG ? listeners : undefined}
         dndAttributes={ENABLE_APPOINTMENT_DRAG ? attributes : undefined}
+        hideStaff={hideStaff}
         aria-hidden={ariaHidden}
       />
     </div>

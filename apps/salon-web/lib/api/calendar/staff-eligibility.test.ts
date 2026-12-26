@@ -1,4 +1,5 @@
 import {
+  assignVisitStaff,
   bookableStaff,
   eligibleStaffFor,
   staffIdIfEligible,
@@ -55,6 +56,14 @@ function run() {
     ["cindy"],
     "service assignments filter when no variant links match",
   );
+
+  const assign = assignVisitStaff;
+  assertEqual(assign([["a", "b"]], ["b"]), ["b"], "signed-in staff can do it");
+  assertEqual(assign([["c"]], ["b"]), ["c"], "only one can do it");
+  assertEqual(assign([["a", "c"]], ["b"]), ["a"], "first who can");
+  assertEqual(assign([["a", "b"], ["a"]], ["b"]), ["a", "a"], "one person for the visit");
+  assertEqual(assign([["b"], ["c"]], ["b"]), ["b", "c"], "split when nobody does all");
+  assertEqual(assign([[]], ["b"]), [""], "nobody can do it");
 
   const team = [
     { id: "active", status: "Active" },

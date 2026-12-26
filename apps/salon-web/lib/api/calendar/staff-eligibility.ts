@@ -68,6 +68,23 @@ export function staffIdIfEligible<T extends EligibilityStaff>(
 }
 
 /**
+ * Who does each treatment of a new visit, given who can do each. One person for
+ * all of it when possible: the first preferred who can, else the first in the
+ * list. When nobody can do everything the treatments are split the same way.
+ */
+export function assignVisitStaff(eligible: string[][], preferred: string[]): string[] {
+  const choose = (ids: string[]) =>
+    preferred.find((id) => ids.includes(id)) ?? ids[0] ?? "";
+  const shared = staffForEvery(eligible);
+  return eligible.map((ids) => choose(shared.length > 0 ? shared : ids));
+}
+
+/** Staff who can do every treatment. */
+export function staffForEvery(eligible: string[][]): string[] {
+  return (eligible[0] ?? []).filter((id) => eligible.every((ids) => ids.includes(id)));
+}
+
+/**
  * Radix Select needs the current value in its item list. If visit staff is
  * still selected (for example an existing appointment) but not in the filtered
  * eligible set, keep them in the options without hiding the field.

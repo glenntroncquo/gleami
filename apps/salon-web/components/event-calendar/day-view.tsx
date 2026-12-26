@@ -15,6 +15,10 @@ import {
   useCurrentTimeIndicator,
   type CalendarEvent,
 } from "@/components/event-calendar";
+import { centerTimeInScroller } from "@/components/event-calendar/center-time";
+import {
+  usePlacementScrollRatio,
+} from "@/components/event-calendar/placement-layer";
 import { StartHour, EndHour } from "@/components/event-calendar/constants";
 import { useCalendarContext } from "@/components/event-calendar/calendar-context";
 import { DayStaffColumn, DayStaffHeader } from "@/components/event-calendar/day-staff-column";
@@ -44,6 +48,7 @@ export function DayView({
   }, [currentDate]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const didScrollToNow = useRef(false);
 
@@ -102,13 +107,22 @@ export function DayView({
     const scroller = scrollRef.current;
     const grid = gridRef.current;
     if (!scroller || !grid || !currentTimeVisible || didScrollToNow.current) return;
-    const top =
-      grid.offsetTop +
-      (currentTimePosition / 100) * grid.offsetHeight -
-      scroller.clientHeight * 0.35;
-    scroller.scrollTop = Math.max(0, top);
+    centerTimeInScroller(
+      scroller,
+      grid,
+      currentTimePosition / 100,
+      headerRef.current?.offsetHeight,
+    );
     didScrollToNow.current = true;
   }, [currentTimePosition, currentTimeVisible]);
+
+  const placementRatio = usePlacementScrollRatio();
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const grid = gridRef.current;
+    if (!scroller || !grid || placementRatio === null) return;
+    centerTimeInScroller(scroller, grid, placementRatio, headerRef.current?.offsetHeight);
+  }, [placementRatio]);
 
   const columnMembers: Array<Staff | null> = !staffReady
     ? Array.from({ length: 4 }, () => null)
@@ -153,8 +167,14 @@ export function DayView({
         </div>
       )}
 
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-auto">
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 overflow-auto"
+        // A layer of its own: Safari otherwise draws the scrollbar under the columns.
+        style={{ isolation: "isolate" }}
+      >
         <div
+          ref={headerRef}
           className="sticky top-0 z-30 grid border-b border-border/70 bg-background"
           style={{ gridTemplateColumns: columnTemplate }}
         >

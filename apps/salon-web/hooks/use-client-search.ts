@@ -37,7 +37,8 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
 
   const setResults = useCallback((next: ClientSearchResult[]) => {
     setResultsState(next);
-    setActiveIndex(-1);
+    // The best match is ready to be picked with Enter.
+    setActiveIndex(next.length > 0 ? 0 : -1);
   }, []);
 
   const searchClients = useCallback(async (term: string) => {
@@ -81,6 +82,8 @@ export function useClientSearch(options?: { debounceMs?: number; companyId?: str
   const handleChange = useCallback(
     (value: string) => {
       setSearchTerm(value);
+      // What is listed is for the previous text, so Enter must not pick it.
+      setActiveIndex(-1);
 
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);

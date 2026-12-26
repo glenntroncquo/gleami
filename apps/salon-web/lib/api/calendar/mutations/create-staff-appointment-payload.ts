@@ -8,6 +8,8 @@ export type CreateStaffAppointmentService = {
 
 export type CreateStaffAppointmentInput = {
   start: Date;
+  /** Only when staff chose another end than the treatments add up to. */
+  end?: Date;
   staffId: string;
   companyId: string;
   locationId?: string;
@@ -27,6 +29,7 @@ export type CreateStaffAppointmentInput = {
 
 export type CreateStaffAppointmentBody = {
   start: string;
+  end?: string;
   staffId: string;
   companyId: string;
   locationId?: string;
@@ -65,6 +68,7 @@ export function buildCreateStaffAppointmentBody(
     email: input.walkIn ? "" : input.email?.trim() ?? "",
   };
 
+  if (input.end) body.end = formatLocalTimestamp(input.end);
   if (input.locationId) body.locationId = input.locationId;
   if (input.price != null) body.price = input.price;
   if (!input.walkIn && input.clientId?.trim()) body.clientId = input.clientId.trim();

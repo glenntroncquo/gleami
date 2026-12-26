@@ -1475,6 +1475,7 @@
       "selectStaff": "Select a staff member",
       "enterStartTime": "Enter a start time as HH:MM",
       "enterEndTime": "Enter an end time as HH:MM",
+      "endTooEarly": "The end time is too early for these treatments",
       "timeError": "Time must be between {start}:00 and {end}:59",
       "dateError": "End date cannot be before start date",
       "createFailed": "Failed to create appointment. Please try again.",

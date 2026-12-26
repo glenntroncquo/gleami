@@ -5,6 +5,7 @@ import {
   type StaffServiceLink,
   type StaffServiceVariantLink,
 } from "@/lib/api/calendar/staff-eligibility";
+import { visitMinutes, type VisitLength } from "@/lib/api/calendar/visit-length";
 
 export type FollowUpLine = {
   key: string;
@@ -61,6 +62,8 @@ export type FollowUpDraft = {
   day: string;
   /** "HH:mm", once chosen. */
   time: string | null;
+  /** Set when staff chose the end time themselves. */
+  length: VisitLength | null;
   /** Days before this "yyyy-MM-dd" cannot be chosen. */
   firstDay?: string;
 };
@@ -68,8 +71,16 @@ export type FollowUpDraft = {
 /** `staffId` is whose column was clicked, null when that was nobody's in particular. */
 export type PickInCalendarDone = (draft: FollowUpDraft, staffId: string | null) => void;
 
-export function draftMinutes(lines: FollowUpLine[]): number {
-  return lines.reduce((sum, line) => sum + line.variant.duration_in_minutes, 0);
+/** The treatments as `visit-length` takes them. */
+export function treatmentsOf(lines: FollowUpLine[]) {
+  return lines.map((line) => ({
+    variantId: line.variant.id,
+    minutes: line.variant.duration_in_minutes,
+  }));
+}
+
+export function draftMinutes(lines: FollowUpLine[], length: VisitLength | null): number {
+  return visitMinutes(treatmentsOf(lines), length);
 }
 
 /**
@@ -102,6 +113,7 @@ export function quarterAt(
 export function overlapsBooked(
   start: Date,
   lines: FollowUpLine[],
+  length: VisitLength | null,
   events: Array<{ start: Date; end: Date; staff?: { id: string } }>,
 ): boolean {
   const busy: BusyTime[] = events.flatMap((event) =>
@@ -115,11 +127,12 @@ export function overlapsBooked(
         ]
       : [],
   );
+  const extra = draftMinutes(lines, length) - draftMinutes(lines, null);
   return clashes(
     start,
-    lines.map((line) => ({
+    lines.map((line, index) => ({
       staffId: line.staffId,
-      minutes: line.variant.duration_in_minutes,
+      minutes: line.variant.duration_in_minutes + (index === lines.length - 1 ? extra : 0),
     })),
     busy,
   );

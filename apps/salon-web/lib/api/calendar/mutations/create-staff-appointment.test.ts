@@ -173,6 +173,12 @@ function run() {
     false,
     "omit blank phone",
   );
+  assertEqual("end" in buildCreateStaffAppointmentBody(input), false, "the treatments decide the end");
+  assertEqual(
+    buildCreateStaffAppointmentBody({ ...input, end: new Date(2026, 8, 17, 14, 20) }).end,
+    "2026-09-17T14:20:00",
+    "a chosen end is sent as wall-clock time",
+  );
 }
 
 run();

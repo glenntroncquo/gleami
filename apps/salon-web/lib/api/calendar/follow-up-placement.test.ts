@@ -1,9 +1,12 @@
 import {
+  draftMinutes,
   linesForStaff,
   overlapsBooked,
   quarterAt,
+  treatmentsOf,
   type FollowUpLine,
 } from "./follow-up-placement";
+import { visitLength } from "./visit-length";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
   const actualText = JSON.stringify(actual);
@@ -38,8 +41,18 @@ const at = (time: string) => new Date(`2027-02-02T${time}:00`);
 const booked = (id: string, start: string, end: string) => [
   { staff: { id }, start: at(start), end: at(end) },
 ];
-assertEqual(overlapsBooked(at("10:00"), split, booked("a", "10:30", "12:00")), true, "overlap");
-assertEqual(overlapsBooked(at("10:00"), split, booked("b", "10:00", "11:00")), false, "b is later");
-assertEqual(overlapsBooked(at("10:00"), split, booked("c", "10:00", "12:00")), false, "other staff");
+assertEqual(overlapsBooked(at("10:00"), split, null, booked("a", "10:30", "12:00")), true, "overlap");
+assertEqual(overlapsBooked(at("10:00"), split, null, booked("b", "10:00", "11:00")), false, "b is later");
+assertEqual(overlapsBooked(at("10:00"), split, null, booked("c", "10:00", "12:00")), false, "other staff");
+assertEqual(
+  overlapsBooked(
+    at("10:00"),
+    split,
+    visitLength(treatmentsOf(split), draftMinutes(split, null) + 120),
+    booked("b", "11:30", "12:00"),
+  ),
+  true,
+  "a longer visit keeps the last staff member busy",
+);
 
 console.log("follow-up-placement tests passed");

@@ -10,6 +10,8 @@ export type StaffUpdateAppointmentArgsInput = {
   firstName?: string;
   lastName?: string;
   start: Date;
+  /** Only when it differs from what the treatments add up to. */
+  end?: Date;
   notes: string;
   staffNotes: string;
   staffImagePath?: string | null;
@@ -21,9 +23,13 @@ export function buildStaffUpdateAppointmentArgs(input: StaffUpdateAppointmentArg
   return {
     p_appointment_id: input.appointmentId,
     p_start: formatLocalTimestamp(input.start),
-    p_segments: input.segments.map((segment) => ({
+    p_segments: input.segments.map((segment, index) => ({
       service_variant_id: segment.serviceVariantId,
       staff_id: segment.staffId,
+      // The last treatment takes the difference.
+      ...(input.end && index === input.segments.length - 1
+        ? { end: formatLocalTimestamp(input.end) }
+        : {}),
     })),
     p_client_id: input.walkIn ? null : input.client.id?.trim() || null,
     p_client_email: input.walkIn ? null : input.client.email.trim() || null,
@@ -58,6 +64,7 @@ const STAFF_EDIT_ERROR_MESSAGES: Record<string, string> = {
   INVALID_LOCATION: "This location does not belong to the salon",
   INVALID_SERVICE_VARIANT: "This service is no longer available",
   INVALID_STAFF: "This staff member does not belong to the salon",
+  INVALID_END: "The end time is too early for these services",
   INVALID_CLIENT: "This client does not belong to the salon",
   STAFF_NOT_QUALIFIED: "The selected staff member doesn't offer this service at this location",
   STAFF_INACTIVE: "This staff member is inactive",
@@ -80,6 +87,7 @@ const STAFF_EDIT_ERROR_KEYS = {
   STAFF_INACTIVE: "error.staffInactive",
   SERVICE_NOT_AT_LOCATION: "error.serviceNotAtLocation",
   SEGMENT_CHECKED_OUT: "error.serviceCheckedOut",
+  INVALID_END: "error.endTooEarly",
   INVALID_CLIENT: "error.invalidClient",
 } as const;
 

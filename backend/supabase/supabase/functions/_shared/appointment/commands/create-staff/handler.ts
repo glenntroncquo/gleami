@@ -1,4 +1,4 @@
-import { addMinutes } from "date-fns";
+import { addMinutes, differenceInMinutes } from "date-fns";
 import { resolveBookingLocation } from "../../../location/resolve.ts";
 import { serviceRepository } from "../../../service/repository.ts";
 import { appointmentRepository } from "../../repository.ts";
@@ -56,6 +56,12 @@ export async function createStaffAppointmentHandler(
   }
 
   const start = input.start;
+  if (input.end) {
+    totalDurationInMinutes = differenceInMinutes(new Date(input.end), new Date(start));
+    if (!(totalDurationInMinutes > 0)) {
+      return { outcome: "booking_failed", errorKey: "INVALID_END" };
+    }
+  }
   const end = addMinutes(new Date(start), totalDurationInMinutes).toISOString();
 
   const booking = await appointmentRepository.createForStaff({
@@ -66,10 +72,12 @@ export async function createStaffAppointmentHandler(
     firstName: input.firstName,
     lastName: input.lastName,
     phone: input.phone,
-    segments: input.services.map((service) => ({
+    segments: input.services.map((service, index) => ({
       serviceId: service.serviceId,
       serviceVariantId: service.serviceVariantId,
       staffId: service.staffId ?? input.staffId,
+      // The last treatment takes the difference.
+      ...(input.end && index === input.services.length - 1 ? { end: input.end } : {}),
     })),
     price: input.price ?? 0,
     notes: input.notes ?? "",

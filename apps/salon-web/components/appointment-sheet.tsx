@@ -25,6 +25,8 @@ import {
   RiCalendarScheduleLine,
 } from "@remixicon/react";
 import {
+  addMinutes,
+  differenceInMinutes,
   format,
   isBefore,
   parseISO,
@@ -163,6 +165,13 @@ import {
 } from "@/lib/client-history/history-display-utils";
 import { saveStaffAppointment } from "@/lib/api/calendar/mutations/save-staff-appointment";
 import { staffEditErrorKey } from "@/lib/api/calendar/mutations/save-staff-appointment-payload";
+import {
+  customMinutes,
+  minutesBetween,
+  visitLength,
+  visitMinutes,
+  type VisitLength,
+} from "@/lib/api/calendar/visit-length";
 import { cancelStaffAppointment } from "@/lib/api/calendar/mutations/cancel-staff-appointment";
 import {
   createStaffAppointment,
@@ -254,6 +263,14 @@ function variantFromEvent(
     price: variant.price,
     duration_in_minutes: variant.durationInMinutes,
   };
+}
+
+/** The treatments as `visit-length` takes them. */
+function treatmentsOfServices(services: SelectedService[]) {
+  return services.map((item) => ({
+    variantId: item.serviceVariantId,
+    minutes: item.serviceVariant.duration_in_minutes || 0,
+  }));
 }
 
 function selectedServicesFromEvent(
@@ -371,6 +388,8 @@ export function AppointmentSheet({
   const [endDate, setEndDate] = useState<Date>(new Date());
   const [startTime, setStartTime] = useState(`${DefaultStartHour}:00`);
   const [endTime, setEndTime] = useState("");
+  // Set when the end time was chosen instead of following from the treatments.
+  const [customLength, setCustomLength] = useState<VisitLength | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{
     treatment?: string;
@@ -743,6 +762,18 @@ export function AppointmentSheet({
       setEndDate(end);
       setStartTime(formatClockTime(start));
       setEndTime(formatClockTime(end));
+      // A visit keeps its length when it is edited.
+      setCustomLength(
+        event.appointmentId
+          ? visitLength(
+              (event.services ?? []).map((service) => ({
+                variantId: service.serviceVariant?.id ?? "",
+                minutes: service.serviceVariant?.durationInMinutes ?? 0,
+              })),
+              differenceInMinutes(end, start),
+            )
+          : null,
+      );
       setError(null); // Reset error when opening sheet
     } else {
       resetForm();
@@ -2079,11 +2110,7 @@ export function AppointmentSheet({
         return;
       }
 
-      // Calculate total duration in minutes
-      const totalDuration = validServices.reduce(
-        (sum, t) => sum + (t.serviceVariant?.duration_in_minutes || 0),
-        0,
-      );
+      const totalDuration = visitMinutes(treatmentsOfServices(validServices), customLength);
 
       // Parse start time
       const [startHours, startMinutes] = startTime.split(":").map(Number);
@@ -2101,8 +2128,20 @@ export function AppointmentSheet({
       // Also update the end date if the treatment spans multiple days
       setEndDate(endDate);
     },
-    [startTime, startDate],
+    [startTime, startDate, customLength],
   );
+
+  const changeEndTime = (value: string) => {
+    setEndTime(value);
+    clearFieldError("endTime");
+    if (!validateTimeFormat(value) || !validateTimeFormat(startTime)) return;
+    const length = visitLength(
+      treatmentsOfServices(completedServices),
+      minutesBetween(startTime, value),
+    );
+    if (length) setCustomLength(length);
+    else setFieldErrors((prev) => ({ ...prev, endTime: t("error.endTooEarly") }));
+  };
 
   const visitCatalog: VisitCatalog = {
     services,
@@ -2125,6 +2164,7 @@ export function AppointmentSheet({
         catalog: visitCatalog,
         day: format(startDate, "yyyy-MM-dd"),
         time: validateTimeFormat(startTime) ? startTime : null,
+        length: customLength,
       },
       (draft, columnStaffId) => {
         const staffId = draft.lines[0]?.staffId || columnStaffId || selectedStaffId;
@@ -2153,7 +2193,9 @@ export function AppointmentSheet({
         setSelectedStaffId(staffId);
         changeStartDate(parseISO(draft.day));
         if (draft.time) setStartTime(draft.time);
+        setCustomLength(draft.length);
         clearFieldError("startTime");
+        clearFieldError("endTime");
         if (staffId) clearFieldError("staff");
         if (rows.length > 0) {
           clearFieldError("treatment");
@@ -2365,6 +2407,8 @@ export function AppointmentSheet({
     }
     if (endTime && !validateTimeFormat(endTime)) {
       nextFieldErrors.endTime = t("error.enterEndTime");
+    } else if (endTime && fieldErrors.endTime) {
+      nextFieldErrors.endTime = fieldErrors.endTime;
     }
 
     if (Object.keys(nextFieldErrors).length > 0) {
@@ -2504,6 +2548,12 @@ export function AppointmentSheet({
         return;
       }
 
+      const chosenMinutes = customMinutes(
+        treatmentsOfServices(validServices),
+        customLength,
+      );
+      const chosenEnd =
+        chosenMinutes === null ? undefined : addMinutes(start, chosenMinutes);
       const visitStaffId =
         validServices[0].staffId || selectedStaffId;
       const totalPrice = validServices.reduce(
@@ -2535,6 +2585,7 @@ export function AppointmentSheet({
             firstName,
             lastName,
             start,
+            end: chosenEnd,
             notes,
             staffNotes,
             staffImagePath,
@@ -2542,6 +2593,7 @@ export function AppointmentSheet({
           })
         : await createStaffAppointment({
             start,
+            end: chosenEnd,
             staffId: visitStaffId,
             companyId,
             locationId: locationId || event?.locationId || undefined,
@@ -2924,6 +2976,8 @@ export function AppointmentSheet({
     if (appointmentRecordId && !isEditMode) return;
     if (appointmentServices.length > 0) {
       calculateEndTime(appointmentServices);
+      // Whatever was wrong with the end time is gone with it.
+      setFieldErrors((prev) => (prev.endTime ? { ...prev, endTime: undefined } : prev));
     }
   }, [
     startTime,
@@ -4716,10 +4770,7 @@ export function AppointmentSheet({
                         <TimeField
                           id="end-time"
                           value={endTime}
-                          onChange={(value) => {
-                            setEndTime(value);
-                            clearFieldError("endTime");
-                          }}
+                          onChange={changeEndTime}
                           invalid={Boolean(fieldErrors.endTime)}
                           describedBy={
                             fieldErrors.endTime
@@ -4745,9 +4796,16 @@ export function AppointmentSheet({
                       timeId="start-time"
                       date={startDate}
                       time={startTime}
-                      endTime={validateTimeFormat(startTime) ? endTime : null}
+                      endTimeId="end-time"
+                      endTime={
+                        validateTimeFormat(startTime) && completedServices.length > 0
+                          ? endTime
+                          : null
+                      }
                       search={slotSearch}
                       timeError={fieldErrors.startTime}
+                      endTimeError={fieldErrors.endTime}
+                      onEndTimeChange={changeEndTime}
                       onDateChange={changeStartDate}
                       onTimeChange={(time) => {
                         setStartTime(time);

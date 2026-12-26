@@ -53,7 +53,7 @@ export function PlacementBar({
                     : t("sheet.actions.addTreatment")}
                 </span>
                 {lines.length > 0 ? (
-                  <span className="shrink-0">· {draftMinutes(lines)} min</span>
+                  <span className="shrink-0">· {draftMinutes(lines, draft.length)} min</span>
                 ) : null}
                 <RiArrowDownSLine size={16} className="shrink-0" aria-hidden="true" />
               </Button>

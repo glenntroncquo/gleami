@@ -100,8 +100,8 @@ export function PlacementLayer({ day, staffId = null }: { day: Date; staffId?: s
       : isDraftColumn && draft.time && !isPointing
         ? applyTimeOnDate(day, draft.time)
         : null;
-  const minutes = draftMinutes(lines);
-  const isOverlapping = start ? overlapsBooked(start, lines, events) : false;
+  const minutes = draftMinutes(lines, draft.length);
+  const isOverlapping = start ? overlapsBooked(start, lines, draft.length, events) : false;
 
   return (
     <div

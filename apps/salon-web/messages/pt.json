@@ -1475,6 +1475,7 @@
       "selectStaff": "Selecione um funcionário",
       "enterStartTime": "Introduza um horário de início como HH:MM",
       "enterEndTime": "Introduza um horário de término como HH:MM",
+      "endTooEarly": "O horário de término é cedo demais para estes tratamentos",
       "timeError": "O horário deve estar entre {start}:00 e {end}:59",
       "dateError": "A data de término não pode ser anterior à data de início",
       "createFailed": "Falha ao criar agendamento. Tente novamente.",

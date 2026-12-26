@@ -61,6 +61,8 @@ export type FollowUpDraft = {
   day: string;
   /** "HH:mm", once chosen. */
   time: string | null;
+  /** Days before this "yyyy-MM-dd" cannot be chosen. */
+  firstDay?: string;
 };
 
 /** `staffId` is whose column was clicked, null when that was nobody's in particular. */

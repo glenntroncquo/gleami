@@ -10,7 +10,6 @@ import {
   endOfWeek,
   format,
   isSameMonth,
-  parseISO,
   startOfWeek,
   subMonths,
   subWeeks,
@@ -94,8 +93,6 @@ export function EventCalendar({
   const [placing, setPlacing] = useState<{
     draft: FollowUpDraft;
     event: CalendarEvent;
-    view: CalendarView;
-    date: Date;
     /** Given by a form that stays as it is behind the calendar. */
     onDone?: PickInCalendarDone;
   } | null>(null);
@@ -117,26 +114,21 @@ export function EventCalendar({
 
   const startPlacing = (draft: FollowUpDraft, onDone?: PickInCalendarDone) => {
     if (!selectedEvent) return;
-    setPlacing({ draft, event: selectedEvent, view, date: currentDate, onDone });
+    setPlacing({ draft, event: selectedEvent, onDone });
     if (!onDone) setIsAppointmentSheetOpen(false);
-    setCurrentDate(parseISO(draft.day));
-    setView(view === "week2" ? view : "week");
+    // The calendar stays as it was, but a list has no times to click.
+    if (view === "agenda") setView("week");
   };
 
-  // Back to the sheet. Cancelling puts the calendar back where it was; a picked
-  // time leaves it on the week it was picked in.
+  // Back to the sheet; the calendar stays where it is, also when cancelled.
   const finishPlacing = useCallback(
     (draft?: FollowUpDraft, staffId: string | null = null) => {
       if (!placing) return;
       setPlacing(null);
-      if (!draft) {
-        setView(placing.view);
-        setCurrentDate(placing.date);
-      }
       if (placing.onDone) placing.onDone(draft ?? placing.draft, staffId);
       else openAppointmentSheet(placing.event, draft ?? placing.draft);
     },
-    [placing, openAppointmentSheet, setCurrentDate],
+    [placing, openAppointmentSheet],
   );
 
   const placingStaffIds = placing

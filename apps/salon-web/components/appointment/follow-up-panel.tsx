@@ -262,6 +262,7 @@ export function FollowUpPanel({
                     catalog,
                     day: format(date, "yyyy-MM-dd"),
                     time: start ? time : null,
+                    firstDay: format(today, "yyyy-MM-dd"),
                   }))
               }
             />

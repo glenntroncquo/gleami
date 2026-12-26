@@ -437,6 +437,11 @@
     "failedToDelete": "Failed to delete product. Please try again.",
     "deleteConfirmTitle": "Delete Product",
     "deleteConfirmMessage": "Are you sure you want to delete this product? This action cannot be undone.",
+    "deleteLine": {
+      "title": "Delete product line",
+      "message": "Delete {{line}}? Products in this line are kept without a line.",
+      "error": "Could not delete product line."
+    },
     "addLine": {
       "trigger": "New line",
       "namePlaceholder": "e.g. Hair care",

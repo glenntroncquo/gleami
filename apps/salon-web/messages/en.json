@@ -828,6 +828,12 @@
       "noCategory": "No category",
       "lowStock": "Low stock"
     },
+    "deleteLine": {
+      "title": "Delete product line",
+      "message": "Delete {line}? Products in this line are kept without a line.",
+      "success": "Product line deleted.",
+      "error": "Could not delete product line."
+    },
     "addLine": {
       "trigger": "New line",
       "title": "Add product line",

@@ -1730,6 +1730,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          is_deleted: boolean
           name: string | null
           price_gross: number | null
           price_net: number | null
@@ -1749,6 +1750,7 @@ export type Database = {
           created_at: string
           description?: string | null
           id?: string
+          is_deleted?: boolean
           name?: string | null
           price_gross?: number | null
           price_net?: number | null
@@ -1767,6 +1769,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_deleted?: boolean
           name?: string | null
           price_gross?: number | null
           price_net?: number | null

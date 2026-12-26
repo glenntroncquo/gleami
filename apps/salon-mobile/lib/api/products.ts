@@ -105,6 +105,7 @@ export async function fetchProducts(companyId: string): Promise<ManagedProduct[]
     .from('product')
     .select(MANAGED_PRODUCT_SELECT)
     .eq('company_id', companyId)
+    .eq('is_deleted', false)
     .order('name', { ascending: true });
 
   if (error) throw error;
@@ -453,8 +454,9 @@ export async function updateLocationReorder(input: {
   if (error) throw error;
 }
 
+/** Hides the product. Its sales and stock history stay. */
 export async function deleteProduct(productId: string): Promise<void> {
-  const { error } = await supabase.from('product').delete().eq('id', productId);
+  const { error } = await live.rpc('delete_product', { p_product_id: productId });
   if (error) throw error;
 }
 
@@ -480,6 +482,13 @@ export async function fetchProductLines(companyId: string): Promise<ProductTaxon
 
   if (error) throw error;
   return (data as unknown as ProductTaxonomyRow[] | null) ?? [];
+}
+
+/** Products in this line stay, without a line. */
+export async function deleteProductLine(lineId: string): Promise<void> {
+  // RLS skips a row it does not allow without an error, so ask for the row back.
+  const { error } = await supabase.from('product_line').delete().eq('id', lineId).select('id').single();
+  if (error) throw error;
 }
 
 /** Creates a line, or returns the one that already has this name. */

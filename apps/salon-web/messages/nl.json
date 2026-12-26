@@ -828,6 +828,12 @@
       "noCategory": "Geen categorie",
       "lowStock": "Lage voorraad"
     },
+    "deleteLine": {
+      "title": "Productlijn verwijderen",
+      "message": "{line} verwijderen? Producten in deze lijn blijven bestaan, zonder lijn.",
+      "success": "Productlijn verwijderd.",
+      "error": "Productlijn kon niet worden verwijderd."
+    },
     "addLine": {
       "trigger": "Nieuwe lijn",
       "title": "Productlijn toevoegen",

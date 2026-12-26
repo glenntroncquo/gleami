@@ -437,6 +437,11 @@
     "failedToDelete": "Kan product niet verwijderen. Probeer het opnieuw.",
     "deleteConfirmTitle": "Product Verwijderen",
     "deleteConfirmMessage": "Weet u zeker dat u dit product wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+    "deleteLine": {
+      "title": "Productlijn verwijderen",
+      "message": "{{line}} verwijderen? Producten in deze lijn blijven bestaan, zonder lijn.",
+      "error": "Productlijn kon niet worden verwijderd."
+    },
     "addLine": {
       "trigger": "Nieuwe lijn",
       "namePlaceholder": "bv. Haarverzorging",

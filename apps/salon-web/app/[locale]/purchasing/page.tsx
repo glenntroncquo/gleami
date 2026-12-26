@@ -63,6 +63,7 @@ type PurchaseOrderLine = {
   variant_id: string;
   quantity: number;
   unit_cost: number | null;
+  variant: { name: string | null } | null;
 };
 
 type ProductOption = {
@@ -96,14 +97,6 @@ export default function PurchasingPage() {
     for (const supplier of suppliers) map[supplier.id] = supplier.name;
     return map;
   }, [suppliers]);
-
-  const productNameByVariant = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const product of products) {
-      map[product.variantId] = product.name || product.id.slice(0, 8);
-    }
-    return map;
-  }, [products]);
 
   const loadData = useCallback(async () => {
     if (!companyId) {
@@ -147,7 +140,7 @@ export default function PurchasingPage() {
         const lineRes = await db
           .from("purchase_order_line")
           .select(
-            "id, purchase_order_id, variant_id, quantity, unit_cost",
+            "id, purchase_order_id, variant_id, quantity, unit_cost, variant:variant_id(name)",
           )
           .in("purchase_order_id", poIds);
         setLines((lineRes.data || []) as PurchaseOrderLine[]);
@@ -339,7 +332,7 @@ export default function PurchasingPage() {
                             {orderLines.map((line) => (
                               <TableRow key={line.id}>
                                 <TableCell>
-                                  {productNameByVariant[line.variant_id] ||
+                                  {line.variant?.name ||
                                     line.variant_id.slice(0, 8)}
                                 </TableCell>
                                 <TableCell>{line.quantity}</TableCell>

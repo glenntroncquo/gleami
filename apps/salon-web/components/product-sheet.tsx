@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCompanyId } from "@/lib/company-util";
 import {
+  deleteProduct,
   fetchDefaultVariantCatalog,
   updateDefaultVariantCatalog,
   type ProductKind,
@@ -20,6 +21,16 @@ import {
 } from "@/lib/inventory";
 import { findProductLineByName, productCategoryLabel } from "@/lib/product-taxonomy";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -109,6 +120,8 @@ export function ProductSheet({
   const [addLineOpen, setAddLineOpen] = useState(false);
   const [newLineName, setNewLineName] = useState("");
   const [savingLine, setSavingLine] = useState(false);
+  const [lineToDelete, setLineToDelete] = useState<TaxonomyRow | null>(null);
+  const [deletingLine, setDeletingLine] = useState(false);
   const [createdProductId, setCreatedProductId] = useState<string | null>(null);
   const [kind, setKind] = useState<ProductKind>("retail");
   const [unitOfMeasure, setUnitOfMeasure] = useState<ProductUnit>("ml");
@@ -403,19 +416,7 @@ export function ProductSheet({
 
     try {
       setIsLoading(true);
-      const supabase = createClient();
-
-      const { error } = await supabase
-        .from("product")
-        .delete()
-        .eq("id", product.id);
-
-      if (error) {
-        console.error("Error deleting product:", error);
-        toast.error(t("products.error.productDeleteFailed"));
-        setIsLoading(false);
-        return;
-      }
+      await deleteProduct(product.id);
 
       toast.success(t("products.success.productDeleted"));
 
@@ -427,7 +428,7 @@ export function ProductSheet({
       handleClose();
     } catch (error) {
       console.error("Error deleting product:", error);
-      toast.error(t("common.errorOccurred"));
+      toast.error(t("products.error.productDeleteFailed"));
       setIsLoading(false);
     }
   };
@@ -502,6 +503,31 @@ export function ProductSheet({
       setSavingLine(false);
     }
   };
+
+  const handleDeleteProductLine = async (line: TaxonomyRow) => {
+    setDeletingLine(true);
+    try {
+      // RLS skips a row it does not allow without an error, so ask for the row back.
+      const { error } = await createClient()
+        .from("product_line")
+        .delete()
+        .eq("id", line.id)
+        .select("id")
+        .single();
+      if (error) throw error;
+      setLines((current) => current.filter((item) => item.id !== line.id));
+      setProductLineId((current) => (current === line.id ? null : current));
+      toast.success(t("products.deleteLine.success"));
+      onRefresh();
+    } catch (e) {
+      console.error("Error deleting product line:", e);
+      toast.error(t("products.deleteLine.error"));
+    } finally {
+      setDeletingLine(false);
+    }
+  };
+
+  const selectedLine = lines.find((line) => line.id === productLineId);
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
@@ -692,6 +718,19 @@ export function ProductSheet({
                   </SelectContent>
                 </Select>
               </div>
+              {selectedLine && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0"
+                  onClick={() => setLineToDelete(selectedLine)}
+                  disabled={deletingLine}
+                  aria-label={t("products.deleteLine.title")}
+                >
+                  <RiDeleteBinLine size={16} aria-hidden="true" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -703,6 +742,32 @@ export function ProductSheet({
               </Button>
             </div>
           </div>
+
+          <AlertDialog
+            open={lineToDelete !== null}
+            onOpenChange={(open) => !open && setLineToDelete(null)}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("products.deleteLine.title")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("products.deleteLine.message", {
+                    line: lineToDelete?.name || t("common.unknown"),
+                  })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    if (lineToDelete) void handleDeleteProductLine(lineToDelete);
+                  }}
+                >
+                  {t("common.delete")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           <Dialog open={addLineOpen} onOpenChange={setAddLineOpen}>
             <DialogContent>

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 export function ProductPicker({
   ref,
   inputRef,
+  inputProps,
   query,
   onQueryChange,
   placeholder,
@@ -29,13 +30,15 @@ export function ProductPicker({
 }: Omit<ComponentProps<"div">, "ref"> & {
   ref?: Ref<HTMLDivElement>;
   inputRef: Ref<HTMLInputElement>;
+  inputProps?: ComponentProps<typeof Input>;
   query: string;
   /** Clearing gives the focus back to the input. */
   onQueryChange: (query: string, isCleared?: boolean) => void;
   placeholder: string;
-  addLabel: string;
+  addLabel?: string;
   isOpen: boolean;
-  onToggle: () => void;
+  /** Leave out for a search bar without the button next to it. */
+  onToggle?: () => void;
   onInputFocus?: () => void;
   dropdownClassName?: string;
 }) {
@@ -50,6 +53,7 @@ export function ProductPicker({
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground size-4" />
           <Input
+            {...inputProps}
             ref={inputRef}
             placeholder={placeholder}
             aria-label={placeholder}
@@ -72,17 +76,19 @@ export function ProductPicker({
             </Button>
           ) : null}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onToggle}
-          title={addLabel}
-          aria-label={addLabel}
-          aria-expanded={isOpen}
-        >
-          <RiAddLine size={16} />
-        </Button>
+        {onToggle ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onToggle}
+            title={addLabel}
+            aria-label={addLabel}
+            aria-expanded={isOpen}
+          >
+            <RiAddLine size={16} />
+          </Button>
+        ) : null}
       </div>
 
       <Collapsible open={isOpen}>

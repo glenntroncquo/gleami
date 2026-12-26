@@ -19,6 +19,11 @@ import {
   startOfWeek,
 } from "date-fns";
 import { useLocaleAwareDateFormat } from "@/lib/date-utils";
+import { centerTimeInScroller } from "@/components/event-calendar/center-time";
+import {
+  PlacementLayer,
+  usePlacementScrollRatio,
+} from "@/components/event-calendar/placement-layer";
 
 import {
   DraggableEvent,
@@ -238,6 +243,7 @@ export function WeekView({
     "week"
   );
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const didScrollToNow = useRef(false);
 
@@ -245,20 +251,35 @@ export function WeekView({
     const scroller = scrollRef.current;
     const grid = gridRef.current;
     if (!scroller || !grid || !currentTimeVisible || didScrollToNow.current) return;
-    const top =
-      grid.offsetTop +
-      (currentTimePosition / 100) * grid.offsetHeight -
-      scroller.clientHeight * 0.35;
-    scroller.scrollTop = Math.max(0, top);
+    centerTimeInScroller(
+      scroller,
+      grid,
+      currentTimePosition / 100,
+      headerRef.current?.offsetHeight,
+    );
     didScrollToNow.current = true;
   }, [currentTimePosition, currentTimeVisible]);
+
+  const placementRatio = usePlacementScrollRatio();
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const grid = gridRef.current;
+    if (!scroller || !grid || placementRatio === null) return;
+    centerTimeInScroller(scroller, grid, placementRatio, headerRef.current?.offsetHeight);
+  }, [placementRatio]);
 
   const weekNumber = getWeek(currentDate, { weekStartsOn: 1 });
 
   return (
     <div data-slot="week-view" className="flex h-full min-h-0 flex-col">
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
       <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-auto"
+        // A layer of its own: Safari otherwise draws the scrollbar under the columns.
+        style={{ isolation: "isolate" }}
+      >
+      <div
+        ref={headerRef}
         className="sticky top-0 z-30 grid h-14 border-b border-border/70 bg-background"
         style={{ gridTemplateColumns: WEEK_GRID }}
       >
@@ -377,7 +398,7 @@ export function WeekView({
         {days.map((day, dayIndex) => (
           <div
             key={day.toString()}
-            className="relative flex flex-col overflow-hidden border-r border-border/70 last:border-r-0 data-today:bg-accent/40"
+            className="relative isolate flex flex-col overflow-hidden border-r border-border/70 last:border-r-0 data-today:bg-accent/40"
             data-today={isToday(day) || undefined}
           >
             {selectedStaffId && (
@@ -386,6 +407,7 @@ export function WeekView({
                 className="calendar-unavailable pointer-events-none absolute inset-0"
               />
             )}
+            <PlacementLayer day={day} />
             {/* Positioned events */}
             {(processedDayEvents[dayIndex] ?? []).map((positionedEvent) => (
               <div

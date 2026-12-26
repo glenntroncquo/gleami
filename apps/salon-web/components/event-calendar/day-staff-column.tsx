@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import {
   addHours,
   areIntervalsOverlapping,
@@ -18,6 +18,7 @@ import {
   WeekCellsHeight,
   type CalendarEvent,
 } from "@/components/event-calendar";
+import { PlacementLayer } from "@/components/event-calendar/placement-layer";
 import { StartHour } from "@/components/event-calendar/constants";
 import { useStaffAvailability } from "@/components/event-calendar/hooks/use-staff-availability";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -97,6 +98,12 @@ function layoutColumnEvents(events: CalendarEvent[], currentDate: Date) {
   }));
 }
 
+/** How many visits lie next to each other at the busiest moment. */
+export function laneCount(events: CalendarEvent[], day: Date) {
+  const [first] = layoutColumnEvents(events, day);
+  return first ? Math.round(1 / first.width) : 1;
+}
+
 export function staffInitials(member: Staff) {
   return `${member.first_name?.[0] ?? ""}${member.last_name?.[0] ?? ""}`.toUpperCase();
 }
@@ -129,34 +136,56 @@ export function DayStaffHeader({ member }: { member: Staff | null }) {
   );
 }
 
-export function DayStaffColumn({
-  member,
-  events,
-  hours,
-  currentDate,
-  onEventCreate,
-  onEventSelect,
-}: {
+type StaffColumnProps = {
   member: Staff | null;
   events: CalendarEvent[];
   hours: Date[];
   currentDate: Date;
   onEventCreate: (startTime: Date) => void;
   onEventSelect: (event: CalendarEvent) => void;
-}) {
+};
+
+/** A staff member's day that looks up their hours itself. */
+export function DayStaffColumn(props: StaffColumnProps) {
+  const { member, currentDate } = props;
   const dayStart = useMemo(() => startOfDay(currentDate), [currentDate]);
   const dayEnd = useMemo(() => endOfDay(currentDate), [currentDate]);
   const { checkTimeSlot } = useStaffAvailability(member?.id ?? null, dayStart, dayEnd);
+  return <StaffColumn {...props} view="day" checkTimeSlot={checkTimeSlot} />;
+}
+
+export function StaffColumn({
+  member,
+  events,
+  hours,
+  currentDate,
+  view,
+  checkTimeSlot,
+  className,
+  style,
+  onEventCreate,
+  onEventSelect,
+}: StaffColumnProps & {
+  view: "day" | "week";
+  checkTimeSlot: ReturnType<typeof useStaffAvailability>["checkTimeSlot"];
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const dayStart = useMemo(() => startOfDay(currentDate), [currentDate]);
   const positioned = useMemo(
     () => layoutColumnEvents(events, currentDate),
     [events, currentDate],
   );
 
   return (
-    <div className="relative border-r border-border/70">
+    <div
+      className={cn("relative isolate border-r border-border/70", className)}
+      style={style}
+    >
       {member && (
         <div aria-hidden className="calendar-unavailable pointer-events-none absolute inset-0" />
       )}
+      <PlacementLayer day={dayStart} staffId={member?.id} />
       {positioned.map((item) => (
         <div
           key={item.event.id}
@@ -171,7 +200,8 @@ export function DayStaffColumn({
         >
           <DraggableEvent
             event={item.event}
-            view="day"
+            view={view}
+            hideStaff={view === "week"}
             showTime
             height={item.height}
             onClick={(event) => {

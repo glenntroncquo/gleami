@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export function formatManualTimeInput(raw: string): string {
   let value = raw.replace(/[^\d]/g, "");
@@ -32,6 +33,7 @@ export function TimeField({
   disabled,
   invalid,
   describedBy,
+  className,
 }: {
   id?: string;
   value: string;
@@ -39,6 +41,7 @@ export function TimeField({
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  className?: string;
 }) {
   return (
     <Input
@@ -51,7 +54,9 @@ export function TimeField({
       maxLength={5}
       aria-invalid={invalid}
       aria-describedby={describedBy}
-      className="font-mono text-base"
+      className={cn("font-mono text-base", className)}
+      // On click, not on focus: Safari drops the selection when the mouse is released.
+      onClick={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(formatManualTimeInput(event.target.value))}
     />
   );

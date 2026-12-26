@@ -97,6 +97,8 @@ interface EventItemProps {
   dndAttributes?: DraggableAttributes;
   onMouseDown?: (e: React.MouseEvent) => void;
   onTouchStart?: (e: React.TouchEvent) => void;
+  /** Leaves out who does it, where that is already clear. */
+  hideStaff?: boolean;
 }
 
 export function EventItem({
@@ -114,6 +116,7 @@ export function EventItem({
   dndAttributes,
   onMouseDown,
   onTouchStart,
+  hideStaff,
 }: EventItemProps) {
   const eventColor = event.color;
 
@@ -226,7 +229,7 @@ export function EventItem({
           <div
             className={cn(
               "flex h-full min-w-0 flex-col gap-0.5 overflow-hidden",
-              event.staff && "pr-4",
+              event.staff && !hideStaff && "pr-4",
             )}
           >
             <div className="truncate font-semibold leading-tight">
@@ -243,7 +246,7 @@ export function EventItem({
               </div>
             )}
           </div>
-          {event.staff && (
+          {event.staff && !hideStaff && (
             <div className="absolute right-1 bottom-1">
               <Avatar className="h-4 w-4 border border-white/20">
                 {event.staff.image_path && (

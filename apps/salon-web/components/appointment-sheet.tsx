@@ -14,16 +14,21 @@ import {
   RiCloseLargeLine,
   RiLoader4Line,
   RiAddLine,
-  RiCheckLine,
   RiEditLine,
   RiUserLine,
+  RiWalkLine,
   RiPhoneLine,
   RiMailLine,
   RiCashLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
+  RiCalendarScheduleLine,
 } from "@remixicon/react";
-import { format, isBefore } from "date-fns";
+import {
+  format,
+  isBefore,
+  parseISO,
+} from "date-fns";
 import { createClient } from "@/lib/supabase/client";
 import { inventoryClient } from "@/lib/inventory";
 import type { TablesInsert } from "@/lib/types/supabase-types";
@@ -48,6 +53,14 @@ import { FicheCountBadge, FichePanel } from "@/components/fiche/fiche-panel";
 import { useVisitFiche } from "@/hooks/use-fiche-session";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { FollowUpPanel } from "@/components/appointment/follow-up-panel";
+import {
+  StaffSelectAvatar,
+  staffFullName,
+} from "@/components/appointment/staff-select-avatar";
+import { MomentPicker } from "@/components/appointment/moment-picker";
+import { TreatmentPicker } from "@/components/appointment/treatment-picker";
+import { useClientVisits } from "@/components/appointment/use-client-visits";
 
 import type { CalendarEvent } from "@/components/event-calendar";
 import { DefaultStartHour } from "@/components/event-calendar/constants";
@@ -61,7 +74,7 @@ import {
 import { useDateFnsLocale } from "@/lib/date-utils";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/time-field";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -157,13 +170,19 @@ import {
   pickedClientId,
 } from "@/lib/api/calendar/mutations/create-staff-appointment";
 import {
+  assignVisitStaff,
   bookableStaff,
   eligibleStaffFor,
-  staffIdIfEligible,
+  staffForEvery,
   staffOptionsForSelect,
   type StaffServiceLink,
   type StaffServiceVariantLink,
 } from "@/lib/api/calendar/staff-eligibility";
+import type {
+  FollowUpDraft,
+  PickInCalendarDone,
+  VisitCatalog,
+} from "@/lib/api/calendar/follow-up-placement";
 
 interface AppointmentSheetProps {
   event: CalendarEvent | null;
@@ -172,6 +191,13 @@ interface AppointmentSheetProps {
   onSave: (event: CalendarEvent) => void;
   onDelete: (eventId: string) => void;
   onRefresh?: () => void;
+  /** Opens on the next appointment, as it was before going to the calendar. */
+  followUpDraft?: FollowUpDraft | null;
+  /** Only where there is a calendar to pick in. */
+  /** Out of sight while its appointment is placed in the calendar; keeps what is filled in. */
+  isHidden?: boolean;
+  /** With `onDone` the sheet stays as it is; without, it is opened again with the draft. */
+  onPickInCalendar?: (draft: FollowUpDraft, onDone?: PickInCalendarDone) => void;
 }
 
 interface Staff {
@@ -188,37 +214,6 @@ function activateWithKeyboard(event: KeyboardEvent<HTMLElement>) {
     event.preventDefault();
     event.currentTarget.click();
   }
-}
-
-function staffFullName(staff: Pick<Staff, "first_name" | "last_name">) {
-  return `${staff.first_name || ""} ${staff.last_name || ""}`.trim();
-}
-
-function staffInitials(staff: Pick<Staff, "first_name" | "last_name">) {
-  return `${staff.first_name?.[0] ?? ""}${staff.last_name?.[0] ?? ""}`.toUpperCase();
-}
-
-function staffPhotoUrl(imagePath: string | null) {
-  if (!imagePath) return undefined;
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/company/${imagePath}`;
-}
-
-function StaffSelectAvatar({ staff }: { staff: Staff }) {
-  const name = staffFullName(staff);
-  return (
-    <Avatar className="size-6 shrink-0 ring-1 ring-border">
-      {staff.image_path ? (
-        <AvatarImage
-          src={staffPhotoUrl(staff.image_path)}
-          alt=""
-          className="outline outline-1 outline-black/10 dark:outline-white/10"
-        />
-      ) : null}
-      <AvatarFallback className="bg-accent text-[10px] font-semibold text-foreground">
-        {staffInitials(staff) || name.slice(0, 1).toUpperCase()}
-      </AvatarFallback>
-    </Avatar>
-  );
 }
 
 interface ServiceVariant {
@@ -360,6 +355,9 @@ export function AppointmentSheet({
   onSave,
   onDelete,
   onRefresh,
+  followUpDraft,
+  isHidden = false,
+  onPickInCalendar,
 }: AppointmentSheetProps) {
   const t = useTranslations("appointments");
   const tPos = useTranslations();
@@ -392,6 +390,8 @@ export function AppointmentSheet({
     StaffServiceVariantLink[]
   >([]);
   const [selectedStaffId, setSelectedStaffId] = useState<string>("");
+  // Staff chosen by hand on a new visit goes before the signed-in one.
+  const isStaffPickedRef = useRef(false);
   const [services, setServices] = useState<Service[]>([]);
   const [appointmentServices, setAppointmentServices] = useState<
     SelectedService[]
@@ -406,6 +406,8 @@ export function AppointmentSheet({
   const [clientPhone, setClientPhone] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [staffNotes, setStaffNotes] = useState<string>("");
+  // The note fields are hidden for now, except for a note the visit already has.
+  const [savedNotes, setSavedNotes] = useState({ client: false, staff: false });
   const [staffImagePath, setStaffImagePath] = useState<string | null>(null);
   const [clientImagePath, setClientImagePath] = useState<string | null>(null);
   const [isStaffImageOpen, setIsStaffImageOpen] = useState<boolean>(false);
@@ -481,6 +483,28 @@ export function AppointmentSheet({
   const [posSession, setPosSession] = useState<PosSessionState | null>(null);
 
   const orderStatus = useAppointmentOrderStatus(appointmentRecordId || undefined);
+
+  // The next visit is booked in the panel the checkout also uses.
+  const [isFollowUpOpen, setIsFollowUpOpen] = useState(Boolean(followUpDraft));
+  // Only for coming back from the calendar; closing the panel starts over.
+  const [resumedDraft, setResumedDraft] = useState(followUpDraft ?? null);
+  const followUpButtonRef = useRef<HTMLButtonElement>(null);
+  const thisVisitStart = new Date(event?.visitStart ?? event?.start ?? 0);
+  const { visits: clientVisits, refresh: refreshClientVisits } = useClientVisits(
+    isOpen && appointmentRecordId ? event?.client?.id : null,
+    companyId,
+  );
+  // Newest first, so the last one after this visit is the first to come.
+  const nextVisit = clientVisits.findLast(
+    (visit) => visit.id !== appointmentRecordId && visit.start > thisVisitStart,
+  );
+  const showFollowUp =
+    isFollowUpOpen && Boolean(appointmentRecordId) && !isEditMode && !posSession;
+  const closeFollowUp = () => {
+    setResumedDraft(null);
+    setIsFollowUpOpen(false);
+    requestAnimationFrame(() => followUpButtonRef.current?.focus({ preventScroll: true }));
+  };
 
   // Cart panel states (legacy; POS UI uses EmbeddedPosSession)
   const [showCart, setShowCart] = useState(false);
@@ -593,17 +617,58 @@ export function AppointmentSheet({
         )
       : [],
   );
-  const visitStaffOptions = staffOptionsForSelect(
+  const eligibleStaffIds = (item?: Pick<SelectedService, "serviceId" | "serviceVariantId">) =>
     eligibleStaffFor(
       pickableStaff,
-      selectedServiceId,
-      selectedServiceVariantId,
+      item?.serviceId ?? "",
+      item?.serviceVariantId ?? "",
       staffServiceLinks,
       staffServiceVariantLinks,
-    ),
+    ).map((staff) => staff.id);
+  const staffForAll = appointmentRecordId
+    ? []
+    : staffForEvery(appointmentServices.map(eligibleStaffIds));
+  const selectableStaffIds =
+    staffForAll.length > 0 ? staffForAll : eligibleStaffIds(currentService);
+  const visitStaffOptions = staffOptionsForSelect(
+    pickableStaff.filter((staff) => selectableStaffIds.includes(staff.id)),
     staffList,
     selectedStaffId,
   );
+
+  // What the free times of a new visit are for.
+  const slotSearch = {
+    companyId,
+    locationId,
+    treatments:
+      isOpen && !appointmentRecordId
+        ? completedServices.map((item) => ({
+            serviceId: item.serviceId,
+            serviceVariantId: item.serviceVariantId,
+            staffId: item.staffId || selectedStaffId,
+            minutes: item.serviceVariant.duration_in_minutes,
+          }))
+        : [],
+  };
+  const changeStartDate = (date: Date) => {
+    setStartDate(date);
+    if (isBefore(endDate, date)) setEndDate(date);
+    setError(null);
+  };
+
+  // Keeps a new visit on the signed-in staff member, or whoever can do it.
+  const assignNewVisitStaff = (rows: SelectedService[], index: number) => {
+    const mineId =
+      bookableStaff(staffList).find((staff) => user?.id && staff.user_id === user.id)?.id ??
+      "";
+    const assigned = assignVisitStaff(
+      rows.map(eligibleStaffIds),
+      isStaffPickedRef.current ? [selectedStaffId, mineId] : [mineId, selectedStaffId],
+    );
+    setSelectedStaffId(assigned[index] ?? "");
+    if (assigned.every(Boolean)) clearFieldError("staff");
+    return rows.map((row, position) => ({ ...row, staffId: assigned[position] }));
+  };
 
   const staffDisplayName = (staffId: string) => {
     const staff = staffList.find((s) => s.id === staffId);
@@ -1904,6 +1969,7 @@ export function AppointmentSheet({
     setError(null);
     setFieldErrors({});
     setSelectedStaffId("");
+    isStaffPickedRef.current = false;
     setAppointmentServices([
       {
         id: `new-${Date.now()}-0`,
@@ -1966,73 +2032,38 @@ export function AppointmentSheet({
     setPosServices([]);
   };
 
-  // Update current treatment with selected values.
-  // If the visit staff cannot perform the new catalog selection, clear them
-  // instead of toasting — the Personeel field stays visible so they can re-pick.
+  // Update current treatment with selected values. Staff who cannot do it make
+  // place for the first who can.
   const updateCurrentTreatment = (
     serviceId?: string,
     serviceVariantId?: string,
   ) => {
     const current = appointmentServices[editingIndex];
-    const newTreatmentId = serviceId ?? current?.serviceId ?? "";
-    const newPriceOptionId = serviceVariantId ?? current?.serviceVariantId ?? "";
-    const nextStaffId = staffIdIfEligible(
-      (isMultiStaffVisit
-        ? current?.staffId || selectedStaffId
-        : selectedStaffId || current?.staffId) || "",
-      eligibleStaffFor(
-        pickableStaff,
-        newTreatmentId,
-        newPriceOptionId,
-        staffServiceLinks,
-        staffServiceVariantLinks,
-      ),
-    );
+    const nextServiceId = serviceId ?? current?.serviceId ?? "";
+    const nextVariantId = serviceVariantId ?? current?.serviceVariantId ?? "";
+    const service = services.find((item) => item.id === nextServiceId);
+    const variant = service?.service_variant.find((item) => item.id === nextVariantId);
+    const row: SelectedService = {
+      id: current?.id ?? `treatment-${editingIndex}`,
+      serviceId: nextServiceId,
+      serviceVariantId: nextVariantId,
+      staffId: current?.staffId || selectedStaffId,
+      service: service ?? (null as unknown as Service),
+      serviceVariant: variant ?? (null as unknown as ServiceVariant),
+    };
 
-    if (!isMultiStaffVisit && nextStaffId !== selectedStaffId) {
-      setSelectedStaffId(nextStaffId);
+    let updated = [...appointmentServices];
+    updated[editingIndex] = row;
+    if (appointmentRecordId) {
+      // On a saved visit only this treatment can change hands.
+      const [staffId] = assignVisitStaff([eligibleStaffIds(row)], [row.staffId]);
+      updated[editingIndex] = { ...row, staffId };
+      if (!isMultiStaffVisit) setSelectedStaffId(staffId);
+    } else {
+      updated = assignNewVisitStaff(updated, editingIndex);
     }
-
-    setAppointmentServices((prev) => {
-      const updated = [...prev];
-      const row = updated[editingIndex] || {
-        id: `treatment-${editingIndex}`,
-        serviceId: "",
-        serviceVariantId: "",
-        staffId: nextStaffId,
-        service: null as unknown as Service,
-        serviceVariant: null as unknown as ServiceVariant,
-      };
-
-      const treatment = newTreatmentId
-        ? services.find((t) => t.id === newTreatmentId)
-        : null;
-      const serviceVariant =
-        treatment && newPriceOptionId
-          ? treatment.service_variant?.find((p) => p.id === newPriceOptionId)
-          : null;
-
-      const nextRow: SelectedService = {
-        id: row.id,
-        serviceId: newTreatmentId,
-        serviceVariantId: newPriceOptionId,
-        staffId: nextStaffId,
-        service: treatment || (null as unknown as Service),
-        serviceVariant: serviceVariant || (null as unknown as ServiceVariant),
-      };
-
-      const withVisitStaff = updated.map((item, index) =>
-        index === editingIndex
-          ? nextRow
-          : isMultiStaffVisit
-            ? item
-            : { ...item, staffId: nextStaffId },
-      );
-
-      calculateEndTime(withVisitStaff);
-
-      return withVisitStaff;
-    });
+    setAppointmentServices(updated);
+    calculateEndTime(updated);
   };
 
   // Calculate end time based on selected treatments
@@ -2073,6 +2104,65 @@ export function AppointmentSheet({
     [startTime, startDate],
   );
 
+  const visitCatalog: VisitCatalog = {
+    services,
+    staffList,
+    serviceLinks: staffServiceLinks,
+    variantLinks: staffServiceVariantLinks,
+  };
+
+  const pickNewVisitInCalendar = () => {
+    const name = `${clientFirstName} ${clientLastName}`.trim();
+    onPickInCalendar?.(
+      {
+        title: name ? `${t("create")} · ${name}` : t("create"),
+        lines: completedServices.map((item) => ({
+          key: item.id,
+          service: item.service,
+          variant: item.serviceVariant,
+          staffId: item.staffId || selectedStaffId,
+        })),
+        catalog: visitCatalog,
+        day: format(startDate, "yyyy-MM-dd"),
+        time: validateTimeFormat(startTime) ? startTime : null,
+      },
+      (draft, columnStaffId) => {
+        const staffId = draft.lines[0]?.staffId || columnStaffId || selectedStaffId;
+        const rows = draft.lines.flatMap((line) => {
+          const service = services.find((item) => item.id === line.service.id);
+          const serviceVariant = service?.service_variant.find(
+            (item) => item.id === line.variant.id,
+          );
+          if (!service || !serviceVariant) return [];
+          return [
+            {
+              id: line.key,
+              serviceId: service.id,
+              serviceVariantId: serviceVariant.id,
+              staffId: line.staffId,
+              service,
+              serviceVariant,
+            },
+          ];
+        });
+        // Without any, the form puts back an empty row to pick into.
+        setAppointmentServices(rows);
+        setEditingIndex(0);
+        setIsTreatmentEditorOpen(false);
+        if (staffId !== selectedStaffId) isStaffPickedRef.current = true;
+        setSelectedStaffId(staffId);
+        changeStartDate(parseISO(draft.day));
+        if (draft.time) setStartTime(draft.time);
+        clearFieldError("startTime");
+        if (staffId) clearFieldError("staff");
+        if (rows.length > 0) {
+          clearFieldError("treatment");
+          clearFieldError("variant");
+        }
+      },
+    );
+  };
+
   // Add a new treatment slot
   const addNewTreatment = () => {
     const newIndex = appointmentServices.length;
@@ -2093,13 +2183,14 @@ export function AppointmentSheet({
       return updated;
     });
     setEditingIndex(newIndex);
+    setIsTreatmentEditorOpen(true);
   };
 
   // Remove a treatment; the last remaining one is cleared instead so the
   // form always keeps a row to pick into.
   const removeTreatment = (index: number) => {
     if (appointmentServices.length <= 1) {
-      const updated = [
+      const empty = [
         {
           id: `new-${Date.now()}-0`,
           serviceId: "",
@@ -2109,21 +2200,25 @@ export function AppointmentSheet({
           serviceVariant: null as unknown as ServiceVariant,
         },
       ];
+      const updated = appointmentRecordId ? empty : assignNewVisitStaff(empty, 0);
       setAppointmentServices(updated);
       calculateEndTime(updated);
       setEditingIndex(0);
-      setIsTreatmentEditorOpen(true);
+      setIsTreatmentEditorOpen(false);
       return;
     }
 
-    setAppointmentServices((prev) => {
-      const updated = prev.filter((_, i) => i !== index);
-      // Recalculate end time after removing treatment
-      calculateEndTime(updated);
-      return updated;
-    });
-
     const remaining = appointmentServices.length - 1;
+    const rows = appointmentServices.filter((_, i) => i !== index);
+    const updated = appointmentRecordId
+      ? rows
+      : assignNewVisitStaff(
+          rows,
+          index < editingIndex ? editingIndex - 1 : Math.min(editingIndex, remaining - 1),
+        );
+    setAppointmentServices(updated);
+    calculateEndTime(updated);
+
     if (index < editingIndex) {
       setEditingIndex(editingIndex - 1);
     } else if (editingIndex >= remaining) {
@@ -2280,12 +2375,10 @@ export function AppointmentSheet({
       );
       if (incompleteIndex >= 0) {
         setEditingIndex(incompleteIndex);
-        setIsTreatmentEditorOpen(true);
       }
-      const focusId = nextFieldErrors.treatment
-        ? "appointment-treatment"
-        : nextFieldErrors.variant
-          ? "appointment-variant"
+      const focusId =
+        nextFieldErrors.treatment || nextFieldErrors.variant
+          ? "appointment-treatment"
           : nextFieldErrors.staff
             ? "appointment-staff"
             : nextFieldErrors.client
@@ -2651,6 +2744,7 @@ export function AppointmentSheet({
 
   const handleClose = () => {
     setPosSession(null);
+    setIsFollowUpOpen(false);
     resetForm();
     onClose();
   };
@@ -2860,8 +2954,9 @@ export function AppointmentSheet({
           : null,
       );
 
+      // Only a saved visit without a client is a walk-in; new ones start on client.
+      if (appointmentRecordId) setIsWalkIn(!event.client?.id);
       // A walk-in keeps only the name typed for the visit.
-      setIsWalkIn(!event.client?.id);
       if (!event.client?.id) {
         setClientFirstName(event.bookedContact?.first_name || "");
         setClientLastName(event.bookedContact?.last_name || "");
@@ -2938,6 +3033,10 @@ export function AppointmentSheet({
             if (data) {
               setNotes(data.notes || "");
               setStaffNotes(data.staff_notes || "");
+              setSavedNotes({
+                client: Boolean(data.notes),
+                staff: Boolean(data.staff_notes),
+              });
               setStaffImagePath(data.staff_image_path || null);
               setClientImagePath(data.image_path || null);
             }
@@ -2980,12 +3079,20 @@ export function AppointmentSheet({
   }, [event, services]);
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+    <Sheet open={isOpen && !isHidden} onOpenChange={(open) => !open && handleClose()}>
       <SheetContent
         side={isMobile ? "bottom" : "right"}
+        onOpenAutoFocus={(event) => {
+          if (appointmentRecordId) return;
+          // The first button is the walk-in toggle: Enter should not switch it.
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+        }}
         onEscapeKeyDown={(event) => {
-          if ((event.target as Element | null)?.closest?.("[data-fiche-search]")) {
-            // Inside the fiche's product search, Escape closes the search only.
+          if ((event.target as Element | null)?.closest?.(
+              "[data-fiche-search], [data-treatment-search]",
+            )) {
+            // Inside a panel's own search, Escape closes the search only.
             event.preventDefault();
           } else if (clientSearch.showDropdown) {
             event.preventDefault();
@@ -2993,13 +3100,13 @@ export function AppointmentSheet({
           }
         }}
         className={cn(
-          "[&>button:first-of-type]:hidden",
+          "outline-none [&>button:first-of-type]:hidden",
           isMobile
             ? "h-[90vh] max-h-[90vh] rounded-t-xl border-t-2 border-t-gray-200 bg-white/95 backdrop-blur-sm w-full"
             : "sm:top-4 sm:bottom-4 sm:right-4 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:rounded-2xl sm:border sm:border-border sm:overflow-hidden transition-all duration-300 ease-out",
           isMobile
             ? "w-full max-w-full"
-            : posSession
+            : posSession || showFollowUp
               ? "w-[864px] sm:max-w-[864px]"
               : "w-full sm:w-[480px] sm:max-w-[480px]",
           "!gap-0 !p-0",
@@ -3012,6 +3119,7 @@ export function AppointmentSheet({
             className={cn(
               "flex flex-col h-full min-h-0 overflow-hidden bg-white flex-shrink-0",
               isMobile ? "w-full" : "w-full sm:w-[480px]",
+              isMobile && showFollowUp && "hidden",
             )}
           >
             <div
@@ -3041,6 +3149,25 @@ export function AppointmentSheet({
                   </SheetTitle>
 
                   <div className="flex items-center gap-2">
+                    {(isEditMode || !appointmentRecordId) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-pressed={isWalkIn}
+                        aria-label={t("form.walkInOption")}
+                        title={t("form.walkInOption")}
+                        onClick={() => switchWalkIn(!isWalkIn)}
+                        className={cn(
+                          "size-8",
+                          isWalkIn
+                            ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+                            : "text-gray-500 hover:bg-gray-100 hover:text-gray-900",
+                        )}
+                      >
+                        <RiWalkLine size={18} aria-hidden="true" />
+                      </Button>
+                    )}
                     {appointmentRecordId && !isEditMode && (
                       <div className="flex items-center gap-1">
                         <Button
@@ -3359,6 +3486,23 @@ export function AppointmentSheet({
                     </div>
                   </div>
 
+                  {nextVisit ? (
+                    <div className="border-t border-gray-200 pt-4">
+                      <h3 className="mb-2 text-xs font-medium text-gray-500">
+                        {t("followUp.title")}
+                      </h3>
+                      <p className="text-sm font-medium text-gray-900">
+                        {nextVisit.title || t("sheet.noTreatment")}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {format(nextVisit.start, "EEE d MMM yyyy", {
+                          locale: dateFnsLocale,
+                        })}{" "}
+                        {t("sheet.at")} {format(nextVisit.start, "HH:mm")}
+                      </p>
+                    </div>
+                  ) : null}
+
                   <div className="border-t border-gray-200 pt-4">
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <h3 className="text-xs font-medium text-gray-500">
@@ -3392,7 +3536,8 @@ export function AppointmentSheet({
                       const lastVisit = clientHistory?.appointments.find(
                         (appointment) =>
                           appointment.id !== appointmentRecordId &&
-                          !appointment.is_canceled,
+                          !appointment.is_canceled &&
+                          new Date(appointment.start) < thisVisitStart,
                       );
                       if (!lastVisit) {
                         return (
@@ -4177,101 +4322,30 @@ export function AppointmentSheet({
                             key={treatment.id}
                             className="flex items-start gap-2 min-w-0"
                           >
-                            <div className="flex-1 space-y-2 min-w-0">
-                              <Select
-                                value={selectedServiceId}
-                                onValueChange={(value) => {
-                                  updateCurrentTreatment(value, ""); // Clear price option when treatment changes
-                                  clearFieldError("treatment");
-                                  clearFieldError("variant");
-                                }}
-                              >
-                                <SelectTrigger
-                                  id="appointment-treatment"
-                                  className="w-full max-w-full min-w-0"
-                                  aria-label={t("form.treatment")}
-                                  aria-invalid={Boolean(fieldErrors.treatment)}
-                                  aria-describedby={
-                                    fieldErrors.treatment
-                                      ? "appointment-treatment-error"
-                                      : undefined
-                                  }
-                                >
-                                  <SelectValue
-                                    placeholder={t("form.selectTreatment")}
-                                    className="truncate text-ellipsis overflow-hidden whitespace-nowrap"
-                                  />
-                                </SelectTrigger>
-                                <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
-                                  {services.map((service) => (
-                                    <SelectItem
-                                      key={service.id}
-                                      value={service.id}
-                                      className="truncate max-w-full"
-                                    >
-                                      <span
-                                        className="truncate block max-w-full"
-                                        title={service.name}
-                                      >
-                                        {service.name}
-                                      </span>
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-
-                              <Select
-                                value={selectedServiceVariantId}
-                                disabled={!selectedServiceId}
-                                onValueChange={(value) => {
-                                  updateCurrentTreatment(undefined, value);
-                                  setIsTreatmentEditorOpen(false);
-                                  clearFieldError("variant");
-                                }}
-                              >
-                                <SelectTrigger
-                                  id="appointment-variant"
-                                  aria-label={t("form.service")}
-                                  aria-invalid={Boolean(fieldErrors.variant)}
-                                  aria-describedby={
-                                    fieldErrors.variant
-                                      ? "appointment-variant-error"
-                                      : undefined
-                                  }
-                                >
-                                  <SelectValue
-                                    placeholder={t("form.selectService")}
-                                  />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {(
-                                    services.find(
-                                      (s) => s.id === selectedServiceId,
-                                    )?.service_variant || []
-                                  ).map((option) => (
-                                    <SelectItem
-                                      key={option.id}
-                                      value={option.id}
-                                    >
-                                      {option.name} - €{option.price} (
-                                      {option.duration_in_minutes} min)
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            {selectedServiceVariantId && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setIsTreatmentEditorOpen(false)}
-                                className="h-9 w-9 shrink-0 p-0 text-gray-400 hover:text-gray-900"
-                                aria-label={t("form.doneEditingTreatment")}
-                              >
-                                <RiCheckLine size={16} aria-hidden="true" />
-                              </Button>
-                            )}
+                            <TreatmentPicker
+                              inputId="appointment-treatment"
+                              className="min-w-0 flex-1"
+                              treatments={services}
+                              selectedTreatmentId={treatment.serviceId}
+                              defaultOpen={isTreatmentEditorOpen}
+                              isInvalid={Boolean(
+                                fieldErrors.treatment || fieldErrors.variant,
+                              )}
+                              describedBy={
+                                fieldErrors.treatment
+                                  ? "appointment-treatment-error"
+                                  : fieldErrors.variant
+                                    ? "appointment-variant-error"
+                                    : undefined
+                              }
+                              onSelect={(serviceId, variantId) => {
+                                updateCurrentTreatment(serviceId, variantId);
+                                setIsTreatmentEditorOpen(false);
+                                clearFieldError("treatment");
+                                clearFieldError("variant");
+                              }}
+                              onClose={() => setIsTreatmentEditorOpen(false)}
+                            />
                             {appointmentServices.length > 1 && (
                               <Button
                                 type="button"
@@ -4335,14 +4409,16 @@ export function AppointmentSheet({
                       )}
                     </div>
                     {canAddTreatment && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2.5 text-gray-600"
                         onClick={addNewTreatment}
-                        className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2 text-sm text-gray-600 transition-colors hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900"
                       >
                         <RiAddLine size={16} aria-hidden="true" />
                         {t("sheet.actions.addTreatment")}
-                      </button>
+                      </Button>
                     )}
                     {fieldErrors.treatment && (
                       <p
@@ -4364,55 +4440,11 @@ export function AppointmentSheet({
                     )}
                   </div>
 
-                  <div className="*:not-first:mt-1.5">
-                    <div
-                      role="radiogroup"
-                      aria-label={t("form.clientType")}
-                      className="inline-flex gap-1 rounded-lg border border-border bg-muted p-1"
-                    >
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={!isWalkIn}
-                        onClick={() => switchWalkIn(false)}
-                        className={cn(
-                          "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                          !isWalkIn
-                            ? "bg-background shadow-sm"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {t("form.clientOption")}
-                      </button>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={isWalkIn}
-                        onClick={() => switchWalkIn(true)}
-                        className={cn(
-                          "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                          isWalkIn
-                            ? "bg-background shadow-sm"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {t("form.walkInOption")}
-                      </button>
-                    </div>
-                    {fieldErrors.client && (
-                      <p
-                        id="appointment-client-error"
-                        role="alert"
-                        className="text-sm text-destructive"
-                      >
-                        {fieldErrors.client}
-                      </p>
-                    )}
-                  </div>
-
                   {!isWalkIn && (
-                  <div className="*:not-first:mt-1.5 relative">
-                    <Label htmlFor="appointment-client-search">{t("form.clientEmail")}</Label>
+                  <div className="relative *:not-first:mt-1.5">
+                    <Label htmlFor="appointment-client-search">
+                      {t("form.clientEmail")}
+                    </Label>
                     <div className="relative">
                       <Input
                         id="appointment-client-search"
@@ -4465,6 +4497,15 @@ export function AppointmentSheet({
                       >
                         {t("form.clientSearchFailed")}
                       </div>
+                    )}
+                    {fieldErrors.client && (
+                      <p
+                        id="appointment-client-error"
+                        role="alert"
+                        className="text-sm text-destructive"
+                      >
+                        {fieldErrors.client}
+                      </p>
                     )}
                   </div>
                   )}
@@ -4545,8 +4586,14 @@ export function AppointmentSheet({
                       value={selectedStaffId || undefined}
                       onValueChange={(value) => {
                         setSelectedStaffId(value);
+                        isStaffPickedRef.current = true;
                         setAppointmentServices((prev) =>
-                          prev.map((item) => ({ ...item, staffId: value })),
+                          prev.map((item) =>
+                            // A split new visit: only what this person can do.
+                            appointmentRecordId || eligibleStaffIds(item).includes(value)
+                              ? { ...item, staffId: value }
+                              : item,
+                          ),
                         );
                         clearFieldError("staff");
                       }}
@@ -4591,107 +4638,127 @@ export function AppointmentSheet({
                     )}
                   </div>
 
-                  <div className="*:not-first:mt-1.5">
-                    <Label htmlFor="date-picker" className="px-1">
-                      {t("form.startDate")}
-                    </Label>
-                    <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          id="date-picker"
-                          className="w-full justify-between font-normal"
-                        >
-                          {startDate
-                            ? format(startDate, "EEEE d MMMM yyyy", {
-                                locale: dateFnsLocale,
-                              })
-                            : t("form.selectDate")}
-                          <RiCalendarLine size={16} aria-hidden="true" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-2" align="start">
-                        <Calendar
-                          mode="single"
-                          locale={dateFnsLocale}
-                          weekStartsOn={1}
-                          selected={startDate}
-                          defaultMonth={startDate}
-                          onSelect={(date) => {
-                            if (date) {
-                              setStartDate(date);
-                              if (isBefore(endDate, date)) {
-                                setEndDate(date);
+                  {appointmentRecordId && (
+                    <div className="*:not-first:mt-1.5">
+                      <Label htmlFor="date-picker" className="px-1">
+                        {t("form.startDate")}
+                      </Label>
+                      <Popover open={startDateOpen} onOpenChange={setStartDateOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            id="date-picker"
+                            className="w-full justify-between font-normal"
+                          >
+                            {startDate
+                              ? format(startDate, "EEEE d MMMM yyyy", {
+                                  locale: dateFnsLocale,
+                                })
+                              : t("form.selectDate")}
+                            <RiCalendarLine size={16} aria-hidden="true" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-2" align="start">
+                          <Calendar
+                            mode="single"
+                            locale={dateFnsLocale}
+                            weekStartsOn={1}
+                            selected={startDate}
+                            defaultMonth={startDate}
+                            onSelect={(date) => {
+                              if (date) {
+                                changeStartDate(date);
+                                setStartDateOpen(false);
                               }
-                              setError(null);
-                              setStartDateOpen(false);
-                            }
+                            }}
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  )}
+
+                  {appointmentRecordId && (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="*:not-first:mt-1.5">
+                        <Label htmlFor="start-time" className="px-1">
+                          {t("form.startTime")}
+                        </Label>
+                        <TimeField
+                          id="start-time"
+                          value={startTime}
+                          onChange={(value) => {
+                            setStartTime(value);
+                            clearFieldError("startTime");
                           }}
+                          invalid={Boolean(fieldErrors.startTime)}
+                          describedBy={
+                            fieldErrors.startTime
+                              ? "appointment-start-time-error"
+                              : undefined
+                          }
                         />
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="*:not-first:mt-1.5">
-                      <Label htmlFor="start-time" className="px-1">
-                        {t("form.startTime")}
-                      </Label>
-                      <TimeField
-                        id="start-time"
-                        value={startTime}
-                        onChange={(value) => {
-                          setStartTime(value);
-                          clearFieldError("startTime");
-                        }}
-                        invalid={Boolean(fieldErrors.startTime)}
-                        describedBy={
-                          fieldErrors.startTime
-                            ? "appointment-start-time-error"
-                            : undefined
-                        }
-                      />
-                      {fieldErrors.startTime && (
-                        <p
-                          id="appointment-start-time-error"
-                          role="alert"
-                          className="text-sm text-destructive"
-                        >
-                          {fieldErrors.startTime}
-                        </p>
-                      )}
+                        {fieldErrors.startTime && (
+                          <p
+                            id="appointment-start-time-error"
+                            role="alert"
+                            className="text-sm text-destructive"
+                          >
+                            {fieldErrors.startTime}
+                          </p>
+                        )}
+                      </div>
+                      <div className="*:not-first:mt-1.5">
+                        <Label htmlFor="end-time" className="px-1">
+                          {t("form.endTime")}
+                        </Label>
+                        <TimeField
+                          id="end-time"
+                          value={endTime}
+                          onChange={(value) => {
+                            setEndTime(value);
+                            clearFieldError("endTime");
+                          }}
+                          invalid={Boolean(fieldErrors.endTime)}
+                          describedBy={
+                            fieldErrors.endTime
+                              ? "appointment-end-time-error"
+                              : undefined
+                          }
+                        />
+                        {fieldErrors.endTime && (
+                          <p
+                            id="appointment-end-time-error"
+                            role="alert"
+                            className="text-sm text-destructive"
+                          >
+                            {fieldErrors.endTime}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="*:not-first:mt-1.5">
-                      <Label htmlFor="end-time" className="px-1">
-                        {t("form.endTime")}
-                      </Label>
-                      <TimeField
-                        id="end-time"
-                        value={endTime}
-                        onChange={(value) => {
-                          setEndTime(value);
-                          clearFieldError("endTime");
-                        }}
-                        invalid={Boolean(fieldErrors.endTime)}
-                        describedBy={
-                          fieldErrors.endTime
-                            ? "appointment-end-time-error"
-                            : undefined
-                        }
-                      />
-                      {fieldErrors.endTime && (
-                        <p
-                          id="appointment-end-time-error"
-                          role="alert"
-                          className="text-sm text-destructive"
-                        >
-                          {fieldErrors.endTime}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                  )}
 
+                  {!appointmentRecordId && (
+                    <MomentPicker
+                      timeId="start-time"
+                      date={startDate}
+                      time={startTime}
+                      endTime={validateTimeFormat(startTime) ? endTime : null}
+                      search={slotSearch}
+                      timeError={fieldErrors.startTime}
+                      onDateChange={changeStartDate}
+                      onTimeChange={(time) => {
+                        setStartTime(time);
+                        clearFieldError("startTime");
+                      }}
+                      onPickInCalendar={
+                        onPickInCalendar ? pickNewVisitInCalendar : undefined
+                      }
+                    />
+                  )}
+
+                  {savedNotes.client && (
                   <div className="*:not-first:mt-1.5">
                     <Label htmlFor="appointment-client-notes">
                       {t("form.clientNotes")}
@@ -4704,7 +4771,9 @@ export function AppointmentSheet({
                       className="text-base"
                     />
                   </div>
+                  )}
 
+                  {savedNotes.staff && (
                   <div className="*:not-first:mt-1.5">
                     <Label htmlFor="appointment-staff-notes">
                       {t("form.staffNotes")}
@@ -4717,6 +4786,7 @@ export function AppointmentSheet({
                       className="text-base"
                     />
                   </div>
+                  )}
 
                   {/* Result photos belong on an existing visit, after the work. */}
                   {appointmentRecordId && (
@@ -4960,8 +5030,19 @@ export function AppointmentSheet({
                     <RiEditLine size={16} aria-hidden="true" />
                   </Button>
                 </div>
-                <Button variant="outline" onClick={handleClose}>
-                  {t("sheet.actions.close")}
+                <Button
+                  ref={followUpButtonRef}
+                  variant={nextVisit || showFollowUp ? "outline" : "default"}
+                  disabled={services.length === 0}
+                  aria-expanded={showFollowUp}
+                  onClick={() => {
+                    setPosSession(null);
+                    if (showFollowUp) setResumedDraft(null);
+                    setIsFollowUpOpen(!showFollowUp);
+                  }}
+                >
+                  <RiCalendarScheduleLine size={16} aria-hidden="true" />
+                  {t("followUp.title")}
                 </Button>
               </SheetFooter>
             )}
@@ -4994,6 +5075,37 @@ export function AppointmentSheet({
               onRequestClose={() => setPosSession(null)}
             />
           )}
+
+          {showFollowUp && companyId ? (
+            <FollowUpPanel
+              companyId={companyId}
+              locationId={event?.locationId || locationId || null}
+              visitStart={thisVisitStart}
+              treatments={viewTreatments.map((treatment) => ({
+                serviceId: treatment.serviceId,
+                serviceVariantId: treatment.serviceVariantId,
+                staffId: treatment.staffId || selectedStaffId,
+              }))}
+              person={{
+                clientId: event?.client?.id,
+                firstName: clientFirstName.trim(),
+                lastName: clientLastName.trim(),
+                email: clientEmail.trim(),
+                phone: clientPhone.trim(),
+              }}
+              catalog={visitCatalog}
+              isMobile={isMobile}
+              draft={resumedDraft}
+              onPickInCalendar={onPickInCalendar}
+              onClose={closeFollowUp}
+              onBooked={() => {
+                closeFollowUp();
+                setDetailTab("overview");
+                void refreshClientVisits();
+                onRefresh?.();
+              }}
+            />
+          ) : null}
         </div>
       </SheetContent>
 

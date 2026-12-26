@@ -1,4 +1,4 @@
-export type CalendarView = "month" | "week" | "day" | "agenda";
+export type CalendarView = "month" | "week" | "week2" | "day" | "agenda";
 
 export interface CalendarEventSegment {
   id: string;

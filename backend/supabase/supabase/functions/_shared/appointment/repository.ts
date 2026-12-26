@@ -56,7 +56,8 @@ export interface CreateStaffAppointmentParams {
   firstName?: string | null;
   lastName?: string | null;
   phone?: string | null;
-  segments: BookingSegmentInput[];
+  /** `end` (wall clock) overrides how long that treatment takes. */
+  segments: Array<BookingSegmentInput & { end?: string }>;
   price: number;
   notes: string;
   staffNotes: string | null;
@@ -93,11 +94,12 @@ export type CreateAppointmentWithReferralResult =
   | { success: true; id: string; clientId: string }
   | { success: false; error: string };
 
-function toRpcSegments(segments: BookingSegmentInput[]) {
+function toRpcSegments(segments: Array<BookingSegmentInput & { end?: string }>) {
   return segments.map((segment) => ({
     service_id: segment.serviceId,
     service_variant_id: segment.serviceVariantId,
     staff_id: segment.staffId,
+    ...(segment.end ? { end: segment.end } : {}),
   }));
 }
 

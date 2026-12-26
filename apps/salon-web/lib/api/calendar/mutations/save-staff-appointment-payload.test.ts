@@ -86,6 +86,27 @@ function run() {
   assertEqual(staffEditErrorKey("SEGMENT_CHECKED_OUT"), "error.serviceCheckedOut", "checked-out refusal is translated");
   assertEqual(staffEditErrorKey("INTERNAL"), null, "unknown codes are not translated");
   assertEqual(staffEditErrorMessage("WHATEVER"), "Could not save the change (WHATEVER)", "unknown codes stay visible");
+
+  const longer = buildStaffUpdateAppointmentArgs({
+    appointmentId: "11111111-1111-1111-1111-111111111111",
+    client: { email: "" },
+    start: new Date(2026, 8, 17, 13, 30),
+    end: new Date(2026, 8, 17, 15, 0),
+    notes: "",
+    staffNotes: "",
+    segments: [
+      { serviceVariantId: "v1", staffId: "s1" },
+      { serviceVariantId: "v2", staffId: "s1" },
+    ],
+  });
+  assertEqual(
+    longer.p_segments,
+    [
+      { service_variant_id: "v1", staff_id: "s1" },
+      { service_variant_id: "v2", staff_id: "s1", end: "2026-09-17T15:00:00" },
+    ],
+    "the last treatment carries the chosen end",
+  );
 }
 
 run();

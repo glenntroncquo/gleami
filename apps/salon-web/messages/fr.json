@@ -1470,6 +1470,7 @@
       "selectStaff": "Sélectionnez un membre du personnel",
       "enterStartTime": "Saisissez une heure de début au format HH:MM",
       "enterEndTime": "Saisissez une heure de fin au format HH:MM",
+      "endTooEarly": "L'heure de fin est trop tôt pour ces prestations",
       "timeError": "L'heure doit être comprise entre {start}:00 et {end}:59",
       "dateError": "La date de fin ne peut pas être antérieure à la date de début",
       "createFailed": "Échec de la création du rendez-vous. Veuillez réessayer.",

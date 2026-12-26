@@ -1475,6 +1475,7 @@
       "selectStaff": "Selecteer personeel",
       "enterStartTime": "Voer een starttijd in als UU:MM",
       "enterEndTime": "Voer een eindtijd in als UU:MM",
+      "endTooEarly": "De eindtijd is te vroeg voor deze behandelingen",
       "timeError": "Tijd moet tussen {start}:00 en {end}:59 liggen",
       "dateError": "Einddatum kan niet voor startdatum liggen",
       "createFailed": "Afspraak aanmaken mislukt. Probeer het opnieuw.",

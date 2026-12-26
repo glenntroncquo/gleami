@@ -26,33 +26,42 @@ import { weekDays } from "@/lib/api/calendar/follow-up";
 import { useDateFnsLocale } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 
-/** Date and start time of a visit, with the free times around it. */
+const timeFieldClassName =
+  "h-8 w-16 border-transparent bg-gray-100 px-2 text-center font-sans font-medium text-gray-900 shadow-none placeholder:text-xs hover:bg-gray-200 md:text-sm";
+
+/** Date and time of a visit, with the free times around it. */
 export function MomentPicker({
   timeId,
   date,
   time,
+  endTimeId,
   endTime,
   search,
   firstDay,
   timeError,
+  endTimeError,
   onPickInCalendar,
   onDateChange,
   onTimeChange,
+  onEndTimeChange,
 }: {
   timeId: string;
   date: Date;
   /** "HH:mm", or what is typed so far. Any time may be chosen, free or not. */
   time: string;
-  /** Follows from the treatments, so it is not a field. */
+  endTimeId: string;
+  /** Follows from the treatments until it is changed; null while there are none. */
   endTime: string | null;
   search: FreeSlotSearch;
   /** Days before this one cannot be chosen. */
   firstDay?: Date;
   timeError?: string;
+  endTimeError?: string;
   /** Leave out where the calendar is not at hand. */
   onPickInCalendar?: () => void;
   onDateChange: (date: Date) => void;
   onTimeChange: (time: string) => void;
+  onEndTimeChange: (time: string) => void;
 }) {
   const t = useTranslations("appointments");
   const tCommon = useTranslations("common");
@@ -154,13 +163,28 @@ export function MomentPicker({
             </Label>
             <TimeField
               id={timeId}
-              className="h-8 w-16 border-transparent bg-gray-100 px-2 text-center font-sans font-medium text-gray-900 shadow-none placeholder:text-xs hover:bg-gray-200 md:text-sm"
+              className={timeFieldClassName}
               value={time}
               onChange={onTimeChange}
               invalid={Boolean(timeError)}
               describedBy={timeError ? `${timeId}-error` : undefined}
             />
-            {endTime && <span>– {endTime}</span>}
+            {endTime !== null && (
+              <>
+                <span aria-hidden="true">–</span>
+                <Label htmlFor={endTimeId} className="sr-only">
+                  {t("form.endTime")}
+                </Label>
+                <TimeField
+                  id={endTimeId}
+                  className={timeFieldClassName}
+                  value={endTime}
+                  onChange={onEndTimeChange}
+                  invalid={Boolean(endTimeError)}
+                  describedBy={endTimeError ? `${endTimeId}-error` : undefined}
+                />
+              </>
+            )}
           </div>
           {onPickInCalendar ? (
             <Button
@@ -178,6 +202,11 @@ export function MomentPicker({
         {timeError && (
           <p id={`${timeId}-error`} role="alert" className="text-sm text-destructive">
             {timeError}
+          </p>
+        )}
+        {endTimeError && (
+          <p id={`${endTimeId}-error`} role="alert" className="text-sm text-destructive">
+            {endTimeError}
           </p>
         )}
       </div>

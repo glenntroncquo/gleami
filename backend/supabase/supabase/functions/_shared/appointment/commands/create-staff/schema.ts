@@ -5,6 +5,11 @@ import { optionalLocationIdFields, pickLocationId } from "../../../location/sche
 export const createStaffAppointmentSchema = z
   .object({
     start: z.string().min(1, "start is required"),
+    /** Wall-clock end. Leave out to let the treatments decide. */
+    end: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/, "Invalid end format")
+      .optional(),
     staffId: z.string().uuid("Invalid staffId format"),
     companyId: z.string().uuid("Invalid companyId format"),
     services: z.array(bookingSegmentSchema).min(1, "At least one service is required"),

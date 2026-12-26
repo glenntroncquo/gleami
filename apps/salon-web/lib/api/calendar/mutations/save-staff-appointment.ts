@@ -28,6 +28,7 @@ export type SaveStaffAppointmentInput = {
   firstName?: string;
   lastName?: string;
   start: Date;
+  end?: Date;
   notes: string;
   staffNotes: string;
   staffImagePath?: string | null;

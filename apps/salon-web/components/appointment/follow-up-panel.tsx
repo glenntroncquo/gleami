@@ -19,7 +19,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
+  draftMinutes,
   staffForLine,
+  treatmentsOf,
   type FollowUpDraft,
   type FollowUpLine,
   type VisitCatalog,
@@ -27,6 +29,12 @@ import {
 import { applyTimeOnDate } from "@/lib/api/calendar/layout-segments";
 import { createStaffAppointment } from "@/lib/api/calendar/mutations/create-staff-appointment";
 import { staffEditErrorKey } from "@/lib/api/calendar/mutations/save-staff-appointment-payload";
+import {
+  customMinutes,
+  minutesBetween,
+  visitLength,
+  type VisitLength,
+} from "@/lib/api/calendar/visit-length";
 import { useDateFnsLocale } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 
@@ -101,6 +109,9 @@ export function FollowUpPanel({
     draft ? parseISO(draft.day) : max([startOfDay(visitStart), today]),
   );
   const [time, setTime] = useState(draft?.time ?? "");
+  const [length, setLength] = useState<VisitLength | null>(draft?.length ?? null);
+  // An end time that is not usable (yet), as it was typed.
+  const [endInput, setEndInput] = useState<string | null>(null);
   // Raised to look the free times up again.
   const [attempt, setAttempt] = useState(0);
   const [isBooking, setIsBooking] = useState(false);
@@ -120,16 +131,21 @@ export function FollowUpPanel({
       minutes: line.variant.duration_in_minutes,
     })),
   };
-  const minutes = lines.reduce((sum, line) => sum + line.variant.duration_in_minutes, 0);
+  const minutes = draftMinutes(lines, length);
   const price = lines.reduce((sum, line) => sum + line.variant.price, 0);
   const start = isCompleteTime(time) ? applyTimeOnDate(date, time) : null;
-  const canBook = Boolean(start) && lines.length > 0 && lines.every((line) => line.staffId);
+  const canBook =
+    Boolean(start) && endInput === null && lines.length > 0 && lines.every((line) => line.staffId);
 
   const book = async () => {
     if (!start || !canBook || isBooking) return;
     setIsBooking(true);
     const { error, errorCode } = await createStaffAppointment({
       start,
+      end:
+        customMinutes(treatmentsOf(lines), length) === null
+          ? undefined
+          : addMinutes(start, minutes),
       staffId: lines[0].staffId,
       companyId,
       locationId: locationId ?? undefined,
@@ -221,7 +237,10 @@ export function FollowUpPanel({
             id="follow-up-treatment"
             lines={lines}
             catalog={catalog}
-            onChange={setLines}
+            onChange={(next) => {
+              setLines(next);
+              setEndInput(null);
+            }}
           />
         </div>
 
@@ -248,11 +267,25 @@ export function FollowUpPanel({
               timeId="follow-up-time"
               date={date}
               time={time}
-              endTime={start && format(addMinutes(start, minutes), "HH:mm")}
+              endTimeId="follow-up-end-time"
+              endTime={endInput ?? (start && format(addMinutes(start, minutes), "HH:mm"))}
+              endTimeError={
+                endInput && isCompleteTime(endInput) ? t("error.endTooEarly") : undefined
+              }
               search={search}
               firstDay={today}
               onDateChange={setDate}
-              onTimeChange={setTime}
+              onTimeChange={(value) => {
+                setTime(value);
+                setEndInput(null);
+              }}
+              onEndTimeChange={(value) => {
+                const next = isCompleteTime(value)
+                  ? visitLength(treatmentsOf(lines), minutesBetween(time, value))
+                  : null;
+                if (next) setLength(next);
+                setEndInput(next ? null : value);
+              }}
               onPickInCalendar={
                 onPickInCalendar &&
                 (() =>
@@ -262,6 +295,7 @@ export function FollowUpPanel({
                     catalog,
                     day: format(date, "yyyy-MM-dd"),
                     time: start ? time : null,
+                    length,
                     firstDay: format(today, "yyyy-MM-dd"),
                   }))
               }

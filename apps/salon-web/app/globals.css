@@ -245,13 +245,9 @@ select {
   line-height: 1 !important;
 }
 
-/* Quiet, so the free time stands out as white. */
+/* A light tint under the stripes, so the free time stands out as white. */
 .calendar-unavailable {
-  background-color: #eef0f6;
-}
-
-.dark .calendar-unavailable {
-  background-color: transparent;
+  background-color: #f8f9fc;
   background-image: repeating-linear-gradient(
     135deg,
     transparent 0,
@@ -259,6 +255,10 @@ select {
     color-mix(in srgb, var(--muted-foreground) 14%, transparent) 9px,
     color-mix(in srgb, var(--muted-foreground) 14%, transparent) 10px
   );
+}
+
+.dark .calendar-unavailable {
+  background-color: transparent;
 }
 
 /* The quarter under the mouse, with its time. */
@@ -270,8 +270,6 @@ select {
     display: flex;
     align-items: center;
     padding-inline: 6px;
-    border-radius: 4px;
-    background-color: color-mix(in srgb, var(--primary) 12%, var(--background));
     color: var(--foreground);
     font-size: 11px;
     font-weight: 600;

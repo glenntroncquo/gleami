@@ -823,6 +823,12 @@
       "noCategory": "Sans catégorie",
       "lowStock": "Stock bas"
     },
+    "deleteLine": {
+      "title": "Supprimer la gamme produit",
+      "message": "Supprimer {line} ? Les produits de cette gamme sont conservés, sans gamme.",
+      "success": "Gamme produit supprimée.",
+      "error": "Impossible de supprimer la gamme produit."
+    },
     "addLine": {
       "trigger": "Nouvelle gamme",
       "title": "Ajouter une gamme produit",

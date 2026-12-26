@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { DeviceEventEmitter, StyleSheet, View } from 'react-native';
+import { Alert, DeviceEventEmitter, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon } from '@/components/app-icon';
@@ -11,6 +11,7 @@ import { Design } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import {
   createProductLine,
+  deleteProductLine,
   fetchProductCategories,
   fetchProductLines,
   type ProductFields,
@@ -151,6 +152,25 @@ export function ProductForm({
     }
   };
 
+  const confirmDeleteLine = (line: ProductTaxonomyRow) => {
+    Alert.alert(t('products.deleteLine.title'), t('products.deleteLine.message', { line: line.name ?? '' }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteProductLine(line.id);
+            setLines((current) => current.filter((item) => item.id !== line.id));
+            setLineId((current) => (current === line.id ? null : current));
+          } catch {
+            Alert.alert(t('products.deleteLine.error'));
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <FormScreen
       closable
@@ -195,6 +215,8 @@ export function ProductForm({
           createLabel={t('products.addLine.trigger')}
           createPlaceholder={t('products.addLine.namePlaceholder')}
           createErrorLabel={t('products.addLine.error')}
+          deleteLabel={t('products.deleteLine.title')}
+          onDelete={confirmDeleteLine}
           onCreate={async (newName) => {
             const line = await createProductLine(companyId!, newName);
             setLines((current) => withLine(current, line));

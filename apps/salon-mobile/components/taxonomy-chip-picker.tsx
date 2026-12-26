@@ -16,6 +16,9 @@ type Props = {
   createLabel?: string;
   createPlaceholder?: string;
   createErrorLabel?: string;
+  deleteLabel?: string;
+  /** Shows a delete button next to the selected chip. */
+  onDelete?: (option: ProductTaxonomyRow) => void;
   /** Must also add the new row to `options`, or there is no chip to show. */
   onCreate?: (name: string) => Promise<ProductTaxonomyRow>;
 };
@@ -36,6 +39,8 @@ export function TaxonomyChipPicker({
   createPlaceholder,
   createErrorLabel,
   onCreate,
+  deleteLabel,
+  onDelete,
 }: Props) {
   const styles = createStyles(theme);
   const [adding, setAdding] = React.useState(false);
@@ -92,7 +97,7 @@ export function TaxonomyChipPicker({
         ) : null}
         {options.map((option) => {
           const isSelected = selectedId === option.id;
-          return (
+          const chip = (
             <Pressable
               key={option.id}
               onLayout={({ nativeEvent }) => {
@@ -108,6 +113,18 @@ export function TaxonomyChipPicker({
               </Text>
             </Pressable>
           );
+          if (!isSelected || !onDelete) return chip;
+          return [
+            chip,
+            <Pressable
+              key={`${option.id}-delete`}
+              accessibilityRole="button"
+              accessibilityLabel={deleteLabel}
+              style={styles.chip}
+              onPress={() => onDelete(option)}>
+              <AppIcon name="delete" size={16} color={theme.error} />
+            </Pressable>,
+          ];
         })}
         {onCreate ? (
           <Pressable style={[styles.chip, styles.addChip]} onPress={() => setAdding(true)}>

@@ -10,6 +10,7 @@ export {
 export {
   applyStockCount,
   attachLocationStock,
+  deleteProduct,
   fetchCountCatalog,
   fetchDefaultVariantCatalog,
   fetchDefaultVariantId,

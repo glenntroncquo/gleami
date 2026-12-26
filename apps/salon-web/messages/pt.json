@@ -828,6 +828,12 @@
       "noCategory": "Sem categoria",
       "lowStock": "Stock baixo"
     },
+    "deleteLine": {
+      "title": "Excluir linha de produto",
+      "message": "Excluir {line}? Os produtos desta linha são mantidos, sem linha.",
+      "success": "Linha de produto excluída.",
+      "error": "Não foi possível excluir a linha de produto."
+    },
     "addLine": {
       "trigger": "Nova linha",
       "title": "Adicionar linha de produto",

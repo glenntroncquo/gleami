@@ -36,6 +36,7 @@ export async function loadCountCatalog(input: {
       .select('id, product_id, is_default, product:product_id ( name ), inventory_level ( on_hand )')
       .eq('company_id', input.companyId)
       .eq('track_inventory', true)
+      .eq('is_deleted', false)
       .eq('inventory_level.location_id', input.locationId);
     if (input.variantId) query = query.eq('id', input.variantId);
     const { data, error } = await query.order('id').range(from, from + CATALOG_PAGE - 1);

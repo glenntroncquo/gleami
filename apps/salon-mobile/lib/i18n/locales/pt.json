@@ -435,6 +435,11 @@
     "failedToDelete": "Falha ao excluir produto. Tente novamente.",
     "deleteConfirmTitle": "Excluir Produto",
     "deleteConfirmMessage": "Tem certeza de que deseja excluir este produto? Esta ação não pode ser desfeita.",
+    "deleteLine": {
+      "title": "Excluir linha de produto",
+      "message": "Excluir {{line}}? Os produtos desta linha são mantidos, sem linha.",
+      "error": "Não foi possível excluir a linha de produto."
+    },
     "addLine": {
       "trigger": "Nova linha",
       "namePlaceholder": "ex. Cuidados capilares",

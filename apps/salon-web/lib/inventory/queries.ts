@@ -49,7 +49,8 @@ export async function fetchDefaultVariants(
     .from("product_variant")
     .select("id, product_id, sku")
     .eq("company_id", companyId)
-    .eq("is_default", true);
+    .eq("is_default", true)
+    .eq("is_deleted", false);
   if (productIds && productIds.length > 0) {
     query = query.in("product_id", productIds);
   }
@@ -156,6 +157,14 @@ export async function updateLocationReorder(input: {
     p_reorder_qty: input.reorderQty,
   });
   if (error) throw new Error(error.message || "Could not save reorder levels");
+}
+
+/** Hides the product. Its sales and stock history stay. */
+export async function deleteProduct(productId: string): Promise<void> {
+  const { error } = await callUntypedRpc(createClient(), "delete_product", {
+    p_product_id: productId,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function generateInstoreBarcode(productId: string): Promise<string> {
@@ -302,7 +311,8 @@ export async function fetchCountCatalog(
     .from("product_variant")
     .select("id, product_id, sku")
     .eq("company_id", companyId)
-    .eq("track_inventory", true);
+    .eq("track_inventory", true)
+    .eq("is_deleted", false);
   if (error) {
     console.error("Error loading count catalog:", error);
     return [];

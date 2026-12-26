@@ -172,6 +172,7 @@ export default function ProductsPage() {
             "*, product_category(id, name), product_line(id, name)",
           )
           .eq("company_id", companyId)
+          .eq("is_deleted", false)
           .order("name"),
         supabase
           .from("product_category")

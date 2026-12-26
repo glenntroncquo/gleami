@@ -14,6 +14,13 @@ interface DroppableCellProps {
   onClick?: () => void;
 }
 
+/** 9.25 is "09:15". */
+function clockTime(time: number) {
+  const hours = Math.floor(time);
+  const minutes = Math.round((time - hours) * 60);
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
 export function DroppableCell({
   id,
   date,
@@ -38,8 +45,10 @@ export function DroppableCell({
       onClick={onClick}
       className={cn(
         "data-dragging:bg-accent flex h-full flex-col px-0.5 py-1 sm:px-1",
+        time !== undefined && "calendar-quarter cursor-pointer",
         className,
       )}
+      data-time={time === undefined ? undefined : clockTime(time)}
       data-dragging={isOver && activeEvent ? true : undefined}
     >
       {children}

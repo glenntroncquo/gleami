@@ -475,7 +475,8 @@ export function WeekView({
                             "top-[calc(var(--week-cells-height)/4*2)]",
                           quarter === 3 &&
                             "top-[calc(var(--week-cells-height)/4*3)]",
-                          open && (isToday(day) ? "bg-accent" : "bg-background")
+                          open && "bg-background",
+                          open && isToday(day) && "dark:bg-accent"
                         )}
                         onClick={() => {
                           const startTime = new Date(day);

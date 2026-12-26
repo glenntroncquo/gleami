@@ -4,6 +4,7 @@ import {
   WalletIcon,
 } from "lucide-react";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export type DayBookDelta = {
@@ -12,11 +13,18 @@ export type DayBookDelta = {
   intent: "positive" | "negative" | "neutral";
 };
 
+export type DayBookSeriesPoint = {
+  label: string;
+  value: number | null;
+  display: string;
+  active: boolean;
+};
+
 type DayBookSummaryItem = {
   label: string;
   value: string;
   delta?: DayBookDelta | null;
-  series?: number[];
+  series?: DayBookSeriesPoint[];
   seriesLabel?: string;
   icon: "total" | "outstanding" | "average";
 };
@@ -39,46 +47,46 @@ const TONES = {
   },
 };
 
-function Sparkline({
-  values,
+function MonthBars({
+  points,
   label,
   color,
 }: {
-  values: number[];
+  points: DayBookSeriesPoint[];
   label: string;
   color: string;
 }) {
-  if (values.length < 2) return null;
-  const width = 120;
-  const height = 28;
-  const max = Math.max(...values, 0);
-  const min = Math.min(...values, 0);
-  const span = max - min || 1;
-  const points = values.map((value, index) => {
-    const x = (index / (values.length - 1)) * width;
-    const y = height - ((value - min) / span) * (height - 4) - 2;
-    return `${x},${y}`;
-  });
-  const line = points.join(" ");
-  const area = `0,${height} ${line} ${width},${height}`;
+  const max = Math.max(...points.map((point) => point.value ?? 0), 0);
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="mt-1 h-7 w-[120px]"
-      role="img"
-      aria-label={label}
-    >
-      <polygon points={area} fill={color} fillOpacity="0.14" />
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        points={line}
-      />
-    </svg>
+    <div className="mt-1 flex h-8 w-36" role="group" aria-label={label}>
+      {points.map((point) => {
+        const share = max > 0 ? Math.max(point.value ?? 0, 0) / max : 0;
+        return (
+          <Tooltip key={point.label}>
+            <TooltipTrigger asChild>
+              <div
+                className="group flex h-full flex-1 items-end px-px"
+                role="img"
+                aria-label={`${point.label}: ${point.display}`}
+              >
+                <div
+                  className={cn(
+                    "w-full rounded-[2px] transition-opacity group-hover:opacity-100",
+                    point.active ? "opacity-100" : "opacity-35",
+                  )}
+                  style={{ height: `max(2px, ${share * 100}%)`, backgroundColor: color }}
+                />
+              </div>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={4}>
+              <span className="capitalize">{point.label}</span>{" "}
+              <span className="font-semibold tabular-nums">{point.display}</span>
+            </TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </div>
   );
 }
 
@@ -130,8 +138,8 @@ function Item({ item }: { item: DayBookSummaryItem }) {
           <Delta delta={item.delta} />
         </div>
         {item.series ? (
-          <Sparkline
-            values={item.series}
+          <MonthBars
+            points={item.series}
             label={item.seriesLabel || item.label}
             color={tone.chart}
           />

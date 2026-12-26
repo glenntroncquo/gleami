@@ -1709,7 +1709,7 @@
       "noAverage": "—",
       "vsLastMonth": "vs mois précédent",
       "previousValue": "Mois précédent {value}",
-      "dailySeries": "Recettes cumulées ce mois",
+      "yearSeries": "Par mois en {year}",
       "closedSection": "Clôturé",
       "tickets": "tickets",
       "noTickets": "Aucun ticket",

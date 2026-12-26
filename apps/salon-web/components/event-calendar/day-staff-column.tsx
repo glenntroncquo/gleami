@@ -215,7 +215,7 @@ export function StaffColumn({
         const hourValue = getHours(hour);
         return (
           <div
-            key={hour.toString()}
+            key={hourValue}
             className="relative z-[1] h-[var(--week-cells-height)] border-b border-border/70 last:border-b-0 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-px after:bg-border/70 after:content-[''] last:after:hidden"
           >
             {[0, 1, 2, 3].map((quarter) => {
@@ -225,7 +225,7 @@ export function StaffColumn({
                 : false;
               return (
                 <DroppableCell
-                  key={`${hour.toString()}-${quarter}`}
+                  key={quarter}
                   id={`day-cell-${member?.id ?? "all"}-${currentDate.toISOString()}-${quarterHourTime}`}
                   date={currentDate}
                   time={quarterHourTime}

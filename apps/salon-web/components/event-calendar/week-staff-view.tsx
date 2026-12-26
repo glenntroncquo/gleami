@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
+  addDays,
   addHours,
   eachDayOfInterval,
   eachHourOfInterval,
@@ -77,8 +78,17 @@ export function WeekStaffView({
     (member) => visibleStaff.length === 0 || visibleStaff.includes(member.id),
   );
   const members: Array<Staff | null> = shown.length > 0 ? shown : [null];
+  // Every visit ever is in `events`: narrow it to this week once.
+  const weekEvents = useMemo(() => {
+    const from = days[0];
+    const to = addDays(from, 7);
+    return events.filter((event) => {
+      const start = new Date(event.start);
+      return start >= from && start < to;
+    });
+  }, [events, days]);
   const eventsOf = (member: Staff | null, day: Date) =>
-    events.filter(
+    weekEvents.filter(
       (event) =>
         (!member || event.staff?.id === member.id) &&
         isSameDay(new Date(event.start), day),
@@ -305,7 +315,8 @@ function StaffWeek({
 
   return days.map((day, dayIndex) => (
     <StaffColumn
-      key={day.toString()}
+      // By weekday, so the next week reuses the columns instead of rebuilding them.
+      key={dayIndex}
       view="week"
       member={member}
       checkTimeSlot={checkTimeSlot}

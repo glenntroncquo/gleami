@@ -76,6 +76,7 @@ export function PlacementBar({
             id="placement-treatment"
             lines={lines}
             catalog={catalog}
+            isOpenWhenEmpty
             // In the flow: below the search bar there is no room to drop over.
             dropdownClassName="static max-h-72 shadow-none"
             onChange={onLinesChange}

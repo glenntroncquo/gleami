@@ -42,11 +42,18 @@ export function VisitTreatments({
   lines,
   catalog,
   dropdownClassName,
+  isOpenWhenEmpty = false,
   onChange,
-}: VisitLinesProps & { dropdownClassName?: string }) {
+}: VisitLinesProps & {
+  dropdownClassName?: string;
+  /** With no treatments yet, show the list to choose from straight away. */
+  isOpenWhenEmpty?: boolean;
+}) {
   const t = useTranslations("appointments");
   // The line whose treatment is being chosen, or "new".
-  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(
+    isOpenWhenEmpty && lines.length === 0 ? "new" : null,
+  );
 
   const choose = (
     editing: FollowUpLine | undefined,
@@ -91,7 +98,7 @@ export function VisitTreatments({
   );
 
   return (
-    <div className="space-y-2">
+    <div data-treatments className="space-y-2">
       {lines.map((line) =>
         line.key === editingKey ? (
           picker(line)
@@ -133,6 +140,7 @@ export function VisitTreatments({
         picker()
       ) : editingKey === null ? (
         <Button
+          data-add-treatment
           variant="ghost"
           size="sm"
           className="-ml-2.5 text-gray-600"

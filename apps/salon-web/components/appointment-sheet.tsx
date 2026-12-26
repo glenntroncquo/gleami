@@ -4294,7 +4294,7 @@ export function AppointmentSheet({
                 // Edit Mode (Form)
                 <div className={cn("space-y-6", isMobile ? "py-4" : "py-6")}>
                   {/* Treatments Section */}
-                  <div className="space-y-2 min-w-0">
+                  <div data-treatments className="space-y-2 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <Label id="appointment-treatments-label">
                         {t("form.treatments")}
@@ -4410,6 +4410,7 @@ export function AppointmentSheet({
                     </div>
                     {canAddTreatment && (
                       <Button
+                        data-add-treatment
                         type="button"
                         variant="ghost"
                         size="sm"

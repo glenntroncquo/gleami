@@ -38,6 +38,7 @@ export function ProductGrid({
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
       {filteredProducts.map((product) => {
         const available = productAvailable(product);
+        const price = getProductInclusivePrice(product);
         return (
         <div
           key={product.id}
@@ -56,7 +57,7 @@ export function ProductGrid({
             </p>
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
               <span className="text-lg sm:text-2xl font-bold text-primary">
-                €{formatPrice(getProductInclusivePrice(product))}
+                {price == null ? "—" : `€${formatPrice(price)}`}
               </span>
               <div className="flex items-center gap-1">
                 <div

@@ -556,7 +556,10 @@ export function useEmbeddedPos({
 
       const withStock = await attachLocationStock(
         ((productsRes.data || []) as Array<PickerProduct & { kind?: string | null }>).filter(
-          (product) => product.kind !== "professional",
+          (product) =>
+            product.kind !== "professional" &&
+            product.price_gross != null &&
+            Number.isFinite(product.price_gross),
         ),
         companyId,
         locationId,
@@ -615,8 +618,11 @@ export function useEmbeddedPos({
         );
       }
       if (!decision.allowed) return;
+      if (product.price_gross == null || !Number.isFinite(product.price_gross)) {
+        return;
+      }
 
-      const grossPrice = Math.round((product.price_gross || 0) * 100) / 100;
+      const grossPrice = Math.round(product.price_gross * 100) / 100;
 
       if (existingItem) {
         const index = cart.findIndex(

@@ -124,7 +124,7 @@ export default function ProductDetailScreen() {
               <Text accessibilityRole="header" style={[styles.name, { color: theme.text }]}>{product.name || t('products.unnamed')}</Text>
               {meta ? <Text style={[styles.meta, { color: theme.muted }]}>{meta}</Text> : null}
               <Text style={[styles.price, { color: theme.text }]}>
-                {formatEuro(product.price_gross ?? 0)}
+                {product.price_gross == null ? '—' : formatEuro(product.price_gross)}
                 {product.active === false ? <Text style={[styles.meta, { color: theme.muted }]}>{`  ${t('service.inactive')}`}</Text> : null}
               </Text>
             </View>

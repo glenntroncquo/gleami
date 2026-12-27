@@ -76,6 +76,13 @@ export function isSellableProductKind(kind: string | null | undefined): boolean 
   return kind !== "professional";
 }
 
+/** Retail/POS can sell a product only when a selling price is set (0 is allowed; null is not). */
+export function hasSellablePrice(
+  priceGross: number | null | undefined,
+): boolean {
+  return priceGross != null && Number.isFinite(priceGross) && priceGross >= 0;
+}
+
 export async function fetchDefaultVariantCatalog(
   productId: string,
 ): Promise<DefaultVariantCatalog | null> {

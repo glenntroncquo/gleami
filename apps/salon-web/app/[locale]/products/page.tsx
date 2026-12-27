@@ -404,8 +404,12 @@ export default function ProductsPage() {
         header: t("products.table.salePrice"),
         cell: ({ row }) => {
           const price = row.original.price_gross as number | null;
-          const n = price ?? 0;
-          return <div className="font-medium">€{n.toFixed(2)}</div>;
+          if (price == null || Number.isNaN(Number(price))) {
+            return (
+              <span className="text-sm text-muted-foreground">—</span>
+            );
+          }
+          return <div className="font-medium">€{Number(price).toFixed(2)}</div>;
         },
       },
       {

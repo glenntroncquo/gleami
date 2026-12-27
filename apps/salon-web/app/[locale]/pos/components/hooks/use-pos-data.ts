@@ -6,7 +6,12 @@ import {
   fetchServiceIdsForLocation,
   withLocationId,
 } from "@/lib/location";
-import { attachLocationStock, inventoryClient, isSellableProductKind } from "@/lib/inventory";
+import {
+  attachLocationStock,
+  hasSellablePrice,
+  inventoryClient,
+  isSellableProductKind,
+} from "@/lib/inventory";
 
 export function usePOSData(
   companyId: string | null,
@@ -44,7 +49,11 @@ export function usePOSData(
           vat_rate: number | null;
           barcode: string | null;
           kind?: string | null;
-        }>).filter((product) => isSellableProductKind(product.kind));
+        }>).filter(
+          (product) =>
+            isSellableProductKind(product.kind) &&
+            hasSellablePrice(product.price_gross),
+        );
 
         const productsWithStock = await attachLocationStock(
           sellableProducts,

@@ -38,8 +38,8 @@ export type ProductFields = {
   barcode: string | null;
   description: string | null;
   costPrice: number | null;
-  priceGross: number;
-  priceNet: number;
+  priceGross: number | null;
+  priceNet: number | null;
   vatRate: number;
   stockQty: number;
   active: boolean;

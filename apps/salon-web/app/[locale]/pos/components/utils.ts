@@ -8,9 +8,9 @@ export const formatPrice = (price: number): string => {
   return price.toFixed(2);
 };
 
-// Product prices are stored and used as gross (incl. VAT)
-export const getProductInclusivePrice = (product: Product): number => {
-  return product.price_gross || 0;
+// Product prices are stored and used as gross (incl. VAT). Null means no selling price.
+export const getProductInclusivePrice = (product: Product): number | null => {
+  return product.price_gross == null ? null : product.price_gross;
 };
 
 // Subtotal uses stored gross prices directly

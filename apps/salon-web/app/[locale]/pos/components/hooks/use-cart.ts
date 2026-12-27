@@ -17,7 +17,10 @@ export function useCart() {
   ) => {
     if (type === "product") {
       const product = item as Product;
-      const grossPrice = Math.round((product.price_gross || 0) * 100) / 100;
+      if (product.price_gross == null || !Number.isFinite(product.price_gross)) {
+        return;
+      }
+      const grossPrice = Math.round(product.price_gross * 100) / 100;
 
       const existingItem = cart.find(
         (cartItem) => cartItem.id === product.id && cartItem.type === "product"

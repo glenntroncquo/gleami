@@ -1827,8 +1827,14 @@ function OrdersPage() {
         .select("id, name, price_gross, stock_qty, sku, vat_rate, kind")
         .eq("active", true)
         .eq("company_id", companyId);
-      const sellableProducts = ((productsData || []) as Array<{ kind?: string | null }>).filter(
-        (product) => product.kind !== "professional",
+      const sellableProducts = ((productsData || []) as Array<{
+        kind?: string | null;
+        price_gross?: number | null;
+      }>).filter(
+        (product) =>
+          product.kind !== "professional" &&
+          product.price_gross != null &&
+          Number.isFinite(product.price_gross),
       );
 
       const servicesQuery = supabase
@@ -1902,7 +1908,10 @@ function OrdersPage() {
         toast.error(t("orderPanel.errors.missingOrderOrCompany"));
         return;
       }
-      const unitPrice = Math.round((product.price_gross || 0) * 100) / 100;
+      if (product.price_gross == null || !Number.isFinite(product.price_gross)) {
+        return;
+      }
+      const unitPrice = Math.round(product.price_gross * 100) / 100;
       const quantity = 1;
       const total = unitPrice * quantity;
       setIsAddingOrderItem(true);
@@ -3673,8 +3682,12 @@ function OrdersPage() {
                 ) : (
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                     {posProducts.map((product) => {
-                      const grossPrice =
-                        Math.round((product.price_gross || 0) * 100) / 100;
+                      const hasPrice =
+                        product.price_gross != null &&
+                        Number.isFinite(product.price_gross);
+                      const grossPrice = hasPrice
+                        ? Math.round(product.price_gross! * 100) / 100
+                        : null;
                       return (
                         <div
                           key={product.id}
@@ -3700,7 +3713,9 @@ function OrdersPage() {
                               {product.name || tAppt("sheet.unnamedProduct")}
                             </h3>
                             <p className="text-lg font-bold text-primary">
-                              €{grossPrice.toFixed(2)}
+                              {grossPrice == null
+                                ? "—"
+                                : `€${grossPrice.toFixed(2)}`}
                             </p>
                           </div>
                         </div>

@@ -5,6 +5,6 @@
   "nodeModulesDir": "auto",
   "tasks": {
     "check": "deno check index.ts",
-    "test": "deno test --allow-net tools/fiche-helpers.test.ts"
+    "test": "deno test --allow-net tools/fiche-helpers.test.ts tools/catalog-helpers.test.ts"
   }
 }

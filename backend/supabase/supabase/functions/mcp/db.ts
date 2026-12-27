@@ -6,6 +6,7 @@ export type UserDb = {
   from: (table: string) => {
     select: (columns: string) => Query;
     update: (values: Record<string, unknown>) => Query;
+    insert: (values: Record<string, unknown> | Record<string, unknown>[]) => Query;
   };
   auth: {
     getUser: () => PromiseLike<{
@@ -27,6 +28,7 @@ type Query = PromiseLike<DbResult<unknown>> & {
   order: (column: string, options?: { ascending?: boolean }) => Query;
   limit: (count: number) => Query;
   maybeSingle: () => PromiseLike<DbResult<unknown>>;
+  single: () => PromiseLike<DbResult<unknown>>;
 };
 
 export type Shop = {
@@ -45,6 +47,7 @@ const PERMISSIONS = [
   "pos:manage",
   "orders:manage",
   "products:manage",
+  "purchasing:manage",
   "marketing:manage",
   "billing:manage",
   "settings:manage",

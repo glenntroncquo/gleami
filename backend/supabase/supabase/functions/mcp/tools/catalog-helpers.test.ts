@@ -3,8 +3,11 @@ import {
   buildBrandSearchOrFilter,
   buildProductSearchOrFilter,
   buildSearchPatterns,
+  clampProductListLimit,
   findLineByName,
+  formatCatalogProductLine,
   friendlyCatalogError,
+  isLowStockAtLocation,
   namesMatch,
   normalizeCatalogName,
   normalizeCreateProductsBatch,
@@ -12,6 +15,7 @@ import {
   partitionDuplicateProducts,
   quoteFilterValue,
   scoreProductMatch,
+  summarizeProductListHeader,
 } from "./catalog-helpers.ts";
 
 Deno.test("normalizeCatalogName drops apostrophes and accents", () => {
@@ -168,5 +172,44 @@ Deno.test("friendlyCatalogError maps permission and duplicate codes", () => {
   assertEquals(
     friendlyCatalogError({ code: "23505", message: "duplicate key" }),
     "That product or code already exists.",
+  );
+});
+
+Deno.test("clampProductListLimit defaults to 50 and caps at 100", () => {
+  assertEquals(clampProductListLimit(undefined), 50);
+  assertEquals(clampProductListLimit(0), 1);
+  assertEquals(clampProductListLimit(200), 100);
+  assertEquals(clampProductListLimit(25), 25);
+});
+
+Deno.test("isLowStockAtLocation uses reorder point or empty stock", () => {
+  assertEquals(isLowStockAtLocation(0, null), true);
+  assertEquals(isLowStockAtLocation(3, null), false);
+  assertEquals(isLowStockAtLocation(2, 5), true);
+  assertEquals(isLowStockAtLocation(6, 5), false);
+});
+
+Deno.test("formatCatalogProductLine includes stock and optional price", () => {
+  assertEquals(
+    formatCatalogProductLine({
+      id: "p1",
+      name: "1.0",
+      product_line: { name: "L'Oréal Paris" },
+      kind: "professional",
+      price_gross: null,
+      stock: 4,
+    }),
+    "L'Oréal Paris · 1.0 · kind professional · stock 4\nid: p1",
+  );
+});
+
+Deno.test("summarizeProductListHeader notes truncation", () => {
+  assertEquals(
+    summarizeProductListHeader({ shown: 50, total: 120, shopName: "Main", filterNote: "line L'Oréal Paris" }),
+    "Showing 50 of 120 active products at Main · line L'Oréal Paris (ask to filter by product line or raise limit up to 100 for more).",
+  );
+  assertEquals(
+    summarizeProductListHeader({ shown: 0, total: 0, shopName: "Main" }),
+    "No active products at Main.",
   );
 });

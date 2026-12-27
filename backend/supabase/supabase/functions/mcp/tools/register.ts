@@ -12,6 +12,7 @@ import { registerGetWorkingHours } from "./get-working-hours.ts";
 import { registerListClientAppointments } from "./list-client-appointments.ts";
 import { registerListClientFiches } from "./list-client-fiches.ts";
 import { registerListProductLines } from "./list-product-lines.ts";
+import { registerListProducts } from "./list-products.ts";
 import { registerListServices } from "./list-services.ts";
 import { registerListStaff } from "./list-staff.ts";
 import { registerListSuppliers } from "./list-suppliers.ts";
@@ -36,6 +37,7 @@ export function registerReadTools(server: McpServer, db: UserDb) {
   registerListClientAppointments(server, db);
   registerGetDayTakings(server, db);
   registerSearchProducts(server, db);
+  registerListProducts(server, db);
   registerListProductLines(server, db);
   registerListSuppliers(server, db);
   registerListClientFiches(server, db);

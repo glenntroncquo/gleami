@@ -18,16 +18,21 @@ never changes stock. Walk-in visits without a client cannot get a visit fiche.
 
 | Tool | Kind | Purpose |
 | --- | --- | --- |
+| `list_products` | read | Browse active products + shop stock (optional line / kind / low stock); no search query needed |
 | `list_product_lines` | read | List product lines (and categories) so the assistant reuses existing brands |
 | `list_suppliers` | read | List suppliers before booking a receipt |
-| `search_products` | read | Apostrophe-safe search; returns line, sku, barcode, kind, and shop stock |
+| `search_products` | read | Apostrophe-safe search; returns line, sku, barcode, kind, price, and shop stock |
 | `create_products` | write | Bulk-create 1–50 products (shared `product_line_name`, optional prices/stock) |
 | `receive_stock` | write | Book a supplier invoice / receipt via `record_purchase_receipt` |
 
 ### Assistant behaviour
 
+- **Browse / stock**: “which products do we have?” / “what is the stock?” → `list_products`
+  (optionally filter by product line). Named product → `search_products`. Both include
+  current location stock from `inventory_level`.
 - **`create_products`**: always confirm product line, names/codes, kind, and prices
-  before calling. If quantities were not mentioned, ask whether to add stock too.
+  before calling (including single adds like “add 8.0”). If quantities were not
+  mentioned, ask whether to add stock too.
 - **`receive_stock`**: match invoice lines with `search_products` first, offer
   `create_products` for unmatched items, confirm matched list + quantities before calling.
 - **`save_treatment_fiche`**: still save immediately (no confirmation).

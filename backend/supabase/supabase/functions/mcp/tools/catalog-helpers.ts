@@ -317,3 +317,63 @@ export function friendlyCatalogError(error: DbError, action = "update the catalo
   }
   return message || `Could not ${action}.`;
 }
+
+export function clampProductListLimit(
+  limit: number | undefined,
+  fallback = 50,
+  max = 100,
+): number {
+  if (limit == null || !Number.isFinite(limit)) return fallback;
+  return Math.min(max, Math.max(1, Math.floor(limit)));
+}
+
+/** True when available stock is at or below the reorder point (or empty when no reorder is set). */
+export function isLowStockAtLocation(
+  onHand: number,
+  reorderPoint: number | null | undefined,
+  committed = 0,
+): boolean {
+  const available = onHand - committed;
+  const threshold = reorderPoint == null ? 0 : reorderPoint;
+  return available <= threshold;
+}
+
+export function formatCatalogProductLine(opts: {
+  id: string;
+  name: string | null;
+  product_line?: { name: string | null } | null;
+  kind?: string | null;
+  price_gross?: number | null;
+  sku?: string | null;
+  barcode?: string | null;
+  stock: number;
+  includeCodes?: boolean;
+}): string {
+  const brand = opts.product_line?.name?.trim();
+  const name = (opts.name ?? "").trim() || "Product";
+  const label = brand ? `${brand} · ${name}` : name;
+  const meta = [
+    opts.kind ? `kind ${opts.kind}` : null,
+    opts.price_gross != null ? `price ${opts.price_gross}` : null,
+    opts.includeCodes && opts.sku ? `sku ${opts.sku}` : null,
+    opts.includeCodes && opts.barcode ? `barcode ${opts.barcode}` : null,
+  ].filter(Boolean);
+  const metaText = meta.length ? ` · ${meta.join(" · ")}` : "";
+  return `${label}${metaText} · stock ${opts.stock}\nid: ${opts.id}`;
+}
+
+export function summarizeProductListHeader(opts: {
+  shown: number;
+  total: number;
+  shopName: string;
+  filterNote?: string | null;
+}): string {
+  const scope = opts.filterNote?.trim() ? ` · ${opts.filterNote.trim()}` : "";
+  if (opts.total === 0) {
+    return `No active products at ${opts.shopName}${scope}.`;
+  }
+  if (opts.shown < opts.total) {
+    return `Showing ${opts.shown} of ${opts.total} active products at ${opts.shopName}${scope} (ask to filter by product line or raise limit up to 100 for more).`;
+  }
+  return `${opts.total} active product${opts.total === 1 ? "" : "s"} at ${opts.shopName}${scope}.`;
+}

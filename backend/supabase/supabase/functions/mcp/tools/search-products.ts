@@ -5,6 +5,7 @@ import {
   buildBrandSearchOrFilter,
   buildProductSearchOrFilter,
   buildSearchPatterns,
+  formatCatalogProductLine,
   normalizeCatalogName,
   scoreProductMatch,
 } from "./catalog-helpers.ts";
@@ -17,6 +18,7 @@ type ProductRow = {
   kind: string | null;
   sku: string | null;
   barcode: string | null;
+  price_gross: number | null;
   product_line_id: string | null;
   product_line: { id: string; name: string | null } | null;
 };
@@ -30,7 +32,7 @@ export function registerSearchProducts(server: McpServer, db: UserDb) {
     {
       title: "Find a catalog product",
       description:
-        "Search the salon's active products by name, brand (product line), SKU, or barcode. Use before save_treatment_fiche, create_products (to avoid duplicates), or receive_stock (to match invoice lines). Apostrophes are handled (L'Oréal / loreal). Soft-deleted and inactive products are hidden. At least 2 characters.",
+        "Search the salon's active products by name, brand (product line), SKU, or barcode, and return current stock at this shop. Use for \"what is the stock for …?\" when they name a product or line, before save_treatment_fiche / create_products / receive_stock. Apostrophes are handled (L'Oréal / loreal). Soft-deleted and inactive products are hidden. At least 2 characters. For browsing everything without a query, use list_products.",
       inputSchema: z.object({
         query: z.string().trim().min(2).max(80),
         location_id: z.string().uuid().optional(),
@@ -71,7 +73,6 @@ export function registerSearchProducts(server: McpServer, db: UserDb) {
           }
         }
 
-        // Also catch brands via SQL when the query still has letters around an apostrophe.
         const brandFilter = buildBrandSearchOrFilter(patterns);
         if (brandFilter) {
           const sqlBrands = await queryRows<BrandRow[]>(
@@ -88,7 +89,7 @@ export function registerSearchProducts(server: McpServer, db: UserDb) {
         const filter = buildProductSearchOrFilter(patterns, [...brandIds]);
         const rows = await queryRows<ProductRow[]>(
           db.from("product").select(
-            "id, name, kind, sku, barcode, product_line_id, product_line:product_line_id ( id, name )",
+            "id, name, kind, sku, barcode, price_gross, product_line_id, product_line:product_line_id ( id, name )",
           )
             .eq("company_id", resolved.companyId)
             .eq("active", true)
@@ -106,7 +107,7 @@ export function registerSearchProducts(server: McpServer, db: UserDb) {
           .map((row) => row.product);
 
         if (ranked.length === 0) {
-          return `No active product matches "${args.query}". Use free-text product_name on a fiche, or create_products if it should be in the catalog.`;
+          return `No active product matches "${args.query}". Use list_products to browse, or create_products if it should be in the catalog.`;
         }
 
         const variants = await queryRows<VariantRow[]>(
@@ -127,20 +128,19 @@ export function registerSearchProducts(server: McpServer, db: UserDb) {
         const onHandByVariant = new Map(levels.map((level) => [level.variant_id, Number(level.on_hand ?? 0)]));
 
         return ranked.map((product) => {
-          const brand = product.product_line?.name?.trim();
-          const name = (product.name ?? "").trim() || "Product";
-          const label = brand ? `${brand} · ${name}` : name;
-          const meta = [
-            product.kind ? `kind ${product.kind}` : null,
-            product.sku ? `sku ${product.sku}` : null,
-            product.barcode ? `barcode ${product.barcode}` : null,
-            brand ? `line ${brand}` : null,
-          ].filter(Boolean);
           const variant = variantByProduct.get(product.id);
-          const stock = variant
-            ? ` · stock ${onHandByVariant.get(variant.id) ?? 0} at this shop`
-            : "";
-          return `${label}${meta.length ? ` · ${meta.join(" · ")}` : ""}${stock}\nid: ${product.id}`;
+          const stock = variant ? (onHandByVariant.get(variant.id) ?? 0) : 0;
+          return formatCatalogProductLine({
+            id: product.id,
+            name: product.name,
+            product_line: product.product_line,
+            kind: product.kind,
+            price_gross: product.price_gross,
+            sku: product.sku,
+            barcode: product.barcode,
+            stock,
+            includeCodes: true,
+          });
         }).join("\n");
       }),
   );

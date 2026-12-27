@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.window", "deno.ns", "dom"]
+  },
+  "nodeModulesDir": "auto",
+  "tasks": {
+    "check": "deno check index.ts",
+    "test": "deno test --allow-net tools/fiche-helpers.test.ts"
+  }
+}

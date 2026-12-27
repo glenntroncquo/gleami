@@ -9,10 +9,13 @@ import { registerGetDaySchedule } from "./get-day-schedule.ts";
 import { registerGetDayTakings } from "./get-day-takings.ts";
 import { registerGetWorkingHours } from "./get-working-hours.ts";
 import { registerListClientAppointments } from "./list-client-appointments.ts";
+import { registerListClientFiches } from "./list-client-fiches.ts";
 import { registerListServices } from "./list-services.ts";
 import { registerListStaff } from "./list-staff.ts";
 import { registerRescheduleAppointment } from "./reschedule-appointment.ts";
+import { registerSaveTreatmentFiche } from "./save-treatment-fiche.ts";
 import { registerSearchClients } from "./search-clients.ts";
+import { registerSearchProducts } from "./search-products.ts";
 import { registerSetStaffNote } from "./set-staff-note.ts";
 import { registerWhoami } from "./whoami.ts";
 
@@ -28,6 +31,8 @@ export function registerReadTools(server: McpServer, db: UserDb) {
   registerFindOpenSlots(server, db);
   registerListClientAppointments(server, db);
   registerGetDayTakings(server, db);
+  registerSearchProducts(server, db);
+  registerListClientFiches(server, db);
 }
 
 export function registerWriteTools(server: McpServer, db: UserDb, token: string) {
@@ -35,4 +40,5 @@ export function registerWriteTools(server: McpServer, db: UserDb, token: string)
   registerRescheduleAppointment(server, db);
   registerCancelAppointment(server, db, token);
   registerSetStaffNote(server, db);
+  registerSaveTreatmentFiche(server, db);
 }

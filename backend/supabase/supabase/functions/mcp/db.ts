@@ -1,4 +1,4 @@
-export type DbError = { message: string };
+export type DbError = { message: string; code?: string };
 export type DbResult<T> = { data: T | null; error: DbError | null };
 
 export type UserDb = {
@@ -19,6 +19,7 @@ type Query = PromiseLike<DbResult<unknown>> & {
   select: (columns: string) => Query;
   eq: (column: string, value: unknown) => Query;
   in: (column: string, values: unknown[]) => Query;
+  is: (column: string, value: unknown) => Query;
   gte: (column: string, value: unknown) => Query;
   lt: (column: string, value: unknown) => Query;
   or: (filters: string) => Query;
@@ -66,16 +67,16 @@ export async function runTool(work: () => Promise<string>) {
   }
 }
 
-export async function queryRows<T>(query: PromiseLike<DbResult<T>>): Promise<T> {
+export async function queryRows<T>(query: PromiseLike<DbResult<unknown>>): Promise<T> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as T;
 }
 
-export async function queryOne<T>(query: PromiseLike<DbResult<T>>): Promise<T | null> {
+export async function queryOne<T>(query: PromiseLike<DbResult<unknown>>): Promise<T | null> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return data;
+  return data as T | null;
 }
 
 export function wallClock(value: string | null | undefined): { date: string; time: string } {
@@ -213,5 +214,5 @@ export async function shopPermissions(db: UserDb, locationId: string): Promise<s
     if (error || data !== true) return null;
     return perm;
   }));
-  return checks.filter((perm): perm is string => perm !== null);
+  return checks.flatMap((perm) => (perm ? [perm] : []));
 }

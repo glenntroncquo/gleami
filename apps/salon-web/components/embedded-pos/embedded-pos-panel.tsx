@@ -144,7 +144,11 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
   };
 
   const renderProduct = (p: (typeof pickerRecentProducts)[number]) => {
-    const grossPrice = Math.round((p.price_gross || 0) * 100) / 100;
+    const hasPrice =
+      p.price_gross != null && Number.isFinite(p.price_gross);
+    const grossPrice = hasPrice
+      ? Math.round(p.price_gross! * 100) / 100
+      : null;
     const stockQty = typeof p.available === "number" ? p.available : p.stock_qty || 0;
     return (
       <PickerItem
@@ -155,7 +159,7 @@ export function EmbeddedPosPanel({ pos }: EmbeddedPosPanelProps) {
       >
         <div className="flex items-center gap-3 shrink-0">
           <div className="text-sm font-semibold text-primary tabular-nums">
-            €{grossPrice.toFixed(2)}
+            {grossPrice == null ? "—" : `€${grossPrice.toFixed(2)}`}
           </div>
           <div className="flex items-center gap-1.5">
             <span

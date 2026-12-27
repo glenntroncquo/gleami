@@ -206,7 +206,11 @@ export function AppointmentPaymentPanel({
 
   const addProduct = React.useCallback(
     async (product: ManagedProduct) => {
-      const price = Math.round((product.price_gross ?? 0) * 100) / 100;
+      // Products without a selling price are not checkoutable (e.g. backbar-only).
+      if (product.price_gross == null || !Number.isFinite(product.price_gross)) {
+        return;
+      }
+      const price = Math.round(product.price_gross * 100) / 100;
       let available = product.stock_qty ?? 0;
       try {
         available = await resolveAvailable(product.id);
@@ -253,8 +257,15 @@ export function AppointmentPaymentPanel({
       if (!companyId) return;
       try {
         const product = await findProductByBarcode(companyId, code);
-        if (product) await addProduct(product);
-        else setError(t('checkout.noProductFound'));
+        if (!product) {
+          setError(t('checkout.noProductFound'));
+          return;
+        }
+        if (product.price_gross == null || !Number.isFinite(product.price_gross)) {
+          setError(t('checkout.noProductFound'));
+          return;
+        }
+        await addProduct(product);
       } catch {
         setError(t('checkout.noProductFound'));
       }
@@ -263,9 +274,12 @@ export function AppointmentPaymentPanel({
   }, [addProduct, companyId, t]);
 
   const filteredProducts = React.useMemo(() => {
+    const priced = allProducts.filter(
+      (product) => product.price_gross != null && Number.isFinite(product.price_gross)
+    );
     const term = productSearchTerm.trim().toLowerCase();
-    if (!term) return allProducts;
-    return allProducts.filter((product) =>
+    if (!term) return priced;
+    return priced.filter((product) =>
       `${product.name ?? ''} ${product.sku ?? ''} ${product.barcode ?? ''}`.toLowerCase().includes(term)
     );
   }, [allProducts, productSearchTerm]);
@@ -630,7 +644,11 @@ export function AppointmentPaymentPanel({
                     <ListRow
                       key={product.id}
                       title={product.name || t('products.unnamed')}
-                      value={money(product.price_gross ?? 0)}
+                      value={
+                        product.price_gross == null
+                          ? '—'
+                          : money(product.price_gross)
+                      }
                       chevron={false}
                       onPress={() => {
                         void addProduct(product);

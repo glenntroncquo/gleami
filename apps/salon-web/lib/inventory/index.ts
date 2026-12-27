@@ -17,6 +17,7 @@ export {
   fetchDefaultVariants,
   fetchLocationReorder,
   generateInstoreBarcode,
+  hasSellablePrice,
   isSellableProductKind,
   updateDefaultVariantCatalog,
   updateLocationReorder,

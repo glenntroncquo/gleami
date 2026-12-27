@@ -118,10 +118,12 @@ export function ProductForm({
 
   const priceGross = parseDecimal(price);
   const stockQty = parseDecimal(openingStock);
-  const canSave = name.trim().length > 0 && priceGross != null && (!isNew || stockQty != null) && !saving;
+  // Selling price is optional (e.g. professional/backbar). When set, it must be >= 0.
+  const priceOk = price.trim() === '' || (priceGross != null && priceGross >= 0);
+  const canSave = name.trim().length > 0 && priceOk && (!isNew || stockQty != null) && !saving;
 
   const handleSave = async () => {
-    if (!canSave || priceGross == null) return;
+    if (!canSave) return;
     setSaving(true);
     setError(null);
     const vat = parseDecimal(vatRate) ?? 21;
@@ -132,7 +134,7 @@ export function ProductForm({
         barcode: barcode.trim() || null,
         costPrice: parseDecimal(costPrice),
         priceGross,
-        priceNet: priceGross / (1 + vat / 100),
+        priceNet: priceGross == null ? null : priceGross / (1 + vat / 100),
         vatRate: vat,
         stockQty: Math.max(0, Math.trunc(stockQty ?? 0)),
         active,

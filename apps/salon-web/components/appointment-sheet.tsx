@@ -1489,7 +1489,10 @@ export function AppointmentSheet({
 
       setPosProducts(
         ((productsRes.data || []) as Array<AppointmentPickerProduct & { kind?: string | null }>).filter(
-          (product) => product.kind !== "professional",
+          (product) =>
+            product.kind !== "professional" &&
+            product.price_gross != null &&
+            Number.isFinite(product.price_gross),
         ),
       );
       // Transform treatments data to match POSService type
@@ -1553,7 +1556,10 @@ export function AppointmentSheet({
   // Add product to cart
   const handleAddProductToCart = useCallback(
     (product: AppointmentPickerProduct) => {
-      const grossPrice = Math.round((product.price_gross || 0) * 100) / 100;
+      if (product.price_gross == null || !Number.isFinite(product.price_gross)) {
+        return;
+      }
+      const grossPrice = Math.round(product.price_gross * 100) / 100;
 
       const existingItem = cart.find(
         (item) => item.id === product.id && item.type === "product",
@@ -5272,8 +5278,12 @@ export function AppointmentSheet({
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     {posProducts.map((product) => {
-                      const grossPrice =
-                        Math.round((product.price_gross || 0) * 100) / 100;
+                      const hasPrice =
+                        product.price_gross != null &&
+                        Number.isFinite(product.price_gross);
+                      const grossPrice = hasPrice
+                        ? Math.round(product.price_gross! * 100) / 100
+                        : null;
                       const stockQty = product.stock_qty || 0;
 
                       return (
@@ -5298,7 +5308,9 @@ export function AppointmentSheet({
                             </span>
                             <span className="flex items-center justify-between">
                               <span className="text-lg font-bold text-primary">
-                                €{grossPrice.toFixed(2)}
+                                {grossPrice == null
+                                  ? "—"
+                                  : `€${grossPrice.toFixed(2)}`}
                               </span>
                               <span className="flex items-center gap-1.5">
                                 <span

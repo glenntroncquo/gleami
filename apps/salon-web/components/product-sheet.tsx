@@ -162,15 +162,6 @@ export function ProductSheet({
     void loadTaxonomy();
   }, [isOpen, companyId, loadTaxonomy]);
 
-  // Check if all required fields are filled
-  const isFormValid = useMemo(() => {
-    return (
-      !isLoading &&
-      name.trim() !== "" &&
-      priceInclVat.trim() !== ""
-    );
-  }, [isLoading, name, priceInclVat]);
-
   // Net (excl. VAT) from inclusive selling price
   const calculateGrossPrice = (
     inclusivePrice: number,
@@ -210,14 +201,24 @@ export function ProductSheet({
     return Number.isFinite(n) ? n : NaN;
   };
 
+  // Selling price is optional (e.g. professional/backbar). When set, it must be >= 0.
+  const isFormValid = useMemo(() => {
+    if (isLoading || name.trim() === "") return false;
+    const trimmed = priceInclVat.trim();
+    if (trimmed === "") return true;
+    const parsed = parsePriceInput(trimmed);
+    return Number.isFinite(parsed) && parsed >= 0;
+  }, [isLoading, name, priceInclVat]);
+
   // Load product data when editing
   const applyProductToForm = (value: Product) => {
     setName(value.name || "");
     setSku(value.sku || "");
     setBarcode(value.barcode || "");
     setDescription(value.description || "");
-    const inclVat = value.price_gross || 0;
-    setPriceInclVat(formatPrice(inclVat));
+    setPriceInclVat(
+      value.price_gross == null ? "" : formatPrice(value.price_gross),
+    );
     setCostPrice(value.cost_price?.toString() || "");
     setVatRate((value.vat_rate ?? 21).toString());
     setActive(value.active ?? true);
@@ -316,16 +317,20 @@ export function ProductSheet({
       return null;
     }
 
-    const inclParsed = parsePriceInput(priceInclVat) || 0;
+    const priceTrimmed = priceInclVat.trim();
+    const inclParsed = priceTrimmed === "" ? null : parsePriceInput(priceInclVat);
     const vatNum = parseFloat(normalizePriceFieldInput(vatRate)) || 21;
-    const netParsed = calculateGrossPrice(inclParsed, vatNum);
+    const netParsed =
+      inclParsed == null || !Number.isFinite(inclParsed)
+        ? null
+        : calculateGrossPrice(inclParsed, vatNum);
 
     const productData = {
       name: name.trim(),
       sku: sku.trim() || null,
       barcode: barcode.trim() || null,
       description: description.trim() || null,
-      price_gross: inclParsed,
+      price_gross: inclParsed != null && Number.isFinite(inclParsed) ? inclParsed : null,
       price_net: netParsed,
       cost_price: costPrice ? parsePriceInput(costPrice) : null,
       vat_rate: vatNum,
@@ -836,8 +841,7 @@ export function ProductSheet({
             </div>
             <div className="*:not-first:mt-1.5">
               <Label htmlFor="product-price-incl-vat">
-                {t("products.form.priceInclVat")}{" "}
-                <span className="text-red-500">*</span>
+                {t("products.form.priceInclVat")}
               </Label>
               <Input
                 id="product-price-incl-vat"

@@ -16,11 +16,11 @@ import {
   formatMoney,
   localeConfig,
   routeFor,
+  treatmentExploreHref,
   treatmentKeyFromAnySlug,
   type Country,
   type Language,
   type Locale,
-  type TreatmentKey,
 } from "@/lib/i18n";
 
 type SalonProfileViewProps = {
@@ -28,10 +28,6 @@ type SalonProfileViewProps = {
   salon: SalonProfile;
   nearby?: ReactNode;
 };
-
-function treatmentHref(locale: Locale, treatment: TreatmentKey): string {
-  return routeFor(locale, { kind: "treatment", treatment });
-}
 
 const dayNames = {
   nl: ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"],
@@ -355,7 +351,7 @@ export function SalonProfileView({
                     return (
                       <Link
                         key={category.id}
-                        href={treatmentHref(locale, treatment)}
+                        href={treatmentExploreHref(locale, treatment)}
                         className={`${className} transition hover:text-ink`}
                       >
                         {category.name}

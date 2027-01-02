@@ -19,7 +19,6 @@ export function Footer({ locale, copy = homeCopy(locale) }: FooterProps) {
       title: copy.footerDiscover,
       links: [
         { label: copy.seeAll, href: routeFor(locale, { kind: "salons" }) },
-        { label: copy.allTreatments, href: routeFor(locale, { kind: "treatments" }) },
       ],
     },
     {

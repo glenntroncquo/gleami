@@ -5,7 +5,7 @@ The public, SEO-first Gleami website built with Next.js App Router.
 It contains:
 
 - the consumer salon marketplace;
-- crawlable salon, city, and treatment pages;
+- crawlable salon and city pages;
 - localized business marketing pages;
 - reusable metadata, canonical, hreflang, and JSON-LD helpers;
 - a segmented sitemap index.

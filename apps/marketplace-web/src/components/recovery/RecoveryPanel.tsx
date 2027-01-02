@@ -6,7 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRightIcon, MapIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
 import { CategoryIcon } from "@/components/marketplace/CategoryIcon";
-import { localeConfig, routeFor, treatmentNames, type Locale } from "@/lib/i18n";
+import {
+  localeConfig,
+  routeFor,
+  treatmentExploreHref,
+  treatmentNames,
+  type Locale,
+} from "@/lib/i18n";
 import { recoveryMessages, recoveryTreatments, surpriseTreatment } from "./recovery-copy";
 import styles from "./RecoveryPanel.module.css";
 
@@ -30,7 +36,7 @@ export function RecoveryPanel({ locale, variant = "empty", compact = false, onRe
   function surprise() {
     if (surprising) return;
     setSurprising(true);
-    router.push(routeFor(locale, { kind: "treatment", treatment: surpriseTreatment(Math.random()) }));
+    router.push(treatmentExploreHref(locale, surpriseTreatment(Math.random())));
   }
 
   return (
@@ -57,7 +63,7 @@ export function RecoveryPanel({ locale, variant = "empty", compact = false, onRe
           <p>{copy.suggestions}</p>
           <div className={styles.treatments}>
             {recoveryTreatments.map(({ treatment, icon }) => (
-              <Link key={treatment} href={routeFor(locale, { kind: "treatment", treatment })} className={styles.treatment}>
+              <Link key={treatment} href={treatmentExploreHref(locale, treatment)} className={styles.treatment}>
                 <CategoryIcon icon={icon} size={17} />
                 {treatmentNames[treatment][language]}
               </Link>

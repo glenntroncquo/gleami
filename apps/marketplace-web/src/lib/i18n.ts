@@ -17,6 +17,8 @@ type LocaleConfig = {
     salons: string;
     business: string;
     blog: string;
+    login: string;
+    loginClients: string;
   };
 };
 
@@ -34,6 +36,8 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
       salons: "salons",
       business: "voor-salons",
       blog: "blog",
+      login: "inloggen",
+      loginClients: "klanten",
     },
   },
   "fr-be": {
@@ -49,6 +53,8 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
       salons: "salons",
       business: "pour-salons",
       blog: "blog",
+      login: "connexion",
+      loginClients: "clients",
     },
   },
   en: {
@@ -64,6 +70,8 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
       salons: "salons",
       business: "for-salons",
       blog: "blog",
+      login: "login",
+      loginClients: "clients",
     },
   },
   "nl-nl": {
@@ -79,6 +87,8 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
       salons: "salons",
       business: "voor-salons",
       blog: "blog",
+      login: "inloggen",
+      loginClients: "klanten",
     },
   },
   "fr-fr": {
@@ -94,6 +104,8 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
       salons: "salons",
       business: "pour-salons",
       blog: "blog",
+      login: "connexion",
+      loginClients: "clients",
     },
   },
   "de-de": {
@@ -109,6 +121,8 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
       salons: "salons",
       business: "fuer-salons",
       blog: "blog",
+      login: "anmelden",
+      loginClients: "kunden",
     },
   },
 };
@@ -373,6 +387,8 @@ export type RouteDescriptor =
   | { kind: "salon"; city: CityKey | string; salon: string }
   | { kind: "blog" }
   | { kind: "blog-post"; post: BlogPostKey }
+  | { kind: "login" }
+  | { kind: "login-clients" }
   | { kind: "account" }
   | { kind: "favorites" };
 
@@ -405,6 +421,10 @@ export function routeFor(locale: Locale, route: RouteDescriptor): string {
       return `${prefix}/${paths.blog}`;
     case "blog-post":
       return `${prefix}/${paths.blog}/${blogPostSlugs[route.post][locale]}`;
+    case "login":
+      return `${prefix}/${paths.login}`;
+    case "login-clients":
+      return `${prefix}/${paths.login}/${paths.loginClients}`;
     case "account":
       return `${prefix}/account`;
     case "favorites":

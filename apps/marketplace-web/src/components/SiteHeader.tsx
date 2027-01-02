@@ -12,6 +12,7 @@ import {
   type Locale,
   type RouteDescriptor,
 } from "@/lib/i18n";
+import { salonLoginUrl } from "@/lib/salon-app";
 
 type SiteHeaderProps = {
   locale: Locale;
@@ -29,17 +30,16 @@ export function SiteHeader({
   search,
 }: SiteHeaderProps) {
   const copy = getCopy(locale);
+  const businessLoginHref = salonLoginUrl(locale);
   const links =
     mode === "business"
       ? [
           { label: copy.nav.product, href: "#product" },
           { label: copy.nav.discover, href: routeFor(locale, { kind: "salons" }) },
-          { label: copy.nav.treatments, href: routeFor(locale, { kind: "treatments" }) },
           { label: copy.business.faqEyebrow, href: "#faq" },
         ]
       : [
           { label: copy.nav.discover, href: routeFor(locale, { kind: "salons" }) },
-          { label: copy.nav.treatments, href: routeFor(locale, { kind: "treatments" }) },
           { label: copy.nav.business, href: routeFor(locale, { kind: "business" }) },
         ];
 
@@ -69,6 +69,12 @@ export function SiteHeader({
         <LanguagePicker locale={locale} route={route} availableLocales={availableLocales} />
         <div className="hidden items-center gap-2 lg:flex">
           <AccountMenu locale={locale} />
+          <a
+            href={businessLoginHref}
+            className="rounded-full px-3.5 py-2 text-[14px] font-medium text-ink/70 transition-colors hover:text-ink"
+          >
+            {copy.nav.businessLogin}
+          </a>
           <ButtonLink
             href={routeFor(locale, { kind: "business" }) + "#contact"}
             size="sm"
@@ -94,6 +100,14 @@ export function SiteHeader({
                   </Link>
                 </li>
               ))}
+              <li className="border-b border-line">
+                <a
+                  href={businessLoginHref}
+                  className="block py-4 text-[19px] font-medium tracking-tight"
+                >
+                  {copy.nav.businessLogin}
+                </a>
+              </li>
             </ul>
             <AccountMenu locale={locale} stacked />
             <ButtonLink

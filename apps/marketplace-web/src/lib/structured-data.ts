@@ -208,31 +208,6 @@ export function faqJsonLd(
   };
 }
 
-export function serviceJsonLd({
-  locale,
-  route,
-  name,
-  description,
-}: {
-  locale: Locale;
-  route: RouteDescriptor;
-  name: string;
-  description: string;
-}): JsonLd {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    name,
-    description,
-    url: canonicalUrl(locale, route),
-    areaServed: {
-      "@type": "Country",
-      name: localeConfig[locale].country,
-    },
-    provider: { "@id": `${SITE_ORIGIN}/#organization` },
-  };
-}
-
 function stripUndefined(value: JsonLd): JsonLd {
   return Object.fromEntries(
     Object.entries(value).filter(([, item]) => item !== undefined),

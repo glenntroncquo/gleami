@@ -129,7 +129,3 @@ export const recoveryMessages: Record<Language, RecoveryCopy> = {
   },
 };
 
-export function surpriseTreatment(random: number): TreatmentKey {
-  const index = Math.min(recoveryTreatments.length - 1, Math.max(0, Math.floor(random * recoveryTreatments.length)));
-  return recoveryTreatments[Number.isFinite(index) ? index : 0].treatment;
-}

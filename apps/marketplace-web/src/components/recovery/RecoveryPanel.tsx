@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowRightIcon, MapIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, MapIcon, SparklesIcon } from "lucide-react";
 import { CategoryIcon } from "@/components/marketplace/CategoryIcon";
 import { localeConfig, routeFor, treatmentNames, type Locale } from "@/lib/i18n";
-import { recoveryMessages, recoveryTreatments, surpriseTreatment } from "./recovery-copy";
+import { recoveryMessages, recoveryTreatments } from "./recovery-copy";
 import styles from "./RecoveryPanel.module.css";
 
 type RecoveryPanelProps = {
@@ -18,20 +16,12 @@ type RecoveryPanelProps = {
 };
 
 export function RecoveryPanel({ locale, variant = "empty", compact = false, onReset }: RecoveryPanelProps) {
-  const router = useRouter();
   const language = localeConfig[locale].language;
   const copy = recoveryMessages[language];
   const notFound = variant === "not-found";
   const message = notFound ? copy.notFound : copy.empty;
   const Heading = notFound ? "h1" : compact ? "h2" : "h3";
   const salonsHref = routeFor(locale, { kind: "salons" });
-  const [surprising, setSurprising] = useState(false);
-
-  function surprise() {
-    if (surprising) return;
-    setSurprising(true);
-    router.push(routeFor(locale, { kind: "treatment", treatment: surpriseTreatment(Math.random()) }));
-  }
 
   return (
     <div className={styles.panel} data-variant={variant} data-compact={compact}>
@@ -57,15 +47,11 @@ export function RecoveryPanel({ locale, variant = "empty", compact = false, onRe
           <p>{copy.suggestions}</p>
           <div className={styles.treatments}>
             {recoveryTreatments.map(({ treatment, icon }) => (
-              <Link key={treatment} href={routeFor(locale, { kind: "treatment", treatment })} className={styles.treatment}>
+              <Link key={treatment} href={salonsHref} className={styles.treatment}>
                 <CategoryIcon icon={icon} size={17} />
                 {treatmentNames[treatment][language]}
               </Link>
             ))}
-            <button type="button" className={styles.surprise} onClick={surprise} disabled={surprising} aria-label={`${copy.surprise}: ${copy.surpriseHint}`}>
-              <ShuffleIcon size={15} aria-hidden="true" />
-              {copy.surprise}
-            </button>
           </div>
         </div>
       </div>

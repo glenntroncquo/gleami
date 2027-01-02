@@ -7,7 +7,6 @@ const SALON_RECORDS_PER_SITEMAP = 5_000;
 const fixedSitemaps = [
   "/sitemaps/static/0.xml",
   "/sitemaps/cities/0.xml",
-  "/sitemaps/treatments/0.xml",
   "/sitemaps/blog/0.xml",
 ];
 

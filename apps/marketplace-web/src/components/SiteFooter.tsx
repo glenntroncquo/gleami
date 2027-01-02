@@ -65,14 +65,6 @@ export function SiteFooter({
                     {copy.footer.salons}
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    href={routeFor(locale, { kind: "treatments" })}
-                    className="text-[14px] text-muted hover:text-ink"
-                  >
-                    {copy.nav.treatments}
-                  </Link>
-                </li>
                 {cities.map((city) => (
                   <li key={city}>
                     <Link

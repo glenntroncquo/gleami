@@ -16,11 +16,9 @@ import {
   formatMoney,
   localeConfig,
   routeFor,
-  treatmentKeyFromAnySlug,
   type Country,
   type Language,
   type Locale,
-  type TreatmentKey,
 } from "@/lib/i18n";
 
 type SalonProfileViewProps = {
@@ -28,10 +26,6 @@ type SalonProfileViewProps = {
   salon: SalonProfile;
   nearby?: ReactNode;
 };
-
-function treatmentHref(locale: Locale, treatment: TreatmentKey): string {
-  return routeFor(locale, { kind: "treatment", treatment });
-}
 
 const dayNames = {
   nl: ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"],
@@ -341,27 +335,14 @@ export function SalonProfileView({
               </p>
               {salon.categories.length > 0 ? (
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {salon.categories.map((category) => {
-                    const treatment = treatmentKeyFromAnySlug(category.slug);
-                    const className =
-                      "rounded-full bg-white px-3 py-1 text-[12px] text-muted ring-1 ring-line";
-                    if (!treatment) {
-                      return (
-                        <span key={category.id} className={className}>
-                          {category.name}
-                        </span>
-                      );
-                    }
-                    return (
-                      <Link
-                        key={category.id}
-                        href={treatmentHref(locale, treatment)}
-                        className={`${className} transition hover:text-ink`}
-                      >
-                        {category.name}
-                      </Link>
-                    );
-                  })}
+                  {salon.categories.map((category) => (
+                    <span
+                      key={category.id}
+                      className="rounded-full bg-white px-3 py-1 text-[12px] text-muted ring-1 ring-line"
+                    >
+                      {category.name}
+                    </span>
+                  ))}
                 </div>
               ) : null}
             </section>

@@ -30,7 +30,10 @@ export function SiteHeader({
   search,
 }: SiteHeaderProps) {
   const copy = getCopy(locale);
-  const businessLoginHref = salonLoginUrl(locale);
+  const businessLogin = {
+    href: salonLoginUrl(locale),
+    label: copy.nav.businessLogin,
+  };
   const links =
     mode === "business"
       ? [
@@ -68,13 +71,7 @@ export function SiteHeader({
           <div className="order-3 flex items-center justify-end gap-2">
         <LanguagePicker locale={locale} route={route} availableLocales={availableLocales} />
         <div className="hidden items-center gap-2 lg:flex">
-          <AccountMenu locale={locale} />
-          <a
-            href={businessLoginHref}
-            className="rounded-full px-3.5 py-2 text-[14px] font-medium text-ink/70 transition-colors hover:text-ink"
-          >
-            {copy.nav.businessLogin}
-          </a>
+          <AccountMenu locale={locale} businessLogin={businessLogin} />
           <ButtonLink
             href={routeFor(locale, { kind: "business" }) + "#contact"}
             size="sm"
@@ -100,16 +97,8 @@ export function SiteHeader({
                   </Link>
                 </li>
               ))}
-              <li className="border-b border-line">
-                <a
-                  href={businessLoginHref}
-                  className="block py-4 text-[19px] font-medium tracking-tight"
-                >
-                  {copy.nav.businessLogin}
-                </a>
-              </li>
             </ul>
-            <AccountMenu locale={locale} stacked />
+            <AccountMenu locale={locale} stacked businessLogin={businessLogin} />
             <ButtonLink
               href={routeFor(locale, { kind: "business" }) + "#contact"}
               className="mt-5 w-full"

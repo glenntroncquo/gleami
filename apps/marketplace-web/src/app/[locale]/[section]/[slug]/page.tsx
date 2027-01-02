@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ClientLoginPage } from "@/components/auth/ClientLoginPage";
+import { loginCopy } from "@/components/auth/login-copy";
 import { BlogArticle } from "@/components/Blog";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -20,35 +22,65 @@ import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 type Props = PageProps<"/[locale]/[section]/[slug]">;
 
-function resolvePost(
+type ResolvedPage =
+  | { kind: "blog-post"; post: BlogPostKey }
+  | { kind: "login-clients" };
+
+function resolvePage(
   locale: Locale,
   section: string,
   slug: string,
-): BlogPostKey | null {
-  if (section !== localeConfig[locale].paths.blog) return null;
-  return blogPostKeyFromSlug(locale, slug);
+): ResolvedPage | null {
+  const paths = localeConfig[locale].paths;
+  if (section === paths.login && slug === paths.loginClients) {
+    return { kind: "login-clients" };
+  }
+  if (section === paths.blog) {
+    const post = blogPostKeyFromSlug(locale, slug);
+    return post ? { kind: "blog-post", post } : null;
+  }
+  return null;
 }
 
 export function generateStaticParams() {
-  return locales.flatMap((locale) =>
-    (Object.keys(blogPostSlugs) as BlogPostKey[]).map((post) => ({
+  return locales.flatMap((locale) => [
+    {
+      locale,
+      section: localeConfig[locale].paths.login,
+      slug: localeConfig[locale].paths.loginClients,
+    },
+    ...(Object.keys(blogPostSlugs) as BlogPostKey[]).map((post) => ({
       locale,
       section: localeConfig[locale].paths.blog,
       slug: blogPostSlugs[post][locale],
     })),
-  );
+  ]);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale: value, section, slug } = await params;
   if (!isLocale(value)) return {};
-  const postKey = resolvePost(value, section, slug);
-  if (!postKey) return { robots: { index: false, follow: false } };
+  const resolved = resolvePage(value, section, slug);
+  if (!resolved) return { robots: { index: false, follow: false } };
+
+  if (resolved.kind === "login-clients") {
+    const login = loginCopy(value);
+    return {
+      ...createPageMetadata({
+        locale: value,
+        route: { kind: "login-clients" },
+        title: `${login.clientsTitle} | Gleami`,
+        description: login.clientsBody,
+      }),
+      robots: { index: false, follow: false },
+    };
+  }
+
   const language = localeConfig[value].language;
-  const post = blogPosts[postKey][language];
+  const post = blogPosts[resolved.post][language];
   const metadata = createPageMetadata({
     locale: value,
-    route: { kind: "blog-post", post: postKey },
+    route: { kind: "blog-post", post: resolved.post },
     title: `${post.title} | Gleami`,
     description: post.description,
     type: "article",
@@ -68,16 +100,25 @@ export default async function LocalizedContentPage({ params }: Props) {
   const { locale: value, section, slug } = await params;
   if (!isLocale(value)) notFound();
   const locale: Locale = value;
-  const postKey = resolvePost(locale, section, slug);
-  if (!postKey) notFound();
+  const resolved = resolvePage(locale, section, slug);
+  if (!resolved) notFound();
+
+  if (resolved.kind === "login-clients") {
+    return (
+      <main id="main">
+        <ClientLoginPage locale={locale} />
+      </main>
+    );
+  }
+
   const language = localeConfig[locale].language;
   const route: RouteDescriptor = {
     kind: "blog-post",
-    post: postKey,
+    post: resolved.post,
   };
-  const post = blogPosts[postKey][language];
+  const post = blogPosts[resolved.post][language];
   const url = absoluteUrl(
-    `/${locale}/${localeConfig[locale].paths.blog}/${blogPostSlugs[postKey][locale]}`,
+    `/${locale}/${localeConfig[locale].paths.blog}/${blogPostSlugs[resolved.post][locale]}`,
   );
   const articleJsonLd = {
     "@context": "https://schema.org",

@@ -15,7 +15,6 @@ export type Copy = {
   nav: {
     discover: string;
     business: string;
-    businessLogin: string;
     login: string;
     product: string;
     menu: string;
@@ -135,7 +134,6 @@ const nl: Copy = {
   nav: {
     discover: "Ontdek salons",
     business: "Voor bedrijven",
-    businessLogin: "Login voor bedrijven",
     login: "Inloggen",
     product: "Platform",
     menu: "Menu openen",
@@ -333,7 +331,6 @@ const fr: Copy = {
   nav: {
     discover: "Découvrir les salons",
     business: "Pour les pros",
-    businessLogin: "Connexion entreprises",
     login: "Se connecter",
     product: "Plateforme",
     menu: "Ouvrir le menu",
@@ -534,7 +531,6 @@ const de: Copy = {
   nav: {
     discover: "Salons entdecken",
     business: "Für Betriebe",
-    businessLogin: "Login für Unternehmen",
     login: "Anmelden",
     product: "Plattform",
     menu: "Menü öffnen",
@@ -668,7 +664,6 @@ const en: Copy = {
   nav: {
     discover: "Discover salons",
     business: "For businesses",
-    businessLogin: "Business login",
     login: "Log in",
     product: "Platform",
     menu: "Open menu",

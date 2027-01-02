@@ -12,7 +12,6 @@ import {
   type Locale,
   type RouteDescriptor,
 } from "@/lib/i18n";
-import { salonLoginUrl } from "@/lib/salon-app";
 
 type SiteHeaderProps = {
   locale: Locale;
@@ -30,10 +29,6 @@ export function SiteHeader({
   search,
 }: SiteHeaderProps) {
   const copy = getCopy(locale);
-  const businessLogin = {
-    href: salonLoginUrl(locale),
-    label: copy.nav.businessLogin,
-  };
   const links =
     mode === "business"
       ? [
@@ -71,7 +66,7 @@ export function SiteHeader({
           <div className="order-3 flex items-center justify-end gap-2">
         <LanguagePicker locale={locale} route={route} availableLocales={availableLocales} />
         <div className="hidden items-center gap-2 lg:flex">
-          <AccountMenu locale={locale} businessLogin={businessLogin} />
+          <AccountMenu locale={locale} />
           <ButtonLink
             href={routeFor(locale, { kind: "business" }) + "#contact"}
             size="sm"
@@ -98,7 +93,7 @@ export function SiteHeader({
                 </li>
               ))}
             </ul>
-            <AccountMenu locale={locale} stacked businessLogin={businessLogin} />
+            <AccountMenu locale={locale} stacked />
             <ButtonLink
               href={routeFor(locale, { kind: "business" }) + "#contact"}
               className="mt-5 w-full"

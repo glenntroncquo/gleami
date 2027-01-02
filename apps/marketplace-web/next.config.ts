@@ -25,6 +25,18 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.dirname(fileURLToPath(import.meta.url)),
   },
+  // Temporary redirect while we launch for salons — remove to restore the homepage.
+  async redirects() {
+    return [
+      { source: "/", destination: "/nl-be/voor-salons", permanent: false },
+      { source: "/nl-be", destination: "/nl-be/voor-salons", permanent: false },
+      { source: "/fr-be", destination: "/fr-be/pour-salons", permanent: false },
+      { source: "/en", destination: "/en/for-salons", permanent: false },
+      { source: "/nl-nl", destination: "/nl-nl/voor-salons", permanent: false },
+      { source: "/fr-fr", destination: "/fr-fr/pour-salons", permanent: false },
+      { source: "/de-de", destination: "/de-de/fuer-salons", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

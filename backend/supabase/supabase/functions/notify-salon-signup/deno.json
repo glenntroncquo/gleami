@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.window", "deno.ns", "dom"]
+  },
+  "nodeModulesDir": "auto",
+  "importMap": "../import_map.json",
+  "tasks": {
+    "check": "deno check index.ts"
+  }
+}

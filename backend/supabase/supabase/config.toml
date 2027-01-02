@@ -416,3 +416,7 @@ import_map = "./functions/import_map.json"
 [functions.sync-order-payment-state]
 verify_jwt = false
 import_map = "./functions/import_map.json"
+
+[functions.notify-salon-signup]
+verify_jwt = false
+import_map = "./functions/import_map.json"

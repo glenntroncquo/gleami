@@ -14,8 +14,8 @@ export type Copy = {
   skip: string;
   nav: {
     discover: string;
-    treatments: string;
     business: string;
+    businessLogin: string;
     login: string;
     product: string;
     menu: string;
@@ -109,18 +109,6 @@ export type Copy = {
     opensOn: (day: string, time: string) => string;
     openUntil: (time: string) => string;
   };
-  treatment: {
-    indexTitle: string;
-    indexDescription: string;
-    findTitle: (name: string) => string;
-    findDescription: (name: string) => string;
-    localTitle: (treatment: string, city: string) => string;
-    localDescription: (treatment: string, city: string) => string;
-    guideTitle: string;
-    guideBody: string;
-    qualityTitle: string;
-    qualityItems: string[];
-  };
   city: {
     title: (city: string) => string;
     description: (city: string) => string;
@@ -146,8 +134,8 @@ const nl: Copy = {
   skip: "Ga naar de inhoud",
   nav: {
     discover: "Ontdek salons",
-    treatments: "Behandelingen",
     business: "Voor bedrijven",
+    businessLogin: "Login voor bedrijven",
     login: "Inloggen",
     product: "Platform",
     menu: "Menu openen",
@@ -316,26 +304,6 @@ const nl: Copy = {
     opensOn: (day, time) => `opent ${day} om ${time}`,
     openUntil: (time) => `tot ${time}`,
   },
-  treatment: {
-    indexTitle: "Vind de juiste behandeling voor jou.",
-    indexDescription:
-      "Ontdek populaire beautybehandelingen, lees wat je kunt verwachten en vergelijk salons.",
-    findTitle: (name) => `${name}: salons, prijzen en informatie`,
-    findDescription: (name) =>
-      `Lees wat je van ${name.toLowerCase()} kunt verwachten en ontdek salons die deze behandeling aanbieden.`,
-    localTitle: (treatment, city) => `${treatment} in ${city}`,
-    localDescription: (treatment, city) =>
-      `Vergelijk salons voor ${treatment.toLowerCase()} in ${city}, bekijk prijzen en kies een salon die bij je past.`,
-    guideTitle: "Wat kun je verwachten?",
-    guideBody:
-      "Een goede salon bespreekt vooraf je wensen, de verwachte duur, het resultaat en de prijs. Bekijk altijd de volledige dienstbeschrijving voordat je boekt.",
-    qualityTitle: "Zo kies je een salon",
-    qualityItems: [
-      "Bekijk duidelijke behandelingsinformatie en prijzen.",
-      "Lees recente, geverifieerde beoordelingen wanneer die beschikbaar zijn.",
-      "Controleer locatie, duur en eventuele nazorg.",
-    ],
-  },
   city: {
     title: (city) => `Salons in ${city}`,
     description: (city) =>
@@ -364,8 +332,8 @@ const fr: Copy = {
   skip: "Aller au contenu",
   nav: {
     discover: "Découvrir les salons",
-    treatments: "Prestations",
     business: "Pour les pros",
+    businessLogin: "Connexion entreprises",
     login: "Se connecter",
     product: "Plateforme",
     menu: "Ouvrir le menu",
@@ -536,26 +504,6 @@ const fr: Copy = {
     opensOn: (day, time) => `ouvre ${day} à ${time}`,
     openUntil: (time) => `jusqu’à ${time}`,
   },
-  treatment: {
-    indexTitle: "Trouvez la prestation qui vous correspond.",
-    indexDescription:
-      "Découvrez les soins populaires, comprenez chaque prestation et comparez les salons.",
-    findTitle: (name) => `${name} : salons, prix et conseils`,
-    findDescription: (name) =>
-      `Découvrez à quoi vous attendre pour une prestation de ${name.toLowerCase()} et trouvez les salons qui la proposent.`,
-    localTitle: (treatment, city) => `${treatment} à ${city}`,
-    localDescription: (treatment, city) =>
-      `Comparez les salons proposant ${treatment.toLowerCase()} à ${city}, consultez les prix et choisissez sereinement.`,
-    guideTitle: "À quoi s’attendre ?",
-    guideBody:
-      "Un bon professionnel discute de vos attentes, de la durée, du résultat et du prix avant de commencer. Consultez toujours la description complète avant de réserver.",
-    qualityTitle: "Bien choisir son salon",
-    qualityItems: [
-      "Vérifiez la description et le tarif de la prestation.",
-      "Consultez les avis récents et vérifiés lorsqu’ils sont disponibles.",
-      "Contrôlez l’adresse, la durée et les éventuels soins après la visite.",
-    ],
-  },
   city: {
     title: (city) => `Salons à ${city}`,
     description: (city) =>
@@ -585,8 +533,8 @@ const de: Copy = {
   skip: "Zum Inhalt springen",
   nav: {
     discover: "Salons entdecken",
-    treatments: "Behandlungen",
     business: "Für Betriebe",
+    businessLogin: "Login für Unternehmen",
     login: "Anmelden",
     product: "Plattform",
     menu: "Menü öffnen",
@@ -691,26 +639,6 @@ const de: Copy = {
     opensOn: (day, time) => `öffnet ${day} um ${time}`,
     openUntil: (time) => `bis ${time}`,
   },
-  treatment: {
-    indexTitle: "Finde die passende Behandlung.",
-    indexDescription:
-      "Entdecke beliebte Beauty-Behandlungen, erfahre, was dich erwartet, und vergleiche Salons.",
-    findTitle: (name) => `${name}: Salons, Preise und Informationen`,
-    findDescription: (name) =>
-      `Erfahre mehr über ${name} und entdecke Salons, die diese Behandlung anbieten.`,
-    localTitle: (treatment, city) => `${treatment} in ${city}`,
-    localDescription: (treatment, city) =>
-      `Vergleiche Salons für ${treatment} in ${city}, prüfe Preise und finde den passenden Salon.`,
-    guideTitle: "Was erwartet dich?",
-    guideBody:
-      "Ein guter Salon klärt Wünsche, Dauer, Ergebnis und Preis vor der Behandlung. Lies vor der Buchung die vollständige Beschreibung.",
-    qualityTitle: "So wählst du einen Salon",
-    qualityItems: [
-      "Achte auf klare Leistungsbeschreibungen und Preise.",
-      "Lies aktuelle, verifizierte Bewertungen, wenn sie verfügbar sind.",
-      "Prüfe Standort, Dauer und mögliche Nachpflege.",
-    ],
-  },
   city: {
     title: (city) => `Salons in ${city}`,
     description: (city) =>
@@ -739,8 +667,8 @@ const en: Copy = {
   skip: "Skip to content",
   nav: {
     discover: "Discover salons",
-    treatments: "Treatments",
     business: "For businesses",
+    businessLogin: "Business login",
     login: "Log in",
     product: "Platform",
     menu: "Open menu",
@@ -905,26 +833,6 @@ const en: Copy = {
     opensToday: (time) => `opens today at ${time}`,
     opensOn: (day, time) => `opens on ${day} at ${time}`,
     openUntil: (time) => `until ${time}`,
-  },
-  treatment: {
-    indexTitle: "Find the right treatment for you.",
-    indexDescription:
-      "Explore popular beauty treatments, see what to expect and compare salons.",
-    findTitle: (name) => `${name}: salons, prices and information`,
-    findDescription: (name) =>
-      `See what to expect from ${name.toLowerCase()} and discover salons that offer it.`,
-    localTitle: (treatment, city) => `${treatment} in ${city}`,
-    localDescription: (treatment, city) =>
-      `Compare salons for ${treatment.toLowerCase()} in ${city}, check prices and choose a salon that fits.`,
-    guideTitle: "What can you expect?",
-    guideBody:
-      "A good salon talks through your wishes, the expected duration, the result and the price beforehand. Always read the full service description before you book.",
-    qualityTitle: "How to choose a salon",
-    qualityItems: [
-      "Look for clear treatment details and prices.",
-      "Read recent, verified reviews when they are available.",
-      "Check the location, duration and any aftercare.",
-    ],
   },
   city: {
     title: (city) => `Salons in ${city}`,

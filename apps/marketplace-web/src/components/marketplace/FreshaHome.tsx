@@ -120,12 +120,12 @@ function MarketplaceHeader() {
               >
                 Ontdek salons
               </Link>
-              <Link
-                href={routeFor(locale, { kind: "treatments" })}
+              <a
+                href={`${appUrl}/nl/login`}
                 className="block rounded-xl px-4 py-3 text-[14px] font-medium hover:bg-shell"
               >
-                Behandelingen
-              </Link>
+                Login voor bedrijven
+              </a>
               <Link
                 href={routeFor(locale, { kind: "business" })}
                 className="block rounded-xl px-4 py-3 text-[14px] font-medium hover:bg-shell"

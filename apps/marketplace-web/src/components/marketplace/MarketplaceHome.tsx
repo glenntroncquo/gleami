@@ -14,6 +14,7 @@ import {
   localeConfig,
   routeFor,
   supportedCitiesForLocale,
+  treatmentExploreHref,
   treatmentNames,
   treatmentSlugs,
   type CityKey,
@@ -92,7 +93,7 @@ export async function MarketplaceHome({ locale }: MarketplaceHomeProps) {
           <SectionIntro
             align="split"
             title={copy.consumer.categoriesTitle}
-            description={copy.treatment.indexDescription}
+            description={copy.consumer.featuredDescription}
           />
           <div className="mt-12 grid grid-cols-2 gap-3 md:mt-16 md:grid-cols-4">
             {treatments.map((treatment, index) => {
@@ -100,7 +101,7 @@ export async function MarketplaceHome({ locale }: MarketplaceHomeProps) {
               return (
                 <Link
                   key={treatment}
-                  href={routeFor(locale, { kind: "treatment", treatment })}
+                  href={treatmentExploreHref(locale, treatment)}
                   className="group rounded-[22px] bg-canvas p-5 ring-1 ring-line transition hover:-translate-y-1 hover:shadow-soft md:p-7"
                 >
                   <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-rose-700 shadow-soft ring-1 ring-line">

@@ -15,7 +15,6 @@ type LocaleConfig = {
   currency: "EUR";
   paths: {
     salons: string;
-    treatments: string;
     business: string;
     blog: string;
   };
@@ -33,7 +32,6 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
     currency: "EUR",
     paths: {
       salons: "salons",
-      treatments: "behandelingen",
       business: "voor-salons",
       blog: "blog",
     },
@@ -49,7 +47,6 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
     currency: "EUR",
     paths: {
       salons: "salons",
-      treatments: "traitements",
       business: "pour-salons",
       blog: "blog",
     },
@@ -65,7 +62,6 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
     currency: "EUR",
     paths: {
       salons: "salons",
-      treatments: "treatments",
       business: "for-salons",
       blog: "blog",
     },
@@ -81,7 +77,6 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
     currency: "EUR",
     paths: {
       salons: "salons",
-      treatments: "behandelingen",
       business: "voor-salons",
       blog: "blog",
     },
@@ -97,7 +92,6 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
     currency: "EUR",
     paths: {
       salons: "salons",
-      treatments: "traitements",
       business: "pour-salons",
       blog: "blog",
     },
@@ -113,7 +107,6 @@ export const localeConfig: Record<Locale, LocaleConfig> = {
     currency: "EUR",
     paths: {
       salons: "salons",
-      treatments: "behandlungen",
       business: "fuer-salons",
       blog: "blog",
     },
@@ -258,7 +251,7 @@ export function localesForCity(city: CityKey): Locale[] {
   );
 }
 
-/** City landing pages and treatment-in-city pages that we publish. */
+/** City landing pages that we publish. */
 export const supportedCities: readonly CityKey[] = ["merelbeke"];
 
 export function supportedCitiesForLocale(locale: Locale): CityKey[] {
@@ -378,13 +371,6 @@ export type RouteDescriptor =
   | { kind: "salons" }
   | { kind: "city"; city: CityKey | string }
   | { kind: "salon"; city: CityKey | string; salon: string }
-  | { kind: "treatments" }
-  | { kind: "treatment"; treatment: TreatmentKey }
-  | {
-      kind: "local-treatment";
-      treatment: TreatmentKey;
-      city: CityKey | string;
-    }
   | { kind: "blog" }
   | { kind: "blog-post"; post: BlogPostKey }
   | { kind: "account" }
@@ -415,12 +401,6 @@ export function routeFor(locale: Locale, route: RouteDescriptor): string {
       return `${prefix}/${paths.salons}/${localizedCitySlug(locale, route.city)}`;
     case "salon":
       return `${prefix}/${paths.salons}/${localizedCitySlug(locale, route.city)}/${route.salon}`;
-    case "treatments":
-      return `${prefix}/${paths.treatments}`;
-    case "treatment":
-      return `${prefix}/${paths.treatments}/${treatmentSlugs[route.treatment][locale]}`;
-    case "local-treatment":
-      return `${prefix}/${paths.treatments}/${treatmentSlugs[route.treatment][locale]}/${localizedCitySlug(locale, route.city)}`;
     case "blog":
       return `${prefix}/${paths.blog}`;
     case "blog-post":

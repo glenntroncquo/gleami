@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { locales, localeConfig, routeFor, treatmentNames, localeFromPathname } from "../../lib/i18n.ts";
 import { categoryIconPaths } from "../marketplace/category-icons.ts";
-import { recoveryMessages, recoveryTreatments, surpriseTreatment } from "./recovery-copy.ts";
+import { recoveryMessages, recoveryTreatments } from "./recovery-copy.ts";
 
 test("every supported locale has complete empty-state and 404 copy", () => {
   for (const locale of locales) {
@@ -28,19 +28,11 @@ test("suggestions use real, distinct treatments and existing category icons", ()
     assert.ok(Object.hasOwn(categoryIconPaths, icon));
     for (const locale of locales) {
       assert.ok(treatmentNames[treatment][localeConfig[locale].language]);
-      const href = routeFor(locale, { kind: "treatment", treatment });
-      assert.ok(href.startsWith(`/${locale}/${localeConfig[locale].paths.treatments}/`));
+      const href = routeFor(locale, { kind: "salons" });
+      assert.equal(href, `/${locale}/salons`);
       assert.ok(!href.includes("undefined"));
     }
   }
-});
-
-test("surprise action only selects published treatment routes", () => {
-  const options = recoveryTreatments.map((item) => item.treatment);
-  for (const value of [0, 0.1, 0.25, 0.49, 0.5, 0.75, 0.999, 1, -1, NaN, Infinity]) {
-    assert.ok(options.includes(surpriseTreatment(value)));
-  }
-  assert.deepEqual([0, 0.25, 0.5, 0.75].map(surpriseTreatment), options);
 });
 
 test("404 recovery preserves known locales and uses the canonical Dutch home", () => {

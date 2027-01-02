@@ -1,6 +1,5 @@
 import {
   getAllPublishedSalonCards,
-  getSalons,
   getPublishedSalonCardsPage,
   hasLiveMarketplace,
   localesForCountry,
@@ -14,12 +13,10 @@ import {
   localesForCity,
   routeFor,
   supportedCities,
-  treatmentSlugs,
   type BlogPostKey,
   type CityKey,
   type Locale,
   type RouteDescriptor,
-  type TreatmentKey,
 } from "@/lib/i18n";
 import { absoluteUrl, languageAlternates } from "@/lib/seo";
 
@@ -27,9 +24,8 @@ export const revalidate = 3600;
 
 const URLS_PER_SITEMAP = 10_000;
 const SALON_RECORDS_PER_SITEMAP = URLS_PER_SITEMAP / 2;
-const LOCAL_PAGE_MINIMUM_SALONS = 3;
 const CITY_PAGE_MINIMUM_SALONS = 2;
-const validTypes = ["static", "salons", "cities", "treatments", "blog"] as const;
+const validTypes = ["static", "salons", "cities", "blog"] as const;
 type SitemapType = (typeof validTypes)[number];
 
 type SitemapEntry = {
@@ -139,50 +135,6 @@ async function cityEntries(): Promise<SitemapEntry[]> {
   });
 }
 
-async function treatmentEntries(): Promise<SitemapEntry[]> {
-  const entries: SitemapEntry[] = [];
-  const treatments = Object.keys(treatmentSlugs) as TreatmentKey[];
-
-  for (const locale of locales) {
-    entries.push({ locale, route: { kind: "treatments" } });
-    for (const treatment of treatments) {
-      entries.push({
-        locale,
-        route: { kind: "treatment", treatment },
-      });
-    }
-  }
-
-  for (const city of supportedCities) {
-    const supported = localesForCity(city);
-    for (const treatment of treatments) {
-      const locale = supported[0];
-      if (!locale) continue;
-      const salons = await getSalons({
-        locale,
-        city,
-        treatment,
-        limit: LOCAL_PAGE_MINIMUM_SALONS,
-      });
-      if (
-        salons.filter((salon) => salon.source === "live").length <
-        LOCAL_PAGE_MINIMUM_SALONS
-      ) {
-        continue;
-      }
-      for (const item of supported) {
-        entries.push({
-          locale: item,
-          route: { kind: "local-treatment", treatment, city },
-          alternates: supported,
-        });
-      }
-    }
-  }
-
-  return entries;
-}
-
 async function blogEntries(): Promise<SitemapEntry[]> {
   return locales.flatMap((locale) => [
     { locale, route: { kind: "blog" } as const },
@@ -202,7 +154,6 @@ async function entriesFor(
   if (type === "static") return staticEntries();
   if (type === "salons") return salonEntries(page);
   if (type === "cities") return cityEntries();
-  if (type === "treatments") return treatmentEntries();
   return blogEntries();
 }
 

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BlogIndex } from "@/components/Blog";
 import { BusinessLanding } from "@/components/business/BusinessLanding";
-import { TreatmentOverview } from "@/components/marketplace/TreatmentOverview";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -24,26 +23,23 @@ import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 type Props = PageProps<"/[locale]/[section]">;
 
-type SectionKind = "business" | "treatments" | "blog";
+type SectionKind = "business" | "blog";
 
 function sectionKind(locale: Locale, section: string): SectionKind | null {
   const paths = localeConfig[locale].paths;
   if (section === paths.business) return "business";
-  if (section === paths.treatments) return "treatments";
   if (section === paths.blog) return "blog";
   return null;
 }
 
 function routeForSection(kind: SectionKind): RouteDescriptor {
   if (kind === "business") return { kind: "business" };
-  if (kind === "treatments") return { kind: "treatments" };
   return { kind: "blog" };
 }
 
 export function generateStaticParams() {
   return locales.flatMap((locale) => [
     { locale, section: localeConfig[locale].paths.business },
-    { locale, section: localeConfig[locale].paths.treatments },
     { locale, section: localeConfig[locale].paths.blog },
   ]);
 }
@@ -70,15 +66,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             image: BUSINESS_SOCIAL_IMAGE,
           }
         : {}),
-    });
-  }
-
-  if (kind === "treatments") {
-    return createPageMetadata({
-      locale: value,
-      route,
-      title: `${copy.treatment.indexTitle} | Gleami`,
-      description: copy.treatment.indexDescription,
     });
   }
 
@@ -110,12 +97,7 @@ export default async function LocalizedSectionPage({ params }: Props) {
   if (!kind) notFound();
   const route = routeForSection(kind);
   const copy = getCopy(locale);
-  const title =
-    kind === "business"
-      ? copy.nav.business
-      : kind === "treatments"
-        ? copy.nav.treatments
-        : "Blog";
+  const title = kind === "business" ? copy.nav.business : "Blog";
 
   return (
     <>
@@ -133,8 +115,6 @@ export default async function LocalizedSectionPage({ params }: Props) {
       <main id="main">
         {kind === "business" ? (
           <BusinessLanding locale={locale} />
-        ) : kind === "treatments" ? (
-          <TreatmentOverview locale={locale} />
         ) : (
           <BlogIndex locale={locale} />
         )}

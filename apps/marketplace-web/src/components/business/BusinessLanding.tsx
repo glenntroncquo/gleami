@@ -23,13 +23,14 @@ import { ScaleToFit } from "@/components/ui/ScaleToFit";
 import { SectionIntro } from "@/components/ui/SectionIntro";
 import { getCopy } from "@/lib/copy";
 import { routeFor, type Locale } from "@/lib/i18n";
+import { SALON_APP_ORIGIN } from "@/lib/salon-app";
 import { faqJsonLd } from "@/lib/structured-data";
 
 type BusinessLandingProps = {
   locale: Locale;
 };
 
-const appUrl = "https://pro.gleami.eu";
+const appUrl = SALON_APP_ORIGIN;
 const featureIcons = [
   CalendarDaysIcon,
   CalendarCheckIcon,
